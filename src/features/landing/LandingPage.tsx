@@ -9,11 +9,9 @@ import {
   Moon,
   PiggyBank,
   ReceiptText,
-  Scale,
   ShieldCheck,
   Sparkles,
   Sun,
-  Wallet,
   X,
 } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
@@ -26,67 +24,41 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 const FEATURE_CARDS = [
   {
     icon: ReceiptText,
-    title: "Everyday expense tracking",
-    description:
-      "Log a ₹20 tea or ₹420 grocery trip in seconds—cash or digital, with or without a receipt.",
+    title: "Everyday money tracking",
+    description: "Record cash, UPI and card expenses, plus money you receive. No receipt or shop name required.",
   },
   {
     icon: CalendarClock,
-    title: "Bills and subscriptions",
-    description:
-      "Keep rent, electricity, internet, mobile packs, and subscriptions in one calm calendar view.",
-  },
-  {
-    icon: Scale,
-    title: "Payment matching",
-    description:
-      "Compare what you expected, what you were billed, and what you paid so bill changes stand out.",
-  },
-  {
-    icon: Wallet,
-    title: "Simple monthly budgets",
-    description:
-      "Set practical category limits and see how much room is left—without confusing accounting jargon.",
+    title: "Bills in one place",
+    description: "Keep rent, electricity, mobile, internet and subscriptions together so you know what is due.",
   },
   {
     icon: PiggyBank,
     title: "Savings goals",
-    description:
-      "Track progress toward a laptop, emergency buffer, or trip. FinPilot helps you plan—it is not a bank wallet.",
+    description: "Track what you are putting aside for a laptop, emergency savings, a course or a trip.",
   },
   {
     icon: Sparkles,
-    title: "Spending insights",
-    description:
-      "Spot higher bills, rising categories, and cash spending patterns with plain-language explanations.",
+    title: "A helpful money guide",
+    description: "Understand which spending areas are rising, what may be due soon and what you could do next.",
   },
 ];
 
 const HOW_IT_WORKS_STEPS = [
   {
     step: "01",
-    title: "Record spending",
-    detail: "Add cash or UPI expenses in seconds, or import a CSV statement.",
+    title: "Add money in and out",
+    detail: "Record everyday expenses and income in a few seconds—even small cash purchases.",
   },
   {
     step: "02",
-    title: "Add recurring commitments",
-    detail: "List monthly bills like rent, broadband, or mobile recharge once.",
+    title: "Keep bills and goals together",
+    detail: "Add regular payments and the things you want to save for.",
   },
   {
     step: "03",
-    title: "Review bills",
-    detail: "Notice when an invoice is higher or lower than you expected.",
-  },
-  {
-    step: "04",
-    title: "Check payment evidence",
-    detail: "See what is user-entered, receipt-supported, or matched to a statement.",
-  },
-  {
-    step: "05",
-    title: "Understand what to do next",
-    detail: "Adjust next month's budget or update your expected bill amount.",
+    title: "See what to do next",
+    detail: "FinPilot explains spending changes and helps you plan the month ahead in simple words.",
   },
 ];
 
