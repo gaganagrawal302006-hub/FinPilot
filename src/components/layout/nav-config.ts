@@ -57,7 +57,7 @@ export const APP_NAV_ITEMS: readonly NavItemConfig[] = [
     path: "/app/budgets",
     label: "Spending limits",
     icon: Wallet,
-    group: "primary",
+    group: "secondary",
     showMonthSelector: true,
   },
   {
@@ -70,7 +70,7 @@ export const APP_NAV_ITEMS: readonly NavItemConfig[] = [
     path: "/app/documents",
     label: "Statements & files",
     icon: FileUp,
-    group: "primary",
+    group: "secondary",
   },
   {
     path: "/app/insights",
@@ -83,7 +83,7 @@ export const APP_NAV_ITEMS: readonly NavItemConfig[] = [
     path: "/app/reports",
     label: "Reports",
     icon: BarChart3,
-    group: "primary",
+    group: "secondary",
     showMonthSelector: true,
   },
   {
