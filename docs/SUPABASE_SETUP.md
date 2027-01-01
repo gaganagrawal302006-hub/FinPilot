@@ -87,7 +87,7 @@ If Vite chooses a port other than 5173, use the exact printed origin in the Supa
 
 The FinPilot login and sign-up screens both include Continue with Google. Before the button can authenticate users, enable Google in the connected Supabase project:
 
-1. In Google Cloud Console, create an OAuth 2.0 Client ID for a Web application.
+1. In Google Cloud Console, create an OAuth 2.0 Client ID for a Web application. Add http://localhost:5173 under Authorized JavaScript origins while developing locally.
 2. Add this exact Authorized redirect URI to the Google OAuth client: https://jmpegqihlrmcijppyrax.supabase.co/auth/v1/callback
 3. In Supabase Dashboard, open Authentication > Providers > Google, enable it, and paste the Google Client ID and Client Secret. Save the provider.
 4. In Supabase Dashboard, open Authentication > URL Configuration. Set the local Site URL to http://localhost:5173 while developing locally. Add http://localhost:5173/auth/callback and http://localhost:5173/** to the Redirect URLs list.
