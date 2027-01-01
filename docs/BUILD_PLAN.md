@@ -41,8 +41,8 @@ Server-side provider adapter, allowlisted finance tools, validated outputs, fall
 ## 12. Motion and responsive QA
 Page transitions, chart reveals, count-up figures, upload stages, reconciliation timeline, micro-interactions, mobile layouts, accessibility and reduced-motion support.
 
-## 13. Security, deployment and demo
-Two-user RLS/Storage tests, Edge Function authorization, secret checks, Vercel deployment and synthetic end-to-end demo.
+## 13. Security, deployment and release verification
+Two-user RLS/Storage tests, Edge Function authorization, API secret checks, production build, browser QA and a controlled release.
 
 ## Definition of done
 Tests/typecheck/build pass; diff reviewed; no secrets or real financial records committed; docs/HANDOFF.md updated.
