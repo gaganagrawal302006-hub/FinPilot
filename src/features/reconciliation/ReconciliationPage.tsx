@@ -64,6 +64,7 @@ export function ReconciliationPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | ReconciliationStatus>(
     "all"
   );
+  const [savingExpectedId, setSavingExpectedId] = useState<string | null>(null);
 
   const filtered = useMemo(
     () =>
@@ -73,30 +74,42 @@ export function ReconciliationPage() {
     [reconciliationItems, statusFilter]
   );
 
-  const handleAcceptNewExpected = (
+  const handleAcceptNewExpected = async (
     itemId: string,
     commitmentId: string | undefined,
     billedMinor: number | null,
     title: string
   ) => {
-    if (billedMinor === null) return;
-    if (commitmentId && commitments.some((c) => c.id === commitmentId)) {
-      updateCommitment(commitmentId, { expectedAmountMinor: billedMinor });
+    if (billedMinor === null || savingExpectedId) return;
+    setSavingExpectedId(itemId);
+    try {
+      const hasSavedCommitment = Boolean(commitmentId && commitments.some((item) => item.id === commitmentId));
+      if (commitmentId && hasSavedCommitment) {
+        await updateCommitment(commitmentId, { expectedAmountMinor: billedMinor });
+      }
+      updateReconciliationItem(itemId, {
+        expectedMinor: billedMinor,
+        status: "matched",
+        resolved: true,
+        whatChanged: `Updated your expected amount to ${formatMoney(billedMinor)} to match the latest bill.`,
+        whatYouCanDo: "Next month's plan now uses this updated amount.",
+      });
+      pushToast({
+        tone: hasSavedCommitment ? "success" : "info",
+        title: hasSavedCommitment ? "Expected amount updated" : "Review updated for this session",
+        description: hasSavedCommitment
+          ? `${title} was updated to ${formatMoney(billedMinor)} in your account.`
+          : `${title} was marked as reviewed in this session. No saved bill was changed.`,
+      });
+    } catch (cause) {
+      pushToast({
+        tone: "error",
+        title: "Expected amount not updated",
+        description: cause instanceof Error ? cause.message : "Please try again.",
+      });
+    } finally {
+      setSavingExpectedId(null);
     }
-    updateReconciliationItem(itemId, {
-      expectedMinor: billedMinor,
-      status: "matched",
-      resolved: true,
-      whatChanged: `Updated your expected amount to ${formatMoney(
-        billedMinor
-      )} to match the latest bill.`,
-      whatYouCanDo: "Next month's plan now uses this updated amount.",
-    });
-    pushToast({
-      tone: "success",
-      title: "Expected amount updated",
-      description: `${title} expected bill updated to ${formatMoney(billedMinor)} in your account.`,
-    });
   };
 
   return (
@@ -319,14 +332,15 @@ export function ReconciliationPage() {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() =>
-                          handleAcceptNewExpected(
-                            item.id,
-                            item.commitmentId,
-                            item.billedMinor,
-                            item.title
-                          )
-                        }
+                        loading={savingExpectedId === item.id}
+                        loadingLabel="Updating…"
+                        disabled={Boolean(savingExpectedId)}
+                        onClick={() => void handleAcceptNewExpected(
+                          item.id,
+                          item.commitmentId,
+                          item.billedMinor,
+                          item.title
+                        )}
                       >
                         Update expected to {formatMoney(item.billedMinor)}
                       </Button>
@@ -343,9 +357,9 @@ export function ReconciliationPage() {
                           "Reviewed and accepted."
                         );
                         pushToast({
-                          tone: "success",
-                          title: "Marked as reviewed",
-                          description: `${item.title} updated in your records.`,
+                          tone: "info",
+                          title: "Marked as reviewed for this session",
+                          description: "This review marker is temporary and does not change a bank payment or a saved bill.",
                         });
                       }}
                     >

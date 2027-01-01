@@ -82,6 +82,12 @@
   }
 }
 
+@keyframes fp-progress-slide {
+  0% { transform: translateX(-120%); }
+  50% { transform: translateX(100%); }
+  100% { transform: translateX(320%); }
+}
+
 @keyframes fp-chart-reveal {
   from {
     opacity: 0;
