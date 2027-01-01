@@ -7,6 +7,7 @@
 - Region: Asia Pacific (Mumbai)
 - Browser URL and publishable key are in `.env.example`.
 - Core migration: `finpilot_core_user_data`
+- AI usage and backend access migrations: `finpilot_ai_usage_limits`, `finpilot_service_role_function_access`, `finpilot_ai_usage_service_policy`
 - Edge Function: `money-coach` (JWT verification enabled)
 
 The migration creates profiles, transactions, commitments, budgets and savings goals. Row Level Security restricts every row to its owning authenticated user. Receipt files use a private Storage bucket with per-user folder policies. No seeded finance records are created.
