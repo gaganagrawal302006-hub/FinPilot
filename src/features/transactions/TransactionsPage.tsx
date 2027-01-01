@@ -72,6 +72,8 @@ export function TransactionsPage() {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Edit form fields
   const [editAmount, setEditAmount] = useState("");
@@ -119,53 +121,60 @@ export function TransactionsPage() {
     setEditing(true);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTx) return;
+    if (!selectedTx || isSavingEdit) return;
     const minor = parseRupeesToPaise(editAmount);
-    if (minor === null) {
-      setEditError("Please enter a valid positive amount.");
-      return;
+    if (minor === null) { setEditError("Please enter a valid positive amount."); return; }
+    if (!editDescription.trim()) { setEditError("Please enter a short description."); return; }
+
+    setIsSavingEdit(true);
+    try {
+      await updateTransaction(selectedTx.id, {
+        amountMinor: minor,
+        description: editDescription.trim(),
+        category: editCategory,
+        date: editDate,
+        paymentMethod: editMethod,
+        merchant: editMerchant.trim() || undefined,
+        note: editNote.trim() || undefined,
+      });
+      setEditing(false);
+      pushToast({ tone: "success", title: "Transaction updated", description: `${editDescription.trim()} (${formatMoney(minor)}) saved.` });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "FinPilot could not update this entry.";
+      setEditError(message);
+      pushToast({ tone: "error", title: "Entry not updated", description: message });
+    } finally {
+      setIsSavingEdit(false);
     }
-    if (!editDescription.trim()) {
-      setEditError("Please enter a short description.");
-      return;
-    }
-    updateTransaction(selectedTx.id, {
-      amountMinor: minor,
-      description: editDescription.trim(),
-      category: editCategory,
-      date: editDate,
-      paymentMethod: editMethod,
-      merchant: editMerchant.trim() || undefined,
-      note: editNote.trim() || undefined,
-    });
-    setEditing(false);
-    pushToast({
-      tone: "success",
-      title: "Transaction updated",
-      description: `${editDescription.trim()} (${formatMoney(minor)}) saved.`,
-    });
   };
 
-  const handleDelete = () => {
-    if (!selectedTx) return;
-    const removed = deleteTransaction(selectedTx.id);
-    closeDetail();
-    if (removed) {
-      pushToast({
-        tone: "info",
-        title: "Entry deleted",
-        description: `${removed.description} (${formatMoney(removed.amountMinor)}) removed.`,
-        actionLabel: "Undo",
-        onAction: () => {
-          restoreTransaction(removed);
-          pushToast({
-            tone: "success",
-            title: "Entry restored",
-          });
-        },
-      });
+  const handleDelete = async () => {
+    if (!selectedTx || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const removed = await deleteTransaction(selectedTx.id);
+      closeDetail();
+      if (removed) {
+        pushToast({
+          tone: "success",
+          title: "Entry deleted",
+          description: `${removed.description} (${formatMoney(removed.amountMinor)}) removed from your account.`,
+          actionLabel: "Undo",
+          onAction: () => {
+            void restoreTransaction(removed).then(() => {
+              pushToast({ tone: "success", title: "Entry restored", description: "The entry was added back to your activity." });
+            }).catch((error: unknown) => {
+              pushToast({ tone: "error", title: "Could not restore entry", description: error instanceof Error ? error.message : "Please try again." });
+            });
+          },
+        });
+      }
+    } catch (cause) {
+      pushToast({ tone: "error", title: "Entry not deleted", description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -720,7 +729,7 @@ export function TransactionsPage() {
                   >
                     Keep it
                   </Button>
-                  <Button variant="danger" size="sm" onClick={handleDelete}>
+                  <Button variant="danger" size="sm" loading={isDeleting} loadingLabel="Deleting…" onClick={() => void handleDelete()}>
                     <Check className="h-3.5 w-3.5" />
                     Confirm delete
                   </Button>
@@ -796,10 +805,10 @@ export function TransactionsPage() {
               </p>
             )}
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={() => setEditing(false)}>
+              <Button variant="ghost" disabled={isSavingEdit} onClick={() => setEditing(false)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary">
+              <Button type="submit" variant="primary" loading={isSavingEdit} loadingLabel="Saving changes…">
                 Save changes
               </Button>
             </div>
