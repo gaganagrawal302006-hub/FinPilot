@@ -2,8 +2,9 @@
 
 ## Current state
 
-- Active branch: `gagan/frontend`.
-- Main and development have not been modified.
+- Existing product-development branch: `gagan/frontend`.
+- The Pip financial personality, bilingual conversation and voice implementation described below is on `development`.
+- `main` remains unchanged. No production deployment was made.
 - Public landing page and signed-in application have separate navigation.
 - Primary app navigation is Home, Activity, Bills, Savings and AI money guide. Settings is available from the account menu.
 - Home shows a large piggy-bank visual and a monthly remaining-money estimate calculated from recorded income minus recorded expenses.
@@ -104,6 +105,7 @@ npm run build
 - Verify optional receipt upload and CSV import.
 - Test on a WebGPU-capable browser: first model download, browser-cache reuse and local answer generation.
 - Test fallback answers on a browser/device without WebGPU.
+- Test English/Hindi voice recognition, transcript editing, local speech-pack availability and the browser speech-service disclosure fallback, Hindi text-to-speech voice, microphone denial and stop controls.
 - Complete mobile and dark-theme browser QA before merging or deploying.
 
 ## Known limitations
@@ -124,4 +126,5 @@ npm run build
 - The optional on-device model classifies bounded conversation intent (question, income or expense) and may explain answers; it cannot provide transaction amounts/dates or write to the database. Numeric transaction facts must come from the user's words or an explicit pending draft and pass local validation.
 - Voice input supports an English/Hindi locale switch and leaves the transcript in the text field for review before sending. Spoken replies use the device's installed en-IN/hi-IN voice when available. Recognition capability is checked before microphone activation; where on-device speech recognition is unavailable, the UI discloses that the browser may use its speech service. FinPilot does not record or store microphone audio and text chat remains available when voice is unsupported.
 - Recognition and speech are stopped when the tab is hidden or assistant unmounts. Voice starts only after explicit user action; speech replies can be turned off or stopped.
+- Future plans, advice questions and comparisons do not save as completed transactions, even if the optional model misclassifies them; local completed-transaction checks take priority.
 - No paid AI or speech provider, new dependency, database migration or production deployment was added.

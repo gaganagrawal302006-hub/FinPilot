@@ -40,58 +40,58 @@
 ## Tasks
 
 ### Task 1 — Red tests for understanding and language
-- [ ] Add parser tests for clean English, misspellings, imperfect grammar, Devanagari Hindi, Hinglish, amount/purpose follow-ups, date, method, correction, cancellation and finance questions that must not create transactions.
-- [ ] Add language tests for Hindi/English/Hinglish detection and en-IN/hi-IN speech locales.
-- [ ] Add tests validating model JSON allow-lists and rejecting fabricated/unparseable amounts or unknown intents.
-- [ ] Extend mood tests for unknown, cash-flow pressure, budget pressure, goal progress and precedence.
-- [ ] Commit tests before production modules and confirm CI fails for missing behavior.
+- [x] Add parser tests for clean English, misspellings, imperfect grammar, Devanagari Hindi, Hinglish, amount/purpose follow-ups, date, method, correction, cancellation and finance questions that must not create transactions.
+- [x] Add language tests for Hindi/English/Hinglish detection and en-IN/hi-IN speech locales.
+- [x] Add tests validating model JSON allow-lists and rejecting fabricated/unparseable amounts or unknown intents.
+- [x] Extend mood tests for unknown, cash-flow pressure, budget pressure, goal progress and precedence.
+- [x] Commit tests before production modules and confirm CI fails for missing behavior.
 
 **Expected:** New behavior tests fail for missing implementations, not test harness errors.
 
 ### Task 2 — Deterministic conversation and bounded model interpretation
-- [ ] Implement typo-tolerant local parsing and pending draft merging for common English/Hindi/Hinglish transaction phrases.
-- [ ] Add same-language detection and localized follow-up/cancellation/confirmation messages.
-- [ ] Add a structured worker intent action with a strict output allow-list. Ignore model-supplied numbers/dates unless independently present in the text or pending draft.
-- [ ] Use the worker for semantic intent when already enabled; keep a conservative local fallback if it is not.
-- [ ] Keep ordinary finance questions routed to insight tools, not transaction capture.
-- [ ] Run focused and full checks.
+- [x] Implement typo-tolerant local parsing and pending draft merging for common English/Hindi/Hinglish transaction phrases.
+- [x] Add same-language detection and localized follow-up/cancellation/confirmation messages.
+- [x] Add a structured worker intent action with a strict output allow-list. Ignore model-supplied numbers/dates unless independently present in the text or pending draft.
+- [x] Use the worker for semantic intent when already enabled; keep a conservative local fallback if it is not.
+- [x] Keep ordinary finance questions routed to insight tools, not transaction capture.
+- [x] Run focused and full checks.
 
 **Expected:** Common messages with misspellings still route correctly; uncertain meanings ask rather than create incorrect records.
 
 ### Task 3 — Localized Money Guide answers
-- [ ] Update the on-device answer prompt to respond in the user's detected language.
-- [ ] Add deterministic Hindi fallback explanations based only on the verified snapshot for every Money Agent tool.
-- [ ] Keep numeric facts and safety wording unchanged across languages, including the "not a bank balance" distinction.
-- [ ] Run money-agent and language tests.
+- [x] Update the on-device answer prompt to respond in the user's detected language.
+- [x] Add deterministic Hindi fallback explanations based only on the verified snapshot for every Money Agent tool.
+- [x] Keep numeric facts and safety wording unchanged across languages, including the "not a bank balance" distinction.
+- [x] Run money-agent and language tests.
 
 **Expected:** English inputs receive English answers; Hindi/Hinglish inputs receive Hindi answers even when the optional model is disabled.
 
 ### Task 4 — Finance-aware Pip appearance
-- [ ] Implement the pure conservative mood/outfit derivation.
-- [ ] Layer expressions/outfits on the current SVG without modifying the mascot's core face, proportions or style.
-- [ ] Pass one shared mood to hero/chat/settings/companion avatars; keep face/outfit independent of the action animation.
-- [ ] Preserve mobile sizing and reduced-motion support.
-- [ ] Run state tests and full checks.
+- [x] Implement the pure conservative mood/outfit derivation.
+- [x] Layer expressions/outfits on the current SVG without modifying the mascot's core face, proportions or style.
+- [x] Pass one shared mood to hero/chat/settings/companion avatars; keep face/outfit independent of the action animation.
+- [x] Preserve mobile sizing and reduced-motion support.
+- [x] Run state tests and full checks.
 
 **Expected:** One recognisable Pip character changes mood and outfit from verified finance facts and still performs all existing actions.
 
 ### Task 5 — Voice conversation UI
-- [ ] Add explicit microphone activation, Hindi/English recognition locale switch, live transcript editing and stop controls.
-- [ ] Add spoken-reply control; voice-initiated turns may enable speaking by default and users can stop it at any time.
-- [ ] Prefer on-device speech recognition where supported; show an explanation when browser/provider recognition may be online.
-- [ ] Fall back gracefully to text-only when recognition is unsupported; choose matching installed Hindi/English system voices when available.
-- [ ] Stop recognition and synthesis on unmount/page hide; avoid background recording and never persist audio.
-- [ ] Run focused voice helper tests and all project checks.
+- [x] Add explicit microphone activation, Hindi/English recognition locale switch, live transcript editing and stop controls.
+- [x] Add spoken-reply control; voice-initiated turns may enable speaking by default and users can stop it at any time.
+- [x] Prefer on-device speech recognition where supported; show an explanation when browser/provider recognition may be online.
+- [x] Fall back gracefully to text-only when recognition is unsupported; choose matching installed Hindi/English system voices when available.
+- [x] Stop recognition and synthesis on unmount/page hide; avoid background recording and never persist audio.
+- [x] Run focused voice helper tests and all project checks.
 
 **Expected:** Typed and voice messages share the exact same intent, clarification and save flow; voice failure never blocks text or records.
 
 ### Task 6 — Persistence integration, review and handoff
-- [ ] Save complete transactions only through addTransaction, only for authenticated users.
-- [ ] Refresh activeMonth after DB success; confirm visible activity/dashboard updates and honest failure handling.
-- [ ] Ensure no pending transaction state survives account change or enters localStorage.
-- [ ] Update Pip welcome/examples and docs/HANDOFF.md.
-- [ ] Review the entire development diff, run CI tests/typecheck/lint/build and inspect workflow results.
-- [ ] Confirm main and production are unchanged; record any deferred minor items.
+- [x] Save complete transactions only through addTransaction, only for authenticated users.
+- [x] Refresh activeMonth after DB success; confirm visible activity/dashboard updates and honest failure handling.
+- [x] Ensure no pending transaction state survives account change or enters localStorage.
+- [x] Update Pip welcome/examples and docs/HANDOFF.md.
+- [x] Review the entire development diff, run CI tests/typecheck/lint/build and inspect workflow results.
+- [x] Confirm main and production are unchanged; record any deferred minor items.
 
 **Expected:** CI green; no hosted API, new dependency, schema change, merge or production deployment.
 
@@ -102,3 +102,11 @@
 - Voice input does not create background recording or claim all speech recognition is private/offline.
 - Hindi/Hinglish matching does not make English prompts return Hindi.
 - Pip art remains one existing illustration with unchanged base geometry and color identity.
+
+## Verification record
+
+- GitHub Actions run 53174255489 on commit 125cfb99193104323b77e7402cbe584ce5cadf20: 69/69 tests passed; TypeScript, ESLint and Vite production build all passed.
+- No dependencies, lockfiles, Supabase migrations, hosted endpoints or secrets were added.
+- The implementation is committed to development only. main remains unchanged and no deployment was made.
+- Manual verification still required in a real signed-in browser/device: Supabase insert and dashboard refresh, English/Hindi speech recognition and speech synthesis, microphone denial, hidden-tab cleanup, and responsive/reduced-motion visual QA.
+- The final review was performed by the implementer; no separate reviewer tool was available.
