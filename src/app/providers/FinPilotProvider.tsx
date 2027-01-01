@@ -31,7 +31,7 @@ function mapTransaction(row: any): Transaction {
     description: row.description, merchant: row.merchant ?? undefined, category: row.category,
     date: row.transaction_date, paymentMethod: row.payment_method, source: row.source,
     verificationStatus: row.verification_status, hasReceipt: Boolean(row.has_receipt),
-    receiptFileName: row.receipt_file_name ?? undefined, note: row.note ?? undefined,
+    receiptFileName: row.receipt_file_name ?? undefined, receiptPath: row.receipt_path ?? undefined, note: row.note ?? undefined,
     possibleDuplicate: Boolean(row.possible_duplicate),
   };
 }
@@ -41,7 +41,7 @@ function transactionRow(tx: Transaction, userId: string) {
     currency: "INR", description: tx.description, merchant: tx.merchant ?? null,
     category: tx.category, transaction_date: tx.date, payment_method: tx.paymentMethod,
     source: tx.source, verification_status: tx.verificationStatus, has_receipt: tx.hasReceipt,
-    receipt_file_name: tx.receiptFileName ?? null, note: tx.note ?? null,
+    receipt_file_name: tx.receiptFileName ?? null, receipt_path: tx.receiptPath ?? null, note: tx.note ?? null,
     possible_duplicate: Boolean(tx.possibleDuplicate),
   };
 }
@@ -52,7 +52,7 @@ function transactionPatch(patch: Partial<Transaction>) {
     ["merchant","merchant"],["category","category"],["date","transaction_date"],
     ["paymentMethod","payment_method"],["source","source"],
     ["verificationStatus","verification_status"],["hasReceipt","has_receipt"],
-    ["receiptFileName","receipt_file_name"],["note","note"],["possibleDuplicate","possible_duplicate"],
+    ["receiptFileName","receipt_file_name"],["receiptPath","receipt_path"],["note","note"],["possibleDuplicate","possible_duplicate"],
   ];
   for (const [key, column] of fields) if (key in patch) row[column] = (patch as any)[key] ?? null;
   return row;
@@ -247,6 +247,17 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     return created;
   }, [user]);
 
+  const uploadReceipt = useCallback(async (file: File) => {
+    if (!user) throw new Error("Sign in to upload a receipt.");
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "receipt";
+    const path = `${user.id}/${makeId()}-${safeName}`;
+    const { error } = await supabase.storage.from("finpilot-receipts").upload(path, file, {
+      contentType: file.type || "application/octet-stream", upsert: false,
+    });
+    if (error) throw error;
+    return path;
+  }, [user]);
+
   const addTransactionsBatch = useCallback((items: Omit<Transaction, "id">[]) => {
     if (!user) throw new Error("Sign in to import transactions.");
     const created = items.map((item) => ({ ...item, id: makeId() }));
@@ -336,7 +347,6 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   }, []);
   const removeDocumentPreview = useCallback((id: string) => setDocuments((prev) => prev.filter((d) => d.id !== id)), []);
   const markAllNotificationsRead = useCallback(() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true }))), []);
-  const resetDemoDataset = useCallback(() => { setDataError("Sample records are no longer available. Add your own income, expenses, bills or goals."); }, []);
   const clearForFreshStart = useCallback(() => {
     if (!user) return;
     setTransactions([]); setCommitments([]); setBudgets([]); setGoals([]); setDocuments([]);
@@ -355,7 +365,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
       activeMonth, setActiveMonth, availableMonths, globalSearch, setGlobalSearch,
       quickAdd, openQuickAdd, closeQuickAdd, onboardingOpen, setOnboardingOpen,
       preferences, updatePreferences, toggleTheme, addTransaction, addTransactionsBatch,
-      updateTransaction, deleteTransaction, restoreTransaction, removeTransactionsByIds,
+      updateTransaction, deleteTransaction, restoreTransaction, removeTransactionsByIds, uploadReceipt,
       addCommitment, updateCommitment, setCommitmentStatus, updateReconciliationItem,
       resolveReconciliationStatus, upsertBudget, removeBudget, addGoal, updateGoal,
       addDocumentPreview, removeDocumentPreview, markAllNotificationsRead, resetDemoDataset, clearForFreshStart,
