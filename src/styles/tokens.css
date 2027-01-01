@@ -33,6 +33,8 @@
   --hero-glow: rgba(76, 217, 170, 0.12);
   --hero-pig: #62E0B4;
   --hero-spark: #F4CB76;
+  --chat-user-bg: #214D43;
+  --chat-user-text: #E8FFF5;
   --shadow-sm: 0 1px 2px rgba(1, 7, 15, 0.35);
   --shadow-md: 0 12px 32px rgba(1, 7, 15, 0.42);
   --shadow-lg: 0 24px 60px rgba(1, 7, 15, 0.56);
@@ -72,6 +74,8 @@
   --hero-glow: rgba(8, 127, 91, 0.08);
   --hero-pig: #0B9B70;
   --hero-spark: #D99B32;
+  --chat-user-bg: #E1F4EC;
+  --chat-user-text: #12352A;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
   --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.14);
