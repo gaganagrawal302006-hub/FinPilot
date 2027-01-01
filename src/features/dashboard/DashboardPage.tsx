@@ -30,7 +30,7 @@ export function DashboardPage() {
       </section>
 
       <section className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
-        <Card className="relative min-h-[250px] overflow-hidden border-[var(--hero-border)] bg-[var(--hero-bg)] p-5 sm:p-7">
+        <Card className="relative min-h-[250px] overflow-hidden border-[var(--hero-border)] bg-[image:var(--hero-bg)] p-5 sm:p-7">
           <div className="relative z-10 max-w-[62%] sm:max-w-[58%]">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--hero-muted)]">Money left this month</p>
             {hasIncome ? <p className="mt-3 text-3xl font-bold tracking-tight text-[var(--hero-text)] sm:text-4xl">{formatMoney(moneyLeft)}</p> : <p className="mt-3 text-2xl font-bold text-[var(--hero-text)] sm:text-3xl">Add your income</p>}
