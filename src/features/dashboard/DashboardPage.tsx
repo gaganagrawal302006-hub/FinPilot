@@ -31,7 +31,7 @@ export function DashboardPage() {
 
       <section className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
         <Card className="relative min-h-[250px] overflow-hidden border-[var(--hero-border)] bg-[image:var(--hero-bg)] p-5 sm:p-7">
-          <div className="relative z-10 max-w-[62%] sm:max-w-[58%]">
+          <div className="relative z-10 max-w-[56%] sm:max-w-[58%]">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--hero-muted)]">Money left this month</p>
             {hasIncome ? <p className="mt-3 text-3xl font-bold tracking-tight text-[var(--hero-text)] sm:text-4xl">{formatMoney(moneyLeft)}</p> : <p className="mt-3 text-2xl font-bold text-[var(--hero-text)] sm:text-3xl">Add your income</p>}
             <p className="mt-2 max-w-sm text-xs leading-relaxed text-[var(--hero-muted)] sm:text-sm">{hasIncome ? moneyLeft >= 0 ? "This is what remains from the income and expenses you’ve recorded. It is an estimate, not your bank balance." : "Your recorded spending is higher than the income entered for this month. Check your activity to see why." : "Record money received to see what remains after your expenses. You can still track expenses without adding income."}</p>
@@ -40,12 +40,12 @@ export function DashboardPage() {
               <Button variant="secondary" size="sm" onClick={() => openQuickAdd("expense")}>Add expense</Button>
             </div>
           </div>
-          <div className="pointer-events-none absolute -right-2 -bottom-7 flex h-[220px] w-[220px] items-center justify-center rounded-full bg-[var(--hero-glow)] sm:right-4 sm:h-[260px] sm:w-[260px]">
-            <PiggyBank className="h-[150px] w-[150px] text-[var(--hero-pig)] drop-shadow-xl sm:h-[190px] sm:w-[190px]" strokeWidth={1.15}/>
+          <div className="pointer-events-none absolute right-0 bottom-2 flex h-[150px] w-[150px] items-center justify-center rounded-full bg-[var(--hero-glow)] sm:right-4 sm:bottom-[-28px] sm:h-[220px] sm:w-[220px]">
+            <PiggyBank className="h-[104px] w-[104px] text-[var(--hero-pig)] drop-shadow-xl sm:h-[160px] sm:w-[160px]" strokeWidth={1.15}/>
             <span className="absolute right-9 top-7 h-3 w-3 rounded-full bg-[var(--hero-spark)] shadow-[0_0_24px_var(--hero-spark)]"/>
             <span className="absolute left-8 top-12 h-2 w-2 rounded-full bg-[var(--hero-spark)]"/>
           </div>
-          <div className="absolute bottom-4 left-5 z-10 flex items-center gap-4 text-[11px] text-[var(--hero-muted)] sm:left-7">
+          <div className="absolute bottom-4 left-5 z-10 hidden items-center gap-4 text-[11px] text-[var(--hero-muted)] sm:left-7 sm:flex">
             <span className="flex items-center gap-1"><ArrowDownLeft size={13}/> In {formatMoney(summary.receivedMinor)}</span><span className="flex items-center gap-1"><ArrowUpRight size={13}/> Out {formatMoney(summary.spentMinor)}</span>
           </div>
         </Card>
