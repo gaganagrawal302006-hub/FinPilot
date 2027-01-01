@@ -452,8 +452,9 @@ export function forecastNextMonthExpenses(
     };
   }
 
-  const baseForecast = weightedAverage(monthlyTotals);
-  const deviation = standardDeviation(monthlyTotals);
+  const observedMonthlyTotals = monthlyTotals.filter((amount) => amount > 0);
+  const baseForecast = weightedAverage(observedMonthlyTotals);
+  const deviation = standardDeviation(observedMonthlyTotals);
   const monthlyCategoryNames = new Set(
     transactions
       .filter((item) =>
@@ -480,8 +481,9 @@ export function forecastNextMonthExpenses(
     );
     const categoryMonthsObserved = values.filter((value) => value > 0).length;
     if (categoryMonthsObserved < 3) continue;
-    const estimate = weightedAverage(values);
-    const spread = standardDeviation(values, mean(values));
+    const observedValues = values.filter((value) => value > 0);
+    const estimate = weightedAverage(observedValues);
+    const spread = standardDeviation(observedValues);
     categories.push({
       category,
       estimatedAmountMinor: Math.round(estimate),
