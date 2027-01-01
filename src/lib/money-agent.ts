@@ -323,13 +323,13 @@ export type MoneyAgentTool =
 
 export function selectMoneyAgentTool(question: string): MoneyAgentTool {
   const q = question.toLowerCase();
-  if (/recurr|subscription|auto.?pay|membership|which .*payments|identify .*payments/.test(q)) return "recurring_detector";
-  if (/unusual|anomal|unexpected|spike|suspicious|outlier/.test(q)) return "anomaly_monitor";
-  if (/budget|limit|cap|overspend|over budget|committed/.test(q)) return "budget_monitor";
-  if (/\bbills?\b|upcoming payment|due date|due soon|rent|electricity|internet|mobile recharge|\bemi\b|payment due/.test(q)) return "bill_tracker";
-  if (/goal|save|saving|target|put aside/.test(q)) return "savings_planner";
-  if (/next month|forecast|expect|predict|upcoming month|future expenses/.test(q)) return "spending_forecast";
-  if (/movie|grocer|category|spend|expense|increase|increase|higher|lower|compare|transport|food|shopping/.test(q)) return "category_comparison";
+  if (/recurr|subscription|auto.?pay|membership|which .*payments|identify .*payments|बार.?बार|सब्सक्रिप्शन|नियमित भुगतान/.test(q)) return "recurring_detector";
+  if (/unusual|anomal|unexpected|spike|suspicious|outlier|असामान्य|संदिग्ध/.test(q)) return "anomaly_monitor";
+  if (/budget|limit|cap|overspend|over budget|committed|बजट|सीमा|लिमिट/.test(q)) return "budget_monitor";
+  if (/\bbills?\b|upcoming payment|due date|due soon|rent|electricity|internet|mobile recharge|\bemi\b|payment due|बिल|किराया|बिजली|देय तारीख/.test(q)) return "bill_tracker";
+  if (/goal|save|saving|target|put aside|बचत|लक्ष्य|पैसे बच/.test(q)) return "savings_planner";
+  if (/next month|forecast|expect|predict|upcoming month|future expenses|अगले महीने|अनुमान|भविष्य का खर्च/.test(q)) return "spending_forecast";
+  if (/movie|grocer|category|spend|expense|increase|increase|higher|lower|compare|transport|food|shopping|खर्च|ज्यादा|कम खर्च/.test(q)) return "category_comparison";
   return "monthly_overview";
 }
 
@@ -397,14 +397,14 @@ export function runMoneyAgentTool(
   }
 }
 
-export function buildMoneyAgentPrompt(question: string, snapshot: MoneyAgentSnapshot): string {
+export function buildMoneyAgentPrompt(question: string, snapshot: MoneyAgentSnapshot, language: "en" | "hi" = "en"): string {
   const facts = getVerifiedMoneyFacts(snapshot);
   const selectedTool = selectMoneyAgentTool(question);
   const specialistToolFacts = runMoneyAgentTool(selectedTool, snapshot);
   return [
     "You are FinPilot Money Guide, a specialist agent for everyday personal finance in India.",
     "Your role: explain the user's own recorded spending, compare categories, highlight bills and spending limits, and help with savings goals.",
-    "Use plain English and ₹ amounts. Be calm, respectful and practical. Never shame the user.",
+    language === "hi" ? "उत्तर सरल, स्वाभाविक हिंदी में दें और ₹ राशि का उपयोग करें। शांत, सम्मानजनक और व्यावहारिक रहें। उपयोगकर्ता को शर्मिंदा न करें।" : "Use plain English and ₹ amounts. Be calm, respectful and practical. Never shame the user.",
     "Only explain facts present in the verified facts and structured summary below. Do not invent transactions, merchants, causes, prices, dates or amounts.",
     "Do not do arithmetic in your response. Reuse only the exact figures supplied below.",
     "Never claim groceries rose because vegetables became expensive. Never predict prices.",
@@ -417,11 +417,82 @@ export function buildMoneyAgentPrompt(question: string, snapshot: MoneyAgentSnap
     `Selected tool results: ${JSON.stringify(specialistToolFacts)}`,
     `Verified facts: ${JSON.stringify(facts)}`,
     `Structured summary: ${JSON.stringify(snapshot)}`,
-    "Answer in 2 to 5 short sentences. Give one useful next step when appropriate.",
+    language === "hi" ? "उत्तर 2 से 5 छोटे वाक्यों में हिंदी में दें। ज़रूरत होने पर एक उपयोगी अगला कदम बताएं।" : "Answer in 2 to 5 short sentences. Give one useful next step when appropriate.",
   ].join("\n\n");
 }
 
-export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSnapshot): string {
+function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSnapshot): string {
+  const q = question.toLowerCase();
+  const facts = getVerifiedMoneyFacts(snapshot);
+  const tool = selectMoneyAgentTool(question);
+  const selectedCategory = snapshot.categories.find((item) => {
+    const key = item.name.toLowerCase();
+    return q.includes(key)
+      || (key === "food and drinks" && /food|tea|chai|खाना|चाय|कॉफी|नाश्ता/.test(q))
+      || (key === "groceries" && /grocery|grocer|vegetable|सब्जी|किराना|दूध|राशन/.test(q))
+      || (key === "transport" && /auto|rickshaw|transport|travel|ऑटो|रिक्शा|यात्रा/.test(q));
+  });
+  if (tool === "recurring_detector") {
+    if (!snapshot.recurringPayments.length) return "अभी तक बार-बार होने वाले भुगतान का भरोसेमंद पैटर्न नहीं मिला। नियमित भुगतान पहचानने के लिए कम-से-कम तीन मिलते-जुलते भुगतान चाहिए।";
+    return "संभावित नियमित भुगतान (अभी पुष्टि किए गए बिल नहीं):\n" + snapshot.recurringPayments.slice(0, 6).map((item) =>
+      `• ${item.merchant}: लगभग ${formatMoney(item.expectedAmountMinor)} ${item.frequency} पर; अगली संभावित तारीख ${item.nextExpectedDate}। ${item.occurrences} भुगतानों के आधार पर।`,
+    ).join("\n");
+  }
+  if (tool === "anomaly_monitor") {
+    if (!snapshot.anomalies.length) return "उपलब्ध रिकॉर्ड में कोई असामान्य खर्च पैटर्न नहीं मिला। कुछ जांचों के लिए पिछले लेन-देन और कई महीनों का डेटा चाहिए।";
+    return "इन खर्चों को एक बार देखना उपयोगी होगा:\n" + snapshot.anomalies.slice(0, 6).map((item) =>
+      `• ${item.title}: ${formatMoney(item.amountMinor)}; ऐतिहासिक औसत ${formatMoney(item.baselineMinor)} था, यानी ${formatMoney(item.differenceMinor)} अधिक। रिकॉर्ड से बदलाव का कारण पता नहीं चलता।`,
+    ).join("\n");
+  }
+  if (selectedCategory) {
+    if (tool === "spending_forecast") {
+      if (selectedCategory.nextMonthEstimateMinor === null) return `${selectedCategory.name} के अगले महीने के खर्च का अनुमान लगाने के लिए पर्याप्त पुराना रिकॉर्ड नहीं है। कम-से-कम तीन महीनों की जानकारी चाहिए।`;
+      return `${selectedCategory.name} के लिए अगले महीने का मोटा अनुमान ${formatMoney(selectedCategory.nextMonthEstimateMinor)} है। यह दर्ज पुराने खर्चों पर आधारित अनुमान है, गारंटी नहीं।`;
+    }
+    if (!snapshot.previousMonthHasRecords) return `इस महीने ${selectedCategory.name} में ${formatMoney(selectedCategory.spentMinor)} दर्ज है। पिछले महीने की पर्याप्त जानकारी न होने से तुलना संभव नहीं है।`;
+    const change = selectedCategory.differenceMinor;
+    if (change > 0) return `${selectedCategory.name} का खर्च पिछले महीने के मुकाबले ${formatMoney(change)} अधिक है। इस महीने ${formatMoney(selectedCategory.spentMinor)} और पिछले महीने ${formatMoney(selectedCategory.previousSpentMinor)} दर्ज हुए। रिकॉर्ड बदलाव दिखाते हैं, कारण नहीं।`;
+    if (change < 0) return `${selectedCategory.name} का खर्च पिछले महीने से ${formatMoney(Math.abs(change))} कम है। इस महीने ${formatMoney(selectedCategory.spentMinor)} और पिछले महीने ${formatMoney(selectedCategory.previousSpentMinor)} दर्ज हुए।`;
+    return `${selectedCategory.name} का खर्च पिछले महीने जैसा ही है: ${formatMoney(selectedCategory.spentMinor)}।`;
+  }
+  if (tool === "bill_tracker") {
+    if (!snapshot.bills.length) return "अभी कोई सक्रिय बिल दर्ज नहीं है। किराया, मोबाइल, इंटरनेट या सब्सक्रिप्शन जोड़ें, ताकि आने वाले भुगतान दिख सकें।";
+    return "आपके दर्ज किए गए अगले बिल:\n" + snapshot.bills.slice(0, 5).map((bill) =>
+      `• ${bill.name}: ${formatMoney(bill.expectedMinor)}, देय तारीख ${bill.dueDate}${bill.latestBilledMinor !== null ? `; पिछली बिल राशि ${formatMoney(bill.latestBilledMinor)}` : ""}`,
+    ).join("\n");
+  }
+  if (tool === "budget_monitor") {
+    if (!snapshot.budgets.length) return "इस महीने के लिए आपने अभी खर्च की कोई सीमा तय नहीं की है। किराना, यात्रा या मनोरंजन जैसी श्रेणी के लिए मासिक सीमा जोड़ें।";
+    return "आने वाले तय भुगतानों सहित आपकी बजट स्थिति:\n" + snapshot.budgets.map((item) =>
+      `• ${item.category}: ${formatMoney(item.spentMinor)} खर्च + ${formatMoney(item.upcomingCommitmentsMinor)} बाकी तय भुगतान = ${formatMoney(item.committedMinor)} / ${formatMoney(item.limitMinor)}। ${formatMoney(Math.abs(item.remainingAfterCommitmentsMinor))} ${item.remainingAfterCommitmentsMinor >= 0 ? "सीमा में बाकी" : "सीमा से ऊपर"}।`,
+    ).join("\n");
+  }
+  if (tool === "savings_planner") {
+    if (!snapshot.goals.length) return "आपने अभी बचत का कोई लक्ष्य नहीं बनाया है। एक लक्ष्य जोड़ें, ताकि बचत की राशि और प्रगति ट्रैक हो सके।";
+    return "आपके बचत लक्ष्य:\n" + snapshot.goals.map((goal) =>
+      `• ${goal.name}: ${formatMoney(goal.savedMinor)} / ${formatMoney(goal.targetMinor)} (${goal.progressPercent}%)। ${formatMoney(goal.remainingMinor)} बाकी; लक्ष्य के लिए लगभग ${formatMoney(goal.requiredMonthlySavingMinor)} प्रति माह चाहिए। स्थिति: ${goal.feasibilityStatus}।`,
+    ).join("\n");
+  }
+  if (tool === "spending_forecast") {
+    const forecast = snapshot.expenseForecast;
+    if (forecast.totalForecastMinor === null) return `अगले महीने का कुल खर्च अनुमानित करने के लिए अभी पर्याप्त इतिहास नहीं है। ${forecast.monthsObserved} महीनों में खर्च दर्ज है; कम-से-कम तीन महीने चाहिए। अगले महीने के ज्ञात तय भुगतान ${formatMoney(forecast.scheduledCommitmentsMinor)} हैं।`;
+    return `${forecast.nextMonthKey} के लिए अनुमानित कुल खर्च ${formatMoney(forecast.totalForecastMinor)} है। इसमें पुराने खर्चों का आधार ${formatMoney(forecast.baseForecastMinor ?? 0)} और ज्ञात तय भुगतान ${formatMoney(forecast.scheduledCommitmentsMinor)} शामिल हैं। अनुमानित सीमा ${formatMoney(forecast.lowerBoundMinor ?? 0)} से ${formatMoney(forecast.upperBoundMinor ?? 0)} है; यह गारंटी नहीं है।`;
+  }
+  const top = snapshot.categories[0];
+  const lines = [
+    `${snapshot.monthKey} में आपने ${formatMoney(snapshot.spentMinor)} खर्च दर्ज किया है।`,
+    snapshot.incomeMinor > 0
+      ? `आपने ${formatMoney(snapshot.incomeMinor)} आय दर्ज की है। आय और खर्च का दर्ज अंतर ${formatMoney(snapshot.moneyLeftMinor)} है; यह बैंक बैलेंस नहीं है।`
+      : "अपनी आय जोड़ें, ताकि दर्ज आय और खर्च के बीच का अंतर निकाला जा सके।",
+    top ? `${top.name} आपका सबसे अधिक खर्च वाला दर्ज वर्ग है: ${formatMoney(top.spentMinor)}।` : "इस महीने अभी कोई खर्च दर्ज नहीं है।",
+    snapshot.previousMonthHasRecords ? "पिछले महीने की जानकारी से तुलना की जा सकती है।" : "सही तुलना के लिए पिछले महीने का खर्च भी दर्ज करें।",
+  ];
+  if (!facts.length) return "कुछ आय, खर्च, बिल या बचत लक्ष्य दर्ज करें। फिर मैं आपकी जानकारी समझाने में मदद करूँगा।";
+  return lines.join("\n\n");
+}
+
+export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSnapshot, language: "en" | "hi" = "en"): string {
+  if (language === "hi") return buildHindiFallbackMoneyAnswer(question, snapshot);
   const q = question.toLowerCase();
   const facts = getVerifiedMoneyFacts(snapshot);
   const selectedTool = selectMoneyAgentTool(question);
