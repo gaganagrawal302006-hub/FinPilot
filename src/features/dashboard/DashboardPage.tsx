@@ -45,10 +45,7 @@ export function DashboardPage() {
             <span className="absolute right-9 top-7 h-3 w-3 rounded-full bg-[var(--hero-spark)] shadow-[0_0_24px_var(--hero-spark)]"/>
             <span className="absolute left-8 top-12 h-2 w-2 rounded-full bg-[var(--hero-spark)]"/>
           </div>
-          <div className="absolute bottom-4 left-5 z-10 hidden items-center gap-4 text-[11px] text-[var(--hero-muted)] sm:left-7 sm:flex">
-            <span className="flex items-center gap-1"><ArrowDownLeft size={13}/> In {formatMoney(summary.receivedMinor)}</span><span className="flex items-center gap-1"><ArrowUpRight size={13}/> Out {formatMoney(summary.spentMinor)}</span>
-          </div>
-        </Card>
+       </Card>
 
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
           <Card className="flex flex-col justify-between"><div className="flex items-center justify-between"><span className="text-xs font-medium text-[var(--text-secondary)]">Spent this month</span><ArrowUpRight size={17} className="text-[var(--danger)]"/></div><p className="mt-3 text-xl font-bold tabular-nums sm:text-2xl">{formatMoney(summary.spentMinor)}</p><p className="mt-1 text-[11px] text-[var(--text-muted)]">{summary.expenseCount} {summary.expenseCount === 1 ? "expense" : "expenses"} recorded</p></Card>
