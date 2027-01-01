@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Info,
   Plus,
+  PiggyBank,
   ReceiptText,
   Sparkles,
   Wallet,
@@ -39,6 +40,7 @@ import {
 export function DashboardPage() {
   const {
     transactions,
+    goals,
     budgets,
     commitments,
     reconciliationItems,
@@ -371,6 +373,45 @@ export function DashboardPage() {
                   ))}
                 </ul>
               )}
+            </Card>
+          </section>
+
+          {/* Savings at a glance */}
+          <section aria-label="Savings progress">
+            <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                  <PiggyBank className="h-7 w-7" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-[var(--text-primary)]">Your savings</h3>
+                  <p className="text-xs text-[var(--text-secondary)]">Small steps add up. Keep an eye on what you're putting aside.</p>
+                </div>
+              </div>
+              {goals.filter((goal) => goal.status === "active").length > 0 ? (
+                <div className="min-w-0 flex-1 sm:max-w-md">
+                  {(() => {
+                    const goal = goals.find((item) => item.status === "active");
+                    if (!goal) return null;
+                    const progress = goal.targetMinor > 0 ? Math.min(100, Math.round((goal.currentMinor * 100) / goal.targetMinor)) : 0;
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-3 text-xs">
+                          <span className="truncate font-semibold text-[var(--text-primary)]">{goal.name}</span>
+                          <span className="shrink-0 tabular-nums text-[var(--text-secondary)]">{progress}%</span>
+                        </div>
+                        <ProgressBar value={goal.currentMinor} max={goal.targetMinor} tone="primary" label={goal.name + " savings progress"} />
+                        <p className="text-xs text-[var(--text-muted)]">{formatMoney(Math.max(0, goal.targetMinor - goal.currentMinor))} left to reach {formatMoney(goal.targetMinor)}</p>
+                      </div>
+                    );
+                  })()}
+                </div>
+              ) : (
+                <p className="text-sm text-[var(--text-secondary)]">Create a savings goal to see your progress here.</p>
+              )}
+              <Link to="/app/goals" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[var(--primary)] hover:underline">
+                View savings <ArrowRight className="h-4 w-4" />
+              </Link>
             </Card>
           </section>
 
