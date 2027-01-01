@@ -10,6 +10,8 @@ import {
   buildMoneyAgentPrompt,
   buildMoneyAgentSnapshot,
   getVerifiedMoneyFacts,
+  moneyAgentToolLabel,
+  selectMoneyAgentTool,
 } from "../../lib/money-agent";
 
 interface Message {
@@ -17,6 +19,7 @@ interface Message {
   role: "user" | "assistant";
   text: string;
   source: "local-model" | "verified-rules";
+  tool?: string;
 }
 
 type ModelStatus = "checking" | "available" | "unsupported" | "loading" | "ready" | "error";
@@ -137,11 +140,11 @@ export function InsightsPage() {
       if (modelStatus === "ready") {
         const answer = await askLocalModel(buildMoneyAgentPrompt(prompt, snapshot));
         setMessages((previous) => [...previous, {
-          id: crypto.randomUUID(), role: "assistant", text: answer, source: "local-model",
+          id: crypto.randomUUID(), role: "assistant", text: answer, source: "local-model", tool: selectedTool,
         }]);
       } else {
         setMessages((previous) => [...previous, {
-          id: crypto.randomUUID(), role: "assistant", text: verifiedAnswer, source: "verified-rules",
+          id: crypto.randomUUID(), role: "assistant", text: verifiedAnswer, source: "verified-rules", tool: selectedTool,
         }]);
       }
     } catch (cause) {
@@ -212,7 +215,7 @@ export function InsightsPage() {
             {message.role === "assistant" && <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><Bot size={15}/></span>}
             <div className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "bg-[var(--chat-user-bg)] text-[var(--chat-user-text)]" : "border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-primary)]"}`}>
               <p className="whitespace-pre-wrap">{message.text}</p>
-              {message.role === "assistant" && <p className="mt-2 text-[10px] text-[var(--text-muted)]">{message.source === "local-model" ? "Explained by your on-device model · figures calculated by FinPilot" : "Calculated locally from your saved records"}</p>}
+              {message.role === "assistant" && <p className="mt-2 text-[10px] text-[var(--text-muted)]">Tool: {message.tool ?? "Monthly overview"} · {message.source === "local-model" ? "Explained by your on-device model; figures calculated by FinPilot" : "Calculated locally from your saved records"}</p>}
             </div>
             {message.role === "user" && <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--surface-hover)] text-[var(--text-secondary)]"><UserRound size={15}/></span>}
           </div>)}
