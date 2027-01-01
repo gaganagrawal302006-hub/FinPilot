@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   selectMoneyAgentTool,
   buildMoneyAgentSnapshot,
+  buildMonthlyReview,
 } from "../src/lib/money-agent.ts";
 
 test("routes subscription discovery questions to the recurring detector", () => {
@@ -86,4 +87,43 @@ test("does not add a scheduled bill twice after a matching payment is recorded",
   assert.equal(snapshot.budgets[0]?.spentMinor, 1000000);
   assert.equal(snapshot.budgets[0]?.upcomingCommitmentsMinor, 0);
   assert.equal(snapshot.budgets[0]?.committedMinor, 1000000);
+});
+
+test("monthly review turns anomalies, recurring payments and at-risk goals into actions", () => {
+  const snapshot = buildMoneyAgentSnapshot(
+    [
+      moneyTransaction("rent-paid", "2027-01-10", 1000000, "Housing", "Landlord Rent"),
+      moneyTransaction("netflix-oct", "2026-10-05", 49900, "Subscriptions", "Netflix"),
+      moneyTransaction("netflix-nov", "2026-11-05", 49900, "Subscriptions", "Netflix"),
+      moneyTransaction("netflix-dec", "2026-12-05", 49900, "Subscriptions", "Netflix"),
+    ],
+    [housingCommitment()],
+    [{ id: "housing-budget", category: "Housing", limitMinor: 800000, monthKey: "2027-01" }],
+    [{
+      id: "goal",
+      name: "Emergency fund",
+      targetMinor: 10000000,
+      currentMinor: 0,
+      targetDate: "2027-02-28",
+      status: "active",
+    }],
+    "2027-01",
+  );
+
+  const review = buildMonthlyReview(snapshot);
+
+  assert.ok(review.observations.length > 0);
+  assert.ok(review.actionItems.some((item) => /unusual|review/i.test(item)));
+  assert.ok(review.actionItems.some((item) => /recurring|subscription/i.test(item)));
+  assert.ok(review.actionItems.some((item) => /goal|saving pace/i.test(item)));
+  assert.ok(review.actionItems.some((item) => /budget|commitment/i.test(item)));
+});
+
+test("monthly review explains missing history instead of fabricating forecast actions", () => {
+  const snapshot = buildMoneyAgentSnapshot([], [], [], [], "2027-01");
+  const review = buildMonthlyReview(snapshot);
+
+  assert.equal(snapshot.expenseForecast.totalForecastMinor, null);
+  assert.ok(review.observations.some((item) => /not enough|insufficient|recorded history/i.test(item)));
+  assert.ok(review.actionItems.some((item) => /record/i.test(item)));
 });
