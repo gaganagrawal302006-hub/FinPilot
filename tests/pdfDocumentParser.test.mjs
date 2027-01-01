@@ -49,6 +49,7 @@ test("prefers amount due over invoice subtotal when both are present", () => {
   const result = parseBillDetailsFromText([
     "Invoice Total: ₹1,000.00",
     "Late fee: ₹50.00",
+    "Due Date: 15/01/2027",
     "Total Due: ₹1,050.00",
   ].join("\n"));
 
