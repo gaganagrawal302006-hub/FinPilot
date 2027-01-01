@@ -69,5 +69,5 @@ Signed-in app: Home, Activity, Bills, Savings and AI money guide. Settings is av
 - No automatic bank connections or live bank sync.
 - CSV import is supported; PDF text extraction is not yet implemented.
 - Payment reconciliation is not yet a persistent end-to-end workflow.
-- AI requires an OpenAI API key configured as a Supabase Edge Function secret.
+- No hosted AI provider key is required; optional on-device inference needs WebGPU and a one-time model download.
 - AI explanations are not financial advice and may be inaccurate.
