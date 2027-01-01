@@ -288,7 +288,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className="relative flex min-h-[340px] flex-col items-center justify-center overflow-hidden rounded-[28px] border border-[var(--hero-border)] bg-[var(--hero-bg)] p-8 text-center lg:col-span-6">
+            <div className="relative flex min-h-[340px] flex-col items-center justify-center overflow-hidden rounded-[28px] border border-[var(--hero-border)] bg-[image:var(--hero-bg)] p-8 text-center lg:col-span-6">
               <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-[var(--hero-glow)] blur-2xl"/>
               <div className="absolute -bottom-16 -left-10 h-64 w-64 rounded-full bg-[var(--hero-glow)] blur-2xl"/>
               <div className="relative grid h-56 w-56 place-items-center rounded-full bg-[var(--hero-glow)]">
