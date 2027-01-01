@@ -28,7 +28,7 @@ export function CinematicWelcome() {
   useEffect(() => {
     if (!visible) return undefined;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const focusable = () => [skipButtonRef.current, enterLinkRef.current].filter((item): item is HTMLElement => item !== null);
+    const focusable = (): (HTMLButtonElement | HTMLAnchorElement)[] => [skipButtonRef.current, enterLinkRef.current].filter((item): item is HTMLButtonElement | HTMLAnchorElement => item !== null);
     skipButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
