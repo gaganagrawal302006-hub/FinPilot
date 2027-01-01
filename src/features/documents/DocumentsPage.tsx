@@ -1,0 +1,939 @@
+import { useRef, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileSpreadsheet,
+  FileText,
+  FileUp,
+  Info,
+  ReceiptText,
+  ShieldAlert,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { useFinPilot } from "../../app/providers/FinPilotContext";
+import { useToast } from "../../components/feedback/ToastContext";
+import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
+import { Field, SelectField } from "../../components/ui/Field";
+import { StatusBadge } from "../../components/ui/StatusBadge";
+import {
+  evaluateCsvWithMapping,
+  parseBankStatementCsv,
+  type CsvColumnMapping,
+  type CsvParseResult,
+} from "../../lib/csvParser";
+import { formatDisplayDate, getTodayIsoDate } from "../../lib/dates";
+import {
+  formatFileSize,
+  formatMoney,
+  PAYMENT_METHOD_LABELS,
+} from "../../lib/formatters";
+import { EXPENSE_CATEGORIES } from "../../lib/validation";
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB local preview safety limit
+
+const SAMPLE_STATEMENT_CSV = `Date,Description,Debit,Credit
+2027-01-09,UPI-Local Medical Store,260,
+2027-01-10,UPI-Metro Smart Card Topup,200,
+2027-01-11,NEFT-Freelance Bonus,,1500
+2027-01-01,Evening tea stall,20,`;
+
+export function DocumentsPage() {
+  const {
+    transactions,
+    documents,
+    addTransactionsBatch,
+    removeTransactionsByIds,
+    addDocumentPreview,
+    removeDocumentPreview,
+    preferences,
+    setActiveMonth,
+  } = useFinPilot();
+  const { pushToast } = useToast();
+
+  // Choice mode: statement import vs bill/receipt preview
+  const [mode, setMode] = useState<"statement" | "receipt">("statement");
+
+  // Statement import 3-step wizard state (strictly in-memory only)
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [selectedFileName, setSelectedFileName] = useState<string>("");
+  const [selectedFileKind, setSelectedFileKind] = useState<"csv" | "pdf" | null>(
+    null
+  );
+  const [selectedFileSize, setSelectedFileSize] = useState<number>(0);
+  const [csvResult, setCsvResult] = useState<CsvParseResult | null>(null);
+  const [fileError, setFileError] = useState<string>("");
+  const [isDragging, setIsDragging] = useState(false);
+  const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [importDoneCount, setImportDoneCount] = useState<number | null>(null);
+
+  // Bill / receipt local selection form
+  const [receiptCategory, setReceiptCategory] = useState<string>(
+    "Bills and utilities"
+  );
+  const [receiptDate, setReceiptDate] = useState<string>(getTodayIsoDate());
+  const [relatedTxId, setRelatedTxId] = useState<string>("");
+  const [receiptError, setReceiptError] = useState<string>("");
+
+  const csvInputRef = useRef<HTMLInputElement>(null);
+  const receiptInputRef = useRef<HTMLInputElement>(null);
+
+  const resetWizard = () => {
+    setWizardStep(1);
+    setSelectedFileName("");
+    setSelectedFileKind(null);
+    setSelectedFileSize(0);
+    setCsvResult(null);
+    setFileError("");
+    setImportDoneCount(null);
+  };
+
+  const handleStatementFile = async (file: File) => {
+    setFileError("");
+    setImportDoneCount(null);
+
+    if (file.size > MAX_FILE_BYTES) {
+      setFileError(
+        "This file is larger than 5 MB. Please choose a smaller CSV or PDF file for browser preview."
+      );
+      return;
+    }
+
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith(".csv")) {
+      try {
+        const text = await file.text();
+        const parsed = parseBankStatementCsv(text, transactions);
+        if (!parsed.ok) {
+          setFileError(
+            parsed.errorMessage ??
+              "We could not read this CSV file. Please check its formatting."
+          );
+          return;
+        }
+        setSelectedFileName(file.name);
+        setSelectedFileKind("csv");
+        setSelectedFileSize(file.size);
+        setCsvResult(parsed);
+        setWizardStep(2);
+      } catch {
+        setFileError(
+          "We couldn't read this file in your browser. Please try another CSV."
+        );
+      }
+      return;
+    }
+
+    if (lowerName.endsWith(".pdf")) {
+      setSelectedFileName(file.name);
+      setSelectedFileKind("pdf");
+      setSelectedFileSize(file.size);
+      setCsvResult(null);
+      setWizardStep(2);
+      return;
+    }
+
+    setFileError(
+      "Unsupported file format. Please choose a .csv bank statement (or .pdf for file preview)."
+    );
+  };
+
+  const handleLoadSampleCsv = () => {
+    setFileError("");
+    setImportDoneCount(null);
+    const parsed = parseBankStatementCsv(SAMPLE_STATEMENT_CSV, transactions);
+    setSelectedFileName("sample-statement-jan.csv");
+    setSelectedFileKind("csv");
+    setSelectedFileSize(SAMPLE_STATEMENT_CSV.length);
+    setCsvResult(parsed);
+    setWizardStep(2);
+  };
+
+  const updateManualMapping = (patch: Partial<CsvColumnMapping>) => {
+    if (!csvResult) return;
+    const nextMap = { ...csvResult.mapping, ...patch };
+    const updated = evaluateCsvWithMapping(
+      csvResult.headers,
+      csvResult.rawRows,
+      nextMap,
+      transactions,
+      false
+    );
+    setCsvResult(updated);
+  };
+
+  const rowsToAdd =
+    csvResult?.rows.filter((r) =>
+      skipDuplicates ? !r.possibleDuplicate : true
+    ) ?? [];
+  const duplicateRows =
+    csvResult?.rows.filter((r) => r.possibleDuplicate) ?? [];
+  const reviewRows = rowsToAdd.filter((r) => r.needsReview);
+
+  const detectedIncomeTotal = rowsToAdd
+    .filter((r) => r.type === "income")
+    .reduce((sum, r) => sum + r.amountMinor, 0);
+  const detectedExpenseTotal = rowsToAdd
+    .filter((r) => r.type === "expense")
+    .reduce((sum, r) => sum + r.amountMinor, 0);
+
+  const handleConfirmImport = () => {
+    if (!csvResult || rowsToAdd.length === 0) return;
+
+    const created = addTransactionsBatch(
+      rowsToAdd.map((r) => ({
+        type: r.type,
+        amountMinor: r.amountMinor,
+        currency: "INR",
+        description: r.description,
+        category: r.category,
+        date: r.date,
+        paymentMethod: r.paymentMethod,
+        source: "statement",
+        verificationStatus: "statement_imported",
+        hasReceipt: false,
+        possibleDuplicate: r.possibleDuplicate,
+        note: `Imported in demo session from ${selectedFileName}`,
+      }))
+    );
+
+    if (created[0]?.date) {
+      setActiveMonth(created[0].date.slice(0, 7));
+    }
+
+    const addedIds = created.map((c) => c.id);
+    setImportDoneCount(created.length);
+
+    pushToast({
+      tone: "success",
+      title: "Transactions added to this demo session.",
+      description: `${created.length} entries added from ${selectedFileName} (in-memory only).`,
+      actionLabel: "Undo import",
+      onAction: () => {
+        removeTransactionsByIds(addedIds);
+        pushToast({
+          tone: "info",
+          title: "Imported transactions removed",
+        });
+      },
+    });
+  };
+
+  const handleReceiptFiles = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setReceiptError("");
+    for (const file of Array.from(files)) {
+      if (file.size > MAX_FILE_BYTES) {
+        setReceiptError(
+          `${file.name} exceeds 5 MB. Choose a smaller file for local preview.`
+        );
+        continue;
+      }
+      addDocumentPreview({
+        name: file.name,
+        fileType: file.type || "application/octet-stream",
+        sizeBytes: file.size,
+        kind: "bill_or_receipt",
+        selectedDate: receiptDate,
+        category: receiptCategory,
+        relatedTransactionId: relatedTxId || undefined,
+        previewNote:
+          "Selected locally for preview — storage and extraction not connected yet.",
+      });
+    }
+    pushToast({
+      tone: "info",
+      title: "File added for local preview",
+      description:
+        "This file stays in browser memory only and is not uploaded to a server.",
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <section>
+        <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+          Documents & statement import
+        </h2>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
+          Choose whether you want to bring in a bank statement CSV or preview a
+          bill/receipt file.{" "}
+          <strong className="text-[var(--text-primary)]">
+            No bank login, OTP, or PIN is ever asked.
+          </strong>
+        </p>
+      </section>
+
+      {/* Clear Honest Privacy & Demo Limitation Notice */}
+      <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--text-primary)]">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
+        <span>
+          <strong>Local browser preview only:</strong> No backend upload or OCR
+          is connected yet. CSV statements are read in browser memory only, are
+          never saved in localStorage or sent to a server, and will clear when
+          you exit or refresh.
+        </span>
+      </div>
+
+      {/* Clear First Choice */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => setMode("statement")}
+          className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-colors cursor-pointer ${
+            mode === "statement"
+              ? "border-[var(--primary)] bg-[var(--primary-soft)]"
+              : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]"
+          }`}
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-raised)] text-[var(--primary)]">
+            <FileSpreadsheet className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              Import bank statement
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Preview a CSV statement in 3 simple steps and choose what to add.
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMode("receipt")}
+          className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-colors cursor-pointer ${
+            mode === "receipt"
+              ? "border-[var(--primary)] bg-[var(--primary-soft)]"
+              : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]"
+          }`}
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-raised)] text-[var(--primary)]">
+            <ReceiptText className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              Add a bill or receipt
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Attach a local bill or receipt preview (always optional for
+              manual expenses).
+            </p>
+          </div>
+        </button>
+      </div>
+
+      {/* Mode 1: 3-Step Statement Import Wizard */}
+      {mode === "statement" && (
+        <Card padding="lg" className="space-y-6">
+          {/* Step Indicator */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+            <div className="flex items-center gap-2 text-xs font-medium">
+              {[
+                { step: 1, label: "1. Choose file" },
+                { step: 2, label: "2. Review preview" },
+                { step: 3, label: "3. Confirm" },
+              ].map((s) => (
+                <span
+                  key={s.step}
+                  className={`rounded-full px-3 py-1 ${
+                    wizardStep === s.step
+                      ? "bg-[var(--primary)] text-[var(--primary-contrast)] font-semibold"
+                      : wizardStep > s.step
+                      ? "bg-[var(--success-soft)] text-[var(--success)]"
+                      : "bg-[var(--surface-soft)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  {s.label}
+                </span>
+              ))}
+            </div>
+            {wizardStep > 1 && (
+              <Button variant="ghost" size="sm" onClick={resetWizard}>
+                Cancel & clear file
+              </Button>
+            )}
+          </div>
+
+          {/* Step 1: Choose file */}
+          {wizardStep === 1 && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+                  Bring in your transactions
+                </h3>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  Choose a bank statement file from your device. You can review
+                  everything before adding it.
+                </p>
+              </div>
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) void handleStatementFile(file);
+                }}
+                className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
+                  isDragging
+                    ? "border-[var(--primary)] bg-[var(--primary-soft)]"
+                    : "border-[var(--border-strong)] bg-[var(--surface-soft)]/60"
+                }`}
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                  <Upload className="h-6 w-6" />
+                </div>
+                <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
+                  Drop your bank statement file here
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Accepted: <strong>.csv</strong> (parsed locally in your
+                  browser) or <strong>.pdf</strong> (file selection preview
+                  only) · Max 5 MB
+                </p>
+
+                <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                  <Button
+                    variant="primary"
+                    onClick={() => csvInputRef.current?.click()}
+                  >
+                    <FileUp className="h-4 w-4" />
+                    Browse files
+                  </Button>
+                  <Button variant="secondary" onClick={handleLoadSampleCsv}>
+                    Try with sample CSV
+                  </Button>
+                </div>
+
+                <input
+                  ref={csvInputRef}
+                  type="file"
+                  accept=".csv,.pdf"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleStatementFile(file);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+
+              {fileError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] p-3.5 text-xs text-[var(--danger)]"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{fileError}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Step 2: Review preview */}
+          {wizardStep === 2 && selectedFileKind === "pdf" && (
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-xl border border-[var(--info)]/35 bg-[var(--info-soft)] p-4">
+                <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[var(--info)]" />
+                <div className="space-y-1 text-xs">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    PDF selected: {selectedFileName} ({formatFileSize(selectedFileSize)})
+                  </p>
+                  <p className="text-[var(--text-secondary)]">
+                    Automatic PDF statement reading is not connected in this
+                    frontend-only preview yet (no server upload happens here).
+                    To preview parsed transactions right now, please choose a{" "}
+                    <strong>.csv</strong> statement file or try the sample CSV.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={resetWizard}>
+                  Choose a CSV file instead
+                </Button>
+                <Button variant="primary" onClick={handleLoadSampleCsv}>
+                  Try sample CSV preview
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {wizardStep === 2 && selectedFileKind === "csv" && csvResult && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                    {csvResult.rows.length > 0
+                      ? `We found ${csvResult.rows.length} transactions. Please review them before adding.`
+                      : "Let's match the columns in your file"}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    File: {selectedFileName} ({formatFileSize(selectedFileSize)})
+                  </p>
+                </div>
+                <StatusBadge
+                  tone={csvResult.autoDetected ? "emerald" : "amber"}
+                >
+                  {csvResult.autoDetected
+                    ? "Columns detected automatically"
+                    : "Manual column check needed"}
+                </StatusBadge>
+              </div>
+
+              {/* Show column mapping ONLY when auto-detection failed or needs adjustment */}
+              {!csvResult.autoDetected && (
+                <div className="space-y-3 rounded-xl border border-[var(--warning)]/35 bg-[var(--warning-soft)] p-4">
+                  <p className="text-xs font-medium text-[var(--text-primary)]">
+                    We couldn&apos;t automatically identify all columns. Tell us
+                    which column has the date, description, and amount:
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <SelectField
+                      label="Date column"
+                      value={csvResult.mapping.dateIndex ?? ""}
+                      onChange={(e) =>
+                        updateManualMapping({
+                          dateIndex:
+                            e.target.value === ""
+                              ? null
+                              : Number(e.target.value),
+                        })
+                      }
+                    >
+                      <option value="">Select column</option>
+                      {csvResult.headers.map((h, i) => (
+                        <option key={h + i} value={i}>
+                          {h || `Column ${i + 1}`}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <SelectField
+                      label="Description column"
+                      value={csvResult.mapping.descriptionIndex ?? ""}
+                      onChange={(e) =>
+                        updateManualMapping({
+                          descriptionIndex:
+                            e.target.value === ""
+                              ? null
+                              : Number(e.target.value),
+                        })
+                      }
+                    >
+                      <option value="">Optional</option>
+                      {csvResult.headers.map((h, i) => (
+                        <option key={h + i} value={i}>
+                          {h || `Column ${i + 1}`}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <SelectField
+                      label="Debit / Spent column"
+                      value={csvResult.mapping.debitIndex ?? ""}
+                      onChange={(e) =>
+                        updateManualMapping({
+                          debitIndex:
+                            e.target.value === ""
+                              ? null
+                              : Number(e.target.value),
+                        })
+                      }
+                    >
+                      <option value="">None</option>
+                      {csvResult.headers.map((h, i) => (
+                        <option key={h + i} value={i}>
+                          {h || `Column ${i + 1}`}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <SelectField
+                      label="Amount (single column)"
+                      value={csvResult.mapping.amountIndex ?? ""}
+                      onChange={(e) =>
+                        updateManualMapping({
+                          amountIndex:
+                            e.target.value === ""
+                              ? null
+                              : Number(e.target.value),
+                        })
+                      }
+                    >
+                      <option value="">None</option>
+                      {csvResult.headers.map((h, i) => (
+                        <option key={h + i} value={i}>
+                          {h || `Column ${i + 1}`}
+                        </option>
+                      ))}
+                    </SelectField>
+                  </div>
+                </div>
+              )}
+
+              {/* Summary of detected income & expenses */}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    Detected expenses
+                  </span>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+                    {formatMoney(detectedExpenseTotal)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    Detected money received
+                  </span>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--success)]">
+                    {formatMoney(detectedIncomeTotal)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    Possible duplicates
+                  </span>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--warning)]">
+                    {duplicateRows.length}
+                  </p>
+                </div>
+              </div>
+
+              {duplicateRows.length > 0 && (
+                <label className="flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={skipDuplicates}
+                    onChange={(e) => setSkipDuplicates(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--primary)]"
+                  />
+                  <span>
+                    Skip {duplicateRows.length} possible duplicate{" "}
+                    {duplicateRows.length === 1 ? "row" : "rows"} so nothing is
+                    counted twice
+                  </span>
+                </label>
+              )}
+
+              {/* Preview rows */}
+              {csvResult.rows.length > 0 && (
+                <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-secondary)]">
+                      <tr>
+                        <th className="px-3 py-2.5">Date</th>
+                        <th className="px-3 py-2.5">Description</th>
+                        <th className="px-3 py-2.5">Category</th>
+                        <th className="px-3 py-2.5">Status</th>
+                        <th className="px-3 py-2.5 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {csvResult.rows.slice(0, 8).map((r) => (
+                        <tr key={r.rowNumber}>
+                          <td className="px-3 py-2.5 whitespace-nowrap">
+                            {formatDisplayDate(r.date, preferences.dateFormat)}
+                          </td>
+                          <td className="px-3 py-2.5 font-medium text-[var(--text-primary)]">
+                            {r.description}
+                          </td>
+                          <td className="px-3 py-2.5 text-[var(--text-secondary)]">
+                            {r.category} · {PAYMENT_METHOD_LABELS[r.paymentMethod]}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            {r.possibleDuplicate ? (
+                              <StatusBadge tone="amber">
+                                Possible duplicate
+                              </StatusBadge>
+                            ) : r.needsReview ? (
+                              <StatusBadge tone="info">Needs review</StatusBadge>
+                            ) : (
+                              <StatusBadge tone="emerald">Ready</StatusBadge>
+                            )}
+                          </td>
+                          <td
+                            className={`px-3 py-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${
+                              r.type === "income"
+                                ? "text-[var(--success)]"
+                                : "text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {r.type === "income" ? "+" : ""}
+                            {formatMoney(r.amountMinor)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="flex justify-between pt-1">
+                <Button variant="ghost" onClick={resetWizard}>
+                  Back
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={rowsToAdd.length === 0}
+                  onClick={() => setWizardStep(3)}
+                >
+                  Continue to confirm
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Confirm */}
+          {wizardStep === 3 && csvResult && (
+            <div className="space-y-5">
+              {importDoneCount !== null ? (
+                <div className="space-y-4 rounded-2xl border border-[var(--success)]/35 bg-[var(--success-soft)] p-5">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
+                    <div>
+                      <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                        Transactions added to this demo session.
+                      </h3>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                        {importDoneCount} entries were added in browser memory.
+                        No files were uploaded to a server.
+                      </p>
+                    </div>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={resetWizard}>
+                    Import another file
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                      Ready to add to your demo session
+                    </h3>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                      Review this quick summary before confirming.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+                      <span className="text-xs text-[var(--text-secondary)]">
+                        Records to add
+                      </span>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">
+                        {rowsToAdd.length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+                      <span className="text-xs text-[var(--text-secondary)]">
+                        Needs review
+                      </span>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">
+                        {reviewRows.length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+                      <span className="text-xs text-[var(--text-secondary)]">
+                        Possible duplicates
+                      </span>
+                      <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--warning)]">
+                        {duplicateRows.length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+                      <span className="text-xs text-[var(--text-secondary)]">
+                        Unsupported rows
+                      </span>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">
+                        {csvResult.unsupportedCount}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between pt-2">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setWizardStep(2)}
+                    >
+                      Back to preview
+                    </Button>
+                    <Button variant="primary" onClick={handleConfirmImport}>
+                      Add transactions
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Mode 2: Receipt and Bill Selection */}
+      {mode === "receipt" && (
+        <div className="space-y-5">
+          <Card padding="lg" className="space-y-4">
+            <div>
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                Select a bill or receipt for preview
+              </h3>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Attaching receipts is always optional. Secure cloud storage and
+                text extraction will be connected in a later backend milestone.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field
+                label="Bill or receipt date"
+                type="date"
+                value={receiptDate}
+                onChange={(e) => setReceiptDate(e.target.value)}
+              />
+              <SelectField
+                label="Related category"
+                value={receiptCategory}
+                onChange={(e) => setReceiptCategory(e.target.value)}
+              >
+                {EXPENSE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="Link to transaction"
+                optional
+                value={relatedTxId}
+                onChange={(e) => setRelatedTxId(e.target.value)}
+              >
+                <option value="">None (standalone preview)</option>
+                {transactions.slice(0, 15).map((tx) => (
+                  <option key={tx.id} value={tx.id}>
+                    {tx.description} ({formatMoney(tx.amountMinor)})
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+
+            <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-soft)]/50 p-6 text-center">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                Choose one or more receipt or bill files
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Accepted: PDF, PNG, JPG, WEBP · Max 5 MB · Local preview only
+              </p>
+              <Button
+                variant="primary"
+                className="mt-4"
+                onClick={() => receiptInputRef.current?.click()}
+              >
+                <FileUp className="h-4 w-4" />
+                Browse files
+              </Button>
+              <input
+                ref={receiptInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                className="sr-only"
+                onChange={(e) => {
+                  handleReceiptFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+
+            {receiptError && (
+              <p role="alert" className="text-xs text-[var(--danger)]">
+                {receiptError}
+              </p>
+            )}
+          </Card>
+
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                Selected files ({documents.length})
+              </h3>
+              <span className="text-[11px] text-[var(--text-muted)]">
+                Preview only — not permanently uploaded
+              </span>
+            </div>
+
+            {documents.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[var(--text-muted)]">
+                No bills or receipts selected yet. Remember, receipts are never
+                required to record an expense.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[var(--border)]">
+                {documents.map((doc) => {
+                  const linkedTx = transactions.find(
+                    (tx) => tx.id === doc.relatedTransactionId
+                  );
+                  return (
+                    <li
+                      key={doc.id}
+                      className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+                            {doc.name}
+                          </span>
+                          <StatusBadge tone="neutral">
+                            Local preview
+                          </StatusBadge>
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          {doc.category || "General"} · Date:{" "}
+                          {formatDisplayDate(
+                            doc.selectedDate,
+                            preferences.dateFormat
+                          )}{" "}
+                          · {formatFileSize(doc.sizeBytes)}
+                          {linkedTx
+                            ? ` · Linked to ${linkedTx.description}`
+                            : ""}
+                        </p>
+                      </div>
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          removeDocumentPreview(doc.id);
+                          pushToast({
+                            tone: "info",
+                            title: "Preview removed",
+                          });
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5 text-[11px] text-[var(--text-secondary)]">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--info)]" />
+              <span>
+                Files shown here stay in browser memory for this demo session.
+                Permanent storage and automatic bill scanning will be enabled
+                when the backend is connected.
+              </span>
+            </div>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}

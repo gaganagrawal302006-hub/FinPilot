@@ -1,10 +1,11 @@
 /** Minimal geometric brand mark for FinPilot. */
-export function BrandMark() {
+export function BrandMark({ size = 32 }: { size?: number }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 32 32"
-      className="h-8 w-8 shrink-0"
+      style={{ width: size, height: size }}
+      className="shrink-0"
       fill="none"
     >
       <rect
@@ -13,17 +14,19 @@ export function BrandMark() {
         width="29"
         height="29"
         rx="8"
-        className="fill-surface-elevated stroke-emerald-500/40"
+        fill="var(--surface-raised)"
+        stroke="var(--primary)"
+        strokeOpacity="0.45"
         strokeWidth="1.5"
       />
       <path
-        d="M9 21.5L14.5 16L18 19.5L23.5 11.5"
-        className="stroke-emerald-400"
-        strokeWidth="2.2"
+        d="M8.5 21.5L14 16L17.8 19.5L23.5 11.5"
+        stroke="var(--primary)"
+        strokeWidth="2.3"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="23.5" cy="11.5" r="2" className="fill-emerald-400" />
+      <circle cx="23.5" cy="11.5" r="2.1" fill="var(--primary)" />
     </svg>
   );
 }

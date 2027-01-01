@@ -1,0 +1,583 @@
+import { useMemo, useState } from "react";
+import {
+  CalendarClock,
+  History,
+  PauseCircle,
+  Pencil,
+  PlayCircle,
+  Plus,
+  XCircle,
+} from "lucide-react";
+import { useFinPilot } from "../../app/providers/FinPilotContext";
+import { EmptyState } from "../../components/feedback/EmptyState";
+import { useToast } from "../../components/feedback/ToastContext";
+import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
+import { Drawer } from "../../components/ui/Drawer";
+import { Field, SelectField, TextareaField } from "../../components/ui/Field";
+import { Modal } from "../../components/ui/Modal";
+import { StatusBadge } from "../../components/ui/StatusBadge";
+import { formatDisplayDate, getTodayIsoDate } from "../../lib/dates";
+import {
+  COMMITMENT_FREQUENCY_LABELS,
+  COMMITMENT_STATUS_LABELS,
+  formatMoney,
+  formatPaiseForInput,
+  parseRupeesToPaise,
+} from "../../lib/formatters";
+import { commitmentSchema, EXPENSE_CATEGORIES } from "../../lib/validation";
+import type {
+  AmountMode,
+  Commitment,
+  CommitmentFrequency,
+  CommitmentKind,
+  ExpenseCategory,
+} from "../../types/finance";
+
+type TabFilter = "all" | CommitmentKind;
+
+export function CommitmentsPage() {
+  const {
+    commitments,
+    addCommitment,
+    updateCommitment,
+    setCommitmentStatus,
+    preferences,
+  } = useFinPilot();
+  const { pushToast } = useToast();
+
+  const [tab, setTab] = useState<TabFilter>("all");
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<Commitment | null>(null);
+  const [historyItem, setHistoryItem] = useState<Commitment | null>(null);
+
+  // Form fields
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<CommitmentKind>("bill");
+  const [category, setCategory] = useState<ExpenseCategory>("Bills and utilities");
+  const [amountText, setAmountText] = useState("");
+  const [amountMode, setAmountMode] = useState<AmountMode>("fixed");
+  const [frequency, setFrequency] = useState<CommitmentFrequency>("monthly");
+  const [customFreq, setCustomFreq] = useState("");
+  const [nextDueDate, setNextDueDate] = useState(getTodayIsoDate());
+  const [merchant, setMerchant] = useState("");
+  const [note, setNote] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const filtered = useMemo(() => {
+    return commitments.filter((c) => (tab === "all" ? true : c.kind === tab));
+  }, [commitments, tab]);
+
+  const activeMonthlyTotal = useMemo(
+    () =>
+      commitments
+        .filter((c) => c.status === "active")
+        .reduce((sum, c) => sum + c.expectedAmountMinor, 0),
+    [commitments]
+  );
+
+  const openAddForm = () => {
+    setEditingItem(null);
+    setName("");
+    setKind("bill");
+    setCategory("Bills and utilities");
+    setAmountText("");
+    setAmountMode("fixed");
+    setFrequency("monthly");
+    setCustomFreq("");
+    setNextDueDate(getTodayIsoDate());
+    setMerchant("");
+    setNote("");
+    setErrors({});
+    setFormOpen(true);
+  };
+
+  const openEditForm = (item: Commitment) => {
+    setEditingItem(item);
+    setName(item.name);
+    setKind(item.kind);
+    setCategory(item.category);
+    setAmountText(formatPaiseForInput(item.expectedAmountMinor));
+    setAmountMode(item.amountMode);
+    setFrequency(item.frequency);
+    setCustomFreq(item.customFrequencyLabel ?? "");
+    setNextDueDate(item.nextDueDate);
+    setMerchant(item.merchant ?? "");
+    setNote(item.note ?? "");
+    setErrors({});
+    setFormOpen(true);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrors({});
+    const parsed = commitmentSchema.safeParse({
+      name,
+      kind,
+      category,
+      amountText,
+      amountMode,
+      frequency,
+      customFrequencyLabel: frequency === "custom" ? customFreq : undefined,
+      nextDueDate,
+      merchant: merchant || undefined,
+      note: note || undefined,
+    });
+
+    if (!parsed.success) {
+      const next: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? "form");
+        if (!next[key]) next[key] = issue.message;
+      }
+      setErrors(next);
+      return;
+    }
+
+    const minor = parseRupeesToPaise(parsed.data.amountText);
+    if (minor === null) {
+      setErrors({ amountText: "Enter a valid positive amount." });
+      return;
+    }
+
+    if (editingItem) {
+      updateCommitment(editingItem.id, {
+        name: parsed.data.name,
+        kind: parsed.data.kind,
+        category: parsed.data.category,
+        expectedAmountMinor: minor,
+        amountMode: parsed.data.amountMode,
+        frequency: parsed.data.frequency,
+        customFrequencyLabel: parsed.data.customFrequencyLabel,
+        nextDueDate: parsed.data.nextDueDate,
+        merchant: parsed.data.merchant,
+        note: parsed.data.note,
+      });
+      pushToast({
+        tone: "success",
+        title: "Commitment updated",
+        description: `${parsed.data.name} (${formatMoney(minor)}) saved.`,
+      });
+    } else {
+      addCommitment({
+        name: parsed.data.name,
+        kind: parsed.data.kind,
+        category: parsed.data.category,
+        expectedAmountMinor: minor,
+        amountMode: parsed.data.amountMode,
+        frequency: parsed.data.frequency,
+        customFrequencyLabel: parsed.data.customFrequencyLabel,
+        nextDueDate: parsed.data.nextDueDate,
+        status: "active",
+        merchant: parsed.data.merchant,
+        note: parsed.data.note,
+      });
+      pushToast({
+        tone: "success",
+        title: "Commitment added",
+        description: `${parsed.data.name} added to your recurring schedule.`,
+      });
+    }
+    setFormOpen(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+            Bills & recurring commitments
+          </h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Keep track of rent, electricity, internet, mobile recharges,
+            subscriptions, EMIs, and fees. These are expected commitments, not
+            paid transactions until you pay them.
+          </p>
+        </div>
+        <Button variant="primary" onClick={openAddForm}>
+          <Plus className="h-4 w-4" />
+          Add commitment
+        </Button>
+      </section>
+
+      {/* Summary + Tabs */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          role="tablist"
+          aria-label="Commitment categories"
+          className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1"
+        >
+          {(
+            [
+              { id: "all", label: "All" },
+              { id: "bill", label: "Bills" },
+              { id: "subscription", label: "Subscriptions" },
+              { id: "other", label: "Other recurring" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                tab === t.id
+                  ? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <p className="text-xs text-[var(--text-secondary)]">
+          Active expected total:{" "}
+          <strong className="text-sm text-[var(--text-primary)] tabular-nums">
+            {formatMoney(activeMonthlyTotal)}
+          </strong>
+        </p>
+      </div>
+
+      {/* Cards */}
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<CalendarClock className="h-5 w-5" />}
+          title="No recurring commitments here"
+          description="Add bills like rent, electricity, internet, or course fees so FinPilot can remind you what is coming up."
+          action={
+            <Button variant="primary" onClick={openAddForm}>
+              <Plus className="h-4 w-4" />
+              Add your first commitment
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((item) => {
+            const freqText =
+              item.frequency === "custom" && item.customFrequencyLabel
+                ? item.customFrequencyLabel
+                : COMMITMENT_FREQUENCY_LABELS[item.frequency];
+            return (
+              <Card key={item.id} className="flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-base font-semibold text-[var(--text-primary)]">
+                        {item.name}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                        {item.category}
+                        {item.merchant ? ` · ${item.merchant}` : ""}
+                      </p>
+                    </div>
+                    <StatusBadge
+                      tone={
+                        item.status === "active"
+                          ? "emerald"
+                          : item.status === "paused"
+                          ? "amber"
+                          : "red"
+                      }
+                    >
+                      {COMMITMENT_STATUS_LABELS[item.status]}
+                    </StatusBadge>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                    <div>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        Expected ({item.amountMode})
+                      </span>
+                      <p className="mt-0.5 text-lg font-semibold text-[var(--text-primary)] tabular-nums">
+                        {formatMoney(item.expectedAmountMinor)}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        Next due date
+                      </span>
+                      <p className="mt-0.5 text-sm font-medium text-[var(--text-primary)]">
+                        {formatDisplayDate(
+                          item.nextDueDate,
+                          preferences.dateFormat
+                        )}
+                      </p>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        {freqText}
+                      </span>
+                    </div>
+                  </div>
+
+                  {item.note && (
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {item.note}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openEditForm(item)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+
+                  {item.status === "active" && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setCommitmentStatus(item.id, "paused");
+                        pushToast({
+                          tone: "info",
+                          title: `${item.name} paused`,
+                        });
+                      }}
+                    >
+                      <PauseCircle className="h-3.5 w-3.5" />
+                      Pause
+                    </Button>
+                  )}
+
+                  {item.status === "paused" && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setCommitmentStatus(item.id, "active");
+                        pushToast({
+                          tone: "success",
+                          title: `${item.name} resumed`,
+                        });
+                      }}
+                    >
+                      <PlayCircle className="h-3.5 w-3.5" />
+                      Resume
+                    </Button>
+                  )}
+
+                  {item.status !== "cancelled" && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setCommitmentStatus(item.id, "cancelled");
+                        pushToast({
+                          tone: "warning",
+                          title: `${item.name} marked cancelled`,
+                        });
+                      }}
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Cancel
+                    </Button>
+                  )}
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    onClick={() => setHistoryItem(item)}
+                  >
+                    <History className="h-3.5 w-3.5" />
+                    History
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add / Edit Modal */}
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingItem ? "Edit commitment" : "Add recurring commitment"}
+        subtitle="Track expected bills or subscriptions without marking them paid prematurely."
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <Field
+            label="Commitment name"
+            placeholder="e.g., Home broadband internet, Rent, Mobile recharge"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            error={errors.name}
+          />
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField
+              label="Type"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as CommitmentKind)}
+            >
+              <option value="bill">Bill</option>
+              <option value="subscription">Subscription</option>
+              <option value="other">Other recurring payment</option>
+            </SelectField>
+
+            <SelectField
+              label="Category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+            >
+              {EXPENSE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label="Expected amount (₹)"
+              inputMode="decimal"
+              placeholder="999"
+              value={amountText}
+              onChange={(e) => setAmountText(e.target.value)}
+              error={errors.amountText}
+            />
+
+            <SelectField
+              label="Amount pattern"
+              value={amountMode}
+              onChange={(e) => setAmountMode(e.target.value as AmountMode)}
+            >
+              <option value="fixed">Fixed (usually same)</option>
+              <option value="variable">Variable (estimate)</option>
+            </SelectField>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField
+              label="Frequency"
+              value={frequency}
+              onChange={(e) =>
+                setFrequency(e.target.value as CommitmentFrequency)
+              }
+            >
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+              <option value="yearly">Yearly</option>
+              <option value="custom">Custom</option>
+            </SelectField>
+
+            <Field
+              label="Next due date"
+              type="date"
+              value={nextDueDate}
+              onChange={(e) => setNextDueDate(e.target.value)}
+              error={errors.nextDueDate}
+            />
+          </div>
+
+          {frequency === "custom" && (
+            <Field
+              label="Custom schedule label"
+              placeholder="e.g., Every 28 days"
+              value={customFreq}
+              onChange={(e) => setCustomFreq(e.target.value)}
+            />
+          )}
+
+          <Field
+            label="Merchant or provider"
+            optional
+            placeholder="e.g., ACT Fibernet"
+            value={merchant}
+            onChange={(e) => setMerchant(e.target.value)}
+          />
+
+          <TextareaField
+            label="Note"
+            optional
+            placeholder="Optional reminder"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button variant="ghost" onClick={() => setFormOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              {editingItem ? "Save changes" : "Add commitment"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* History Drawer */}
+      <Drawer
+        open={Boolean(historyItem)}
+        onClose={() => setHistoryItem(null)}
+        title={historyItem ? `${historyItem.name} history` : "Billing history"}
+        subtitle="Past demo bills and status notes"
+      >
+        {historyItem && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 text-xs">
+              <p className="text-[var(--text-secondary)]">
+                Current expected amount:{" "}
+                <strong className="text-[var(--text-primary)] tabular-nums">
+                  {formatMoney(historyItem.expectedAmountMinor)}
+                </strong>{" "}
+                ({historyItem.amountMode})
+              </p>
+            </div>
+
+            {historyItem.history.length === 0 ? (
+              <p className="py-8 text-center text-xs text-[var(--text-muted)]">
+                No past billing entries recorded for this commitment yet.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {historyItem.history.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-[var(--text-primary)]">
+                        {formatDisplayDate(entry.date, preferences.dateFormat)}
+                      </p>
+                      {entry.note && (
+                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                          {entry.note}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                        {formatMoney(entry.billedMinor)}
+                      </p>
+                      <StatusBadge
+                        tone={entry.status === "changed" ? "amber" : "emerald"}
+                        className="mt-1"
+                      >
+                        {entry.status === "changed"
+                          ? "Amount changed"
+                          : entry.status === "paid"
+                          ? "Paid"
+                          : "Recorded"}
+                      </StatusBadge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Drawer>
+    </div>
+  );
+}

@@ -1,32 +1,37 @@
 import { Link } from "react-router-dom";
+import { ArrowLeft, Home } from "lucide-react";
+import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 
 /** Fallback screen for unmatched client routes. */
 export function NotFoundScreen() {
   return (
-    <section
-      aria-labelledby="not-found-heading"
-      className="animate-fade-in mx-auto max-w-xl rounded-2xl border border-border-subtle bg-surface p-6 sm:p-8"
-    >
-      <StatusBadge tone="red">404 · Route Not Found</StatusBadge>
-      <h1
-        id="not-found-heading"
-        className="mt-4 text-2xl font-semibold tracking-tight text-slate-50"
-      >
-        This route does not exist yet
-      </h1>
-      <p className="mt-2 text-sm leading-relaxed text-slate-300">
-        Return to the FinPilot starting screen to inspect the Milestone 0 bootstrap
-        and planned application routes.
-      </p>
-      <div className="mt-6">
-        <Link
-          to="/"
-          className="inline-flex items-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-400"
-        >
-          Return Home
-        </Link>
-      </div>
-    </section>
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-primary)] flex items-center justify-center p-4">
+      <Card padding="lg" className="animate-page-enter max-w-lg w-full space-y-4">
+        <StatusBadge tone="red">404 · Page not found</StatusBadge>
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+          We couldn&apos;t find that page
+        </h1>
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          The link may have moved or typed incorrectly. Return to the dashboard
+          or FinPilot home page to keep exploring.
+        </p>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Link to="/app/overview">
+            <Button variant="primary">
+              <Home className="h-4 w-4" />
+              Open Dashboard
+            </Button>
+          </Link>
+          <Link to="/">
+            <Button variant="secondary">
+              <ArrowLeft className="h-4 w-4" />
+              Back to Home
+            </Button>
+          </Link>
+        </div>
+      </Card>
+    </div>
   );
 }
