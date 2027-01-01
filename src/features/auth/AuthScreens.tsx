@@ -28,6 +28,8 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [confirmationPending, setConfirmationPending] = useState(false);
   const supportsGoogle = mode === "login" || mode === "signup";
 
   if (user && mode !== "reset") return <Navigate to="/app/overview" replace />;
@@ -36,6 +38,7 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
     event.preventDefault();
     setError("");
     setMessage("");
+    setConfirmationPending(false);
     if (mode !== "reset" && (!email.trim() || !email.includes("@"))) {
       setError("Enter a valid email address.");
       return;
@@ -50,8 +53,13 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
         await signIn(email.trim(), password);
         navigate("/app/overview", { replace: true });
       } else if (mode === "signup") {
-        await signUp(email.trim(), password);
-        setMessage("Your account request is ready. Check your inbox to verify your email if confirmation is enabled.");
+        const hasSession = await signUp(email.trim(), password);
+        if (hasSession) {
+          navigate("/app/overview", { replace: true });
+        } else {
+          setConfirmationPending(true);
+          setMessage("Your account was created. Open the confirmation email we sent, including any message in Spam, then return here to sign in.");
+        }
       } else if (mode === "forgot") {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: window.location.origin + "/reset-password",
@@ -66,9 +74,39 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
         navigate("/login", { replace: true });
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Something went wrong. Please try again.");
+      const reason = cause instanceof Error ? cause.message : "Something went wrong. Please try again.";
+      if (mode === "login" && /email[\s_-]*not[\s_-]*confirmed/i.test(reason)) {
+        setConfirmationPending(true);
+        setError("Your email address is not verified yet. Open the confirmation email or request a new one below.");
+      } else {
+        setError(reason);
+      }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    setError("");
+    setMessage("");
+    if (!email.trim() || !email.includes("@")) {
+      setError("Enter the email address you used to create your account.");
+      return;
+    }
+    setResendBusy(true);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: { emailRedirectTo: window.location.origin + "/auth/callback" },
+      });
+      if (resendError) throw resendError;
+      setMessage("A new confirmation email has been requested. Check your inbox and Spam. Supabase may limit how often another email can be sent.");
+      setConfirmationPending(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The confirmation email could not be resent. Please try again later.");
+    } finally {
+      setResendBusy(false);
     }
   };
 
@@ -125,6 +163,16 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
             {!busy ? <ArrowRight size={17}/> : null}
           </Button>
         </form>
+        {confirmationPending ? (
+          <button
+            type="button"
+            onClick={() => void handleResendConfirmation()}
+            disabled={!supabaseConfigured || resendBusy || busy}
+            className="w-full rounded-xl border border-[var(--primary)]/35 bg-[var(--primary-soft)] px-4 py-3 text-sm font-semibold text-[var(--primary)] transition hover:bg-[var(--primary-soft-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {resendBusy ? "Sending confirmation email…" : "Resend confirmation email"}
+          </button>
+        ) : null}
         <div className="border-t border-[var(--border)] pt-4 text-sm text-[var(--text-secondary)]">
           {mode === "login" ? <div className="flex justify-between gap-3"><Link className="font-semibold text-[var(--primary)] hover:underline" to="/signup">Create account</Link><Link className="hover:text-[var(--text-primary)]" to="/forgot-password">Forgot password?</Link></div> : null}
           {mode === "signup" ? <p>Already have an account? <Link className="font-semibold text-[var(--primary)] hover:underline" to="/login">Sign in</Link></p> : null}
@@ -137,7 +185,7 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
 }
 
 export function LoginScreen() {
-  return <AuthLayout mode="login" title="Welcome back" subtitle="Sign in with Google or your email and password to see your money in one place."/>;
+  return <AuthLayout mode="login" title="Welcome back" subtitle="Sign in with Google or your email and password. If you just signed up, confirm your email first."/>;
 }
 
 export function SignupScreen() {

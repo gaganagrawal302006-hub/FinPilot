@@ -575,3 +575,56 @@
   .fp-intro-note { opacity: .65; }
   .fp-intro-coin { opacity: .75; }
 }
+
+
+/* Refined ink, teal and brass art direction. */
+.fp-cinematic-intro {
+  background:
+    radial-gradient(ellipse at 50% 19%, rgba(45, 190, 169, .19), transparent 37%),
+    radial-gradient(ellipse at 82% 74%, rgba(241, 185, 111, .1), transparent 31%),
+    #080E1C;
+  color: #F3F7FC;
+}
+.fp-intro-grid {
+  background-image:
+    linear-gradient(rgba(88, 196, 184, .12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(241, 185, 111, .09) 1px, transparent 1px);
+}
+.fp-intro-core {
+  border-color: rgba(241, 185, 111, .4);
+  background: radial-gradient(circle, rgba(57, 210, 177, .18), rgba(13, 27, 48, .28) 62%, transparent 74%);
+  box-shadow: 0 0 48px rgba(57, 210, 177, .18), 0 0 115px rgba(57, 210, 177, .08), inset 0 0 55px rgba(241, 185, 111, .08);
+}
+.fp-intro-core::before { border-color: rgba(241, 185, 111, .45); }
+.fp-intro-core::after { border-color: rgba(77, 211, 190, .42); }
+.fp-intro-note-100 { background: linear-gradient(135deg, rgba(53, 105, 137, .78), rgba(21, 52, 78, .78)); }
+.fp-intro-note-200 { background: linear-gradient(135deg, rgba(145, 101, 48, .76), rgba(70, 53, 37, .78)); }
+.fp-intro-note-500 { background: linear-gradient(135deg, rgba(31, 111, 112, .76), rgba(21, 65, 80, .78)); }
+.fp-intro-kicker { color: #F1B96F; }
+.fp-intro-kicker-dot { background: #F1B96F; box-shadow: 0 0 16px rgba(241, 185, 111, .68); }
+.fp-intro-copy h1 span { color: #C3CFDF; }
+.fp-intro-copy h1 strong { background-image: linear-gradient(100deg, #F7FAFF 12%, #8CE8D2 58%, #F1B96F 100%); }
+.fp-intro-period { color: #F1B96F !important; }
+.fp-intro-copy p { color: #C5D1E0; }
+.fp-intro-enter {
+  border-color: rgba(57, 210, 177, .42);
+  color: #C8FFF1;
+  background: rgba(57, 210, 177, .1);
+  box-shadow: 0 0 35px rgba(57, 210, 177, .09);
+}
+.fp-intro-enter:hover { background: rgba(57, 210, 177, .17); }
+.fp-intro-foot { color: rgba(204, 218, 237, .44); }
+.fp-auth-backdrop {
+  background:
+    radial-gradient(ellipse at 14% 19%, rgba(57, 210, 177, .11), transparent 37%),
+    radial-gradient(ellipse at 83% 79%, rgba(241, 185, 111, .08), transparent 33%),
+    var(--bg);
+}
+.fp-auth-orb {
+  border-color: rgba(57, 210, 177, .36);
+  background: radial-gradient(circle at 40% 38%, rgba(57, 210, 177, .18), transparent 48%);
+  box-shadow: inset 0 0 55px rgba(57, 210, 177, .12), 0 0 90px rgba(57, 210, 177, .1);
+}
+.fp-auth-orb::before { border-color: rgba(241, 185, 111, .4); }
+.fp-auth-orb::after { border-color: rgba(57, 210, 177, .45); }
+.fp-hero-note { border-color: rgba(241, 185, 111, .5); }

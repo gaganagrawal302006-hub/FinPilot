@@ -9,10 +9,12 @@ export function CinematicWelcome() {
   const skipButtonRef = useRef<HTMLButtonElement>(null);
   const enterLinkRef = useRef<HTMLAnchorElement>(null);
   const [visible, setVisible] = useState(() => {
+    if (new URLSearchParams(window.location.search).get("intro") === "1") return true;
     try {
       return window.localStorage.getItem(INTRO_KEY) !== "1";
     } catch {
-      return false;
+      // Storage restrictions must never hide the welcome experience.
+      return true;
     }
   });
 
@@ -61,7 +63,7 @@ export function CinematicWelcome() {
   useEffect(() => {
     if (!visible) return undefined;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timeout = window.setTimeout(dismiss, reducedMotion ? 900 : 4700);
+    const timeout = window.setTimeout(dismiss, reducedMotion ? 900 : 6000);
     return () => window.clearTimeout(timeout);
   }, [dismiss, visible]);
 

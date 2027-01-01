@@ -26,7 +26,7 @@ export interface FinPilotContextValue {
   dataReady: boolean;
   dataError: string;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   transactions: Transaction[];
   commitments: Commitment[];

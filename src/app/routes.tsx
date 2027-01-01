@@ -12,6 +12,7 @@ import { DocumentsPage } from "../features/documents/DocumentsPage";
 import { GoalsPage } from "../features/goals/GoalsPage";
 import { InsightsPage } from "../features/insights/InsightsPage";
 import { LandingPage } from "../features/landing/LandingPage";
+import { CinematicWelcome } from "../features/landing/CinematicWelcome";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
@@ -22,13 +23,18 @@ function Protected({ children }: { children: ReactNode }) {
   const { user, authReady, dataReady } = useFinPilot();
   const location = useLocation();
   if (!authReady || (user && !dataReady)) return <div className="grid min-h-screen place-items-center bg-[var(--bg)] text-sm text-[var(--text-secondary)]">Loading your account…</div>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/preview" replace state={{ from: location.pathname }} />;
   return <AppShell>{children}</AppShell>;
 }
 
 export function AppRoutes() {
+  const location = useLocation();
+  const showWelcome = location.pathname === "/" || location.pathname === "/preview";
+
   return (
-    <Routes>
+    <>
+      {showWelcome ? <CinematicWelcome /> : null}
+      <Routes>
       <Route path="/" element={<LandingPage/>}/>
       <Route path="/preview" element={<PreviewPage/>}/>
       <Route path="/auth/callback" element={<OAuthCallbackScreen/>}/>
@@ -50,6 +56,7 @@ export function AppRoutes() {
       <Route path="/app/reconciliation" element={<Protected><ReconciliationPage/></Protected>}/>
       <Route path="/app/help" element={<Protected><HelpPage/></Protected>}/>
       <Route path="*" element={<NotFoundScreen/>}/>
-    </Routes>
+      </Routes>
+    </>
   );
 }
