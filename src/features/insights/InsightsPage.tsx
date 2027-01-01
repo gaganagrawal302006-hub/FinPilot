@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bot, Cpu, Download, LockKeyhole, Send, ShieldCheck, Sparkles, UserRound, WifiOff } from "lucide-react";
+import { AlertTriangle, Bot, CalendarDays, CheckCircle2, ClipboardList, Cpu, Download, LockKeyhole, Repeat2, Send, ShieldCheck, Sparkles, Target, TrendingUp, UserRound, WalletCards, WifiOff } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -35,8 +35,44 @@ const SUGGESTIONS = [
   "Which subscriptions might be recurring?",
   "Did any spending look unusual this month?",
   "Forecast my expenses for next month",
-  "How much of my budget is already committed?",
+  "Which bills are coming up?",
 ];
+
+function ForecastIllustration() {
+  return (
+    <div className="fp-forecast-illustration hidden h-24 w-32 shrink-0 items-center justify-center sm:flex" aria-hidden="true">
+      <svg viewBox="0 0 128 96" className="h-full w-full" fill="none">
+        <circle cx="94" cy="25" r="20" fill="var(--primary-soft)" />
+        <circle cx="94" cy="25" r="12" stroke="var(--primary)" strokeOpacity=".65" strokeWidth="1.5" />
+        <path d="M89 25h10M94 20v10" stroke="var(--primary)" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M12 75h104" stroke="var(--border-strong)" strokeWidth="1.2" strokeLinecap="round" />
+        <rect x="20" y="52" width="13" height="23" rx="4" fill="var(--primary-soft)" />
+        <rect x="41" y="41" width="13" height="34" rx="4" fill="var(--primary-soft)" />
+        <rect x="62" y="29" width="13" height="46" rx="4" fill="var(--primary)" fillOpacity=".72" />
+        <path d="m18 43 23-9 20 2 18-16 12 3" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 4" />
+        <circle cx="79" cy="20" r="3" fill="var(--hero-spark)" />
+        <circle cx="18" cy="36" r="2" fill="var(--hero-spark)" />
+      </svg>
+    </div>
+  );
+}
+
+function forecastHistoryLabel(confidence: string): string {
+  if (confidence === "high") return "Based on a steady history";
+  if (confidence === "medium") return "Based on some history";
+  if (confidence === "low") return "Early estimate";
+  return "Add more history to see an estimate";
+}
+
+function goalStatusLabel(status: string): string {
+  switch (status) {
+    case "on_track": return "Looks on track";
+    case "at_risk": return "May need a new plan";
+    case "past_due": return "Date has passed";
+    case "reached": return "Goal reached";
+    default: return "Need more history";
+  }
+}
 
 export function InsightsPage() {
   const { transactions, commitments, budgets, goals, activeMonth } = useFinPilot();
@@ -171,13 +207,16 @@ export function InsightsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <section className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]"><Sparkles size={19}/></span>
-          <h2 className="text-2xl font-bold tracking-tight">Your AI money guide</h2>
-          <span className="rounded-full bg-[var(--success-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--success)]">Free · On-device</span>
+      <section className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-4 shadow-sm animate-page-enter sm:px-5">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]"><Sparkles size={19}/></span>
+            <h2 className="text-2xl font-bold tracking-tight">Your AI money guide</h2>
+            <span className="rounded-full bg-[var(--success-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--success)]">Free · On-device</span>
+          </div>
+          <p className="max-w-2xl text-sm text-[var(--text-secondary)]">A friendly view of where your money goes, which payments may repeat, and what could be coming up in {formatMonthLabel(activeMonth)}.</p>
         </div>
-        <p className="text-sm text-[var(--text-secondary)]">A specialist for your spending, bills, budgets and savings goals. It uses your saved records for {formatMonthLabel(activeMonth)}.</p>
+        <ForecastIllustration />
       </section>
 
       <Card className="space-y-3 border-[var(--success)]/25 bg-[var(--success-soft)]">
@@ -189,7 +228,7 @@ export function InsightsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]"><Cpu size={18}/></span>
-            <div><p className="text-sm font-semibold">Free on-device language model</p><p className="text-[11px] text-[var(--text-muted)]">Qwen 2.5 · 0.5B · 4-bit</p></div>
+            <div><p className="text-sm font-semibold">Optional on-device AI</p><p className="text-[11px] text-[var(--text-muted)]">A small language model that runs on this device</p></div>
           </div>
           <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${modelStatus === "ready" ? "bg-[var(--success-soft)] text-[var(--success)]" : modelStatus === "error" || modelStatus === "unsupported" ? "bg-[var(--warning-soft)] text-[var(--warning)]" : "bg-[var(--surface-soft)] text-[var(--text-secondary)]"}`}>
             {modelStatus === "ready" ? "Ready on this device" : modelStatus === "loading" ? "Downloading" : modelStatus === "unsupported" ? "GPU not available" : modelStatus === "error" ? "Fallback active" : "Not downloaded"}
@@ -198,7 +237,7 @@ export function InsightsPage() {
         <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{modelStatusText}</p>
         {modelStatus === "loading" && <ProgressBar value={modelProgress} label="Model download progress"/>}
         {modelError && <p role="status" className="text-xs text-[var(--warning)]">{modelError}</p>}
-        {canDownload && <Button size="sm" variant="primary" onClick={startModel}><Download size={15}/> {modelStatus === "error" ? "Try downloading again" : "Download free AI model"}</Button>}
+        {canDownload && <Button size="sm" variant="primary" magnetic onClick={startModel}><Download size={15}/> {modelStatus === "error" ? "Try downloading again" : "Download free AI model"}</Button>}
         {modelStatus === "loading" && <p className="text-[11px] text-[var(--text-muted)]">The first download uses your internet data. The browser caches model files for later use; clearing site data may require downloading them again.</p>}
       </Card>
 
@@ -206,7 +245,7 @@ export function InsightsPage() {
         <div className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><Bot size={19}/></span>
           <div><p className="text-sm font-semibold">FinPilot Money Agent</p><p className="text-[11px] text-[var(--text-muted)]">Spending · bills · budgets · savings</p></div>
-          <span className="ml-auto flex items-center gap-1.5 text-[10px] font-semibold text-[var(--success)]"><LockKeyhole size={13}/> Private mode</span>
+          <span className="ml-auto flex items-center gap-1.5 text-[10px] font-semibold text-[var(--success)]"><LockKeyhole size={13}/> AI runs on this device</span>
         </div>
 
         <div ref={scrollRef} className="max-h-[min(52vh,540px)] min-h-[260px] space-y-4 overflow-y-auto p-4 sm:p-5">
@@ -231,18 +270,18 @@ export function InsightsPage() {
           <div className="mb-3 flex flex-wrap gap-2">{SUGGESTIONS.map((item) => <button key={item} type="button" disabled={loading} onClick={() => void ask(item)} className="rounded-full border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-1.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text-primary)] disabled:opacity-50">{item}</button>)}</div>
           <form onSubmit={(event) => { event.preventDefault(); void ask(question); }} className="flex items-center gap-2">
             <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about spending, bills or savings…" aria-label="Ask FinPilot Money Agent" className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3.5 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--primary)]"/>
-            <Button type="submit" variant="primary" disabled={loading || !question.trim()} aria-label="Send question"><Send size={16}/></Button>
+            <Button type="submit" variant="primary" magnetic disabled={loading || !question.trim()} aria-label="Send question"><Send size={16}/></Button>
           </form>
         </div>
       </Card>
 
       <Card className="space-y-4">
         <div>
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{monthlyReview.title}</h3>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">Evidence-based observations and practical next steps from your recorded finances.</p>
+          <div className="flex items-center gap-2"><ClipboardList size={17} className="text-[var(--primary)]"/><h3 className="text-sm font-semibold text-[var(--text-primary)]">Monthly money check-in · {formatMonthLabel(activeMonth)}</h3></div>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">A few things worth knowing, followed by simple next steps.</p>
         </div>
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-[var(--text-primary)]">Key observations</p>
+          <p className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]"><CheckCircle2 size={14} className="text-[var(--success)]"/> What's happening</p>
           {monthlyReview.observations.slice(0, 6).map((item, index) => (
             <div key={index} className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
               <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--primary)]" />
@@ -251,7 +290,7 @@ export function InsightsPage() {
           ))}
         </div>
         <div className="space-y-2 border-t border-[var(--border)] pt-3">
-          <p className="text-xs font-semibold text-[var(--text-primary)]">Suggested action items</p>
+          <p className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]"><Target size={14} className="text-[var(--primary)]"/> A few helpful next steps</p>
           {monthlyReview.actionItems.map((item, index) => (
             <div key={index} className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
               <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] text-[9px] font-semibold text-[var(--primary)]">{index + 1}</span>
@@ -266,13 +305,13 @@ export function InsightsPage() {
               <div key={goal.name} className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-medium text-[var(--text-primary)]">{goal.name}</p>
-                  <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">{goal.feasibilityStatus.replace("_", " ")}</span>
+                  <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">{goalStatusLabel(goal.feasibilityStatus)}</span>
                 </div>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
                   {formatMoney(goal.savedMinor)} saved · {formatMoney(goal.remainingMinor)} remaining · target {goal.targetDate}
                 </p>
                 <p className="mt-1 text-[10px] text-[var(--text-muted)]">
-                  Required pace: {formatMoney(goal.requiredMonthlySavingMinor)}/month · recorded surplus: {goal.averageMonthlySurplusMinor === null ? "not enough history" : `${formatMoney(goal.averageMonthlySurplusMinor)}/month`}
+                  Aim for about {formatMoney(goal.requiredMonthlySavingMinor)} each month · recent monthly difference: {goal.averageMonthlySurplusMinor === null ? "not enough history yet" : formatMoney(goal.averageMonthlySurplusMinor)}
                 </p>
               </div>
             ))}
@@ -282,12 +321,12 @@ export function InsightsPage() {
 
       <Card className="space-y-4">
         <div>
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Forecast & spending signals</h3>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">Based on recorded transactions and confirmed commitments. Forecasts are estimates, not guarantees.</p>
+          <div className="flex items-center gap-2"><TrendingUp size={17} className="text-[var(--primary)]"/><h3 className="text-sm font-semibold text-[var(--text-primary)]">What may be coming up</h3></div>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">A simple look ahead using the activity and bills you've added. Estimates can change.</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
-            <p className="text-[11px] text-[var(--text-muted)]">Next-month estimate</p>
+            <div className="mb-1 flex items-center gap-2 text-[var(--primary)]"><TrendingUp size={14}/><p className="text-[11px] text-[var(--text-muted)]">Likely expenses next month</p></div>
             <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
               {snapshot.expenseForecast.totalForecastMinor === null ? "Not enough data" : formatMoney(snapshot.expenseForecast.totalForecastMinor)}
             </p>
@@ -296,7 +335,7 @@ export function InsightsPage() {
             </p>
           </div>
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
-            <p className="text-[11px] text-[var(--text-muted)]">Known commitments due</p>
+            <div className="mb-1 flex items-center gap-2 text-[var(--primary)]"><CalendarDays size={14}/><p className="text-[11px] text-[var(--text-muted)]">Bills already scheduled</p></div>
             <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
               {formatMoney(snapshot.expenseForecast.scheduledCommitmentsMinor)}
             </p>
@@ -305,11 +344,24 @@ export function InsightsPage() {
             </p>
           </div>
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
-            <p className="text-[11px] text-[var(--text-muted)]">Potential recurring payments</p>
+            <div className="mb-1 flex items-center gap-2 text-[var(--primary)]"><Repeat2 size={14}/><p className="text-[11px] text-[var(--text-muted)]">Payments that look regular</p></div>
             <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
               {snapshot.recurringPayments.length}
             </p>
-            <p className="mt-1 text-[10px] text-[var(--text-muted)]">Suggestions awaiting your confirmation</p>
+            <p className="mt-1 text-[10px] text-[var(--text-muted)]">Suggestions for you to check</p>
+          </div>
+          <div className="fp-insight-tile rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+            <div className="mb-1 flex items-center gap-2 text-[var(--primary)]"><WalletCards size={14}/><p className="text-[11px] text-[var(--text-muted)]">Already used or planned</p></div>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+              {snapshot.budgets.length > 0
+                ? formatMoney(snapshot.budgets.reduce((sum, item) => sum + item.committedMinor, 0))
+                : "No limits set"}
+            </p>
+            <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+              {snapshot.budgets.length > 0
+                ? "Includes recorded spending and upcoming bills in budgeted categories."
+                : "Add a spending limit to see what you have already planned."}
+            </p>
           </div>
         </div>
 
@@ -318,14 +370,14 @@ export function InsightsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[var(--text-primary)]">Estimated range for {snapshot.expenseForecast.nextMonthKey}</p>
               <span className="rounded-full bg-[var(--surface-soft)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">
-                {snapshot.expenseForecast.confidence} confidence
+                {forecastHistoryLabel(snapshot.expenseForecast.confidence)}
               </span>
             </div>
             <p className="mt-1 text-sm tabular-nums text-[var(--text-primary)]">
               {formatMoney(snapshot.expenseForecast.lowerBoundMinor ?? 0)} – {formatMoney(snapshot.expenseForecast.upperBoundMinor ?? 0)}
             </p>
             <p className="mt-1 text-[10px] text-[var(--text-muted)]">
-              Historical-spending baseline {formatMoney(snapshot.expenseForecast.baseForecastMinor ?? 0)} plus scheduled commitments {formatMoney(snapshot.expenseForecast.scheduledCommitmentsMinor)}. Matched recurring payments are excluded from the baseline to avoid counting them twice.
+              About {formatMoney(snapshot.expenseForecast.baseForecastMinor ?? 0)} from past spending, plus {formatMoney(snapshot.expenseForecast.scheduledCommitmentsMinor)} in scheduled bills. Regular payments are counted once, not twice.
             </p>
             {snapshot.expenseForecast.categories.length > 0 && (
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -342,7 +394,7 @@ export function InsightsPage() {
 
         {snapshot.anomalies.length > 0 ? (
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-[var(--text-primary)]">Worth reviewing</p>
+            <p className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]"><AlertTriangle size={15} className="text-[var(--warning)]"/> Worth a second look</p>
             {snapshot.anomalies.slice(0, 4).map((item) => (
               <div key={item.id} className="rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] p-3">
                 <p className="text-xs font-semibold text-[var(--text-primary)]">{item.title}</p>
@@ -354,7 +406,7 @@ export function InsightsPage() {
             ))}
           </div>
         ) : (
-          <p className="text-xs text-[var(--text-muted)]">No unusual spending patterns were detected in the available records. Some checks require sufficient transaction history.</p>
+          <p className="text-xs text-[var(--text-muted)]">Nothing has stood out in the records checked so far. FinPilot can spot more as you add activity over time.</p>
         )}
 
         {snapshot.recurringPayments.length > 0 && (
@@ -366,7 +418,7 @@ export function InsightsPage() {
                 <span className="font-medium tabular-nums text-[var(--text-primary)]">{formatMoney(item.expectedAmountMinor)}</span>
               </div>
             ))}
-            <p className="text-[10px] text-[var(--text-muted)]">These are candidate patterns, not confirmed subscriptions. Review them in Bills & recurring commitments.</p>
+            <p className="text-[10px] text-[var(--text-muted)]">These payments look regular, but they are not confirmed subscriptions. Review them in Bills before adding them.</p>
           </div>
         )}
       </Card>

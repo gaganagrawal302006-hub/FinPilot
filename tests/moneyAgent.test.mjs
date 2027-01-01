@@ -127,3 +127,9 @@ test("monthly review explains missing history instead of fabricating forecast ac
   assert.ok(review.observations.some((item) => /not enough|insufficient|recorded history/i.test(item)));
   assert.ok(review.actionItems.some((item) => /record/i.test(item)));
 });
+
+
+test("routes everyday upcoming-bill questions to the bill tracker", () => {
+  assert.equal(selectMoneyAgentTool("Which bills are coming up?"), "bill_tracker");
+  assert.equal(selectMoneyAgentTool("When is my rent due?"), "bill_tracker");
+});

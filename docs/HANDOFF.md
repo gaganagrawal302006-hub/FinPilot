@@ -61,6 +61,14 @@ npm run build
 - The first test run confirmed four regressions in the previous parser: impossible dates were accepted, unknown payment types were assumed to be bank transfers, merchant/category confidence was unavailable, and reference-number variants were not flagged as possible duplicates.
 - The CI install currently uses `npm install` because the checked-in npm lockfile was out of sync with `package.json`; this should be repaired before relying on `npm ci` in deployments.
 
+## Finance intelligence and user experience (2027-01-01)
+
+- The Bills screen shows possible recurring payments for the user to confirm before they become active bills or subscriptions.
+- The Money Guide includes monthly observations and action items, historical expense forecasts, unusual-spending alerts, recurring-payment signals and savings-goal progress.
+- Budget summaries include both spending already recorded and unpaid upcoming bills due in the selected month.
+- Forecast estimates use up to six previous calendar months and need at least three months containing recorded expenses. They are estimates, not guarantees.
+- The Insights screen uses everyday labels, icons, an original inline forecast illustration, subtle transitions and optional magnetic movement on primary buttons. Reduced-motion preferences are respected.
+
 ## Remaining verification
 
 - Run typecheck, ESLint and production build on the local Windows checkout.
