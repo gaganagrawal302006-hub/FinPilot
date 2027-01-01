@@ -1,75 +1,74 @@
 # Current Development Handoff
 
 ## Current state
-- Complete frontend milestone implemented on personal branch `gagan/frontend`.
-- All 16 routes (`/`, `/login`, `/signup`, `/forgot-password`, `/app` -> `/app/overview`, `/app/transactions`, `/app/transactions/:id`, `/app/commitments`, `/app/reconciliation`, `/app/budgets`, `/app/goals`, `/app/documents`, `/app/insights`, `/app/reports`, `/app/settings`, `/app/help`, and `*` 404) are implemented with dark and light themes, responsive desktop/mobile navigation, accessible primitives, and synthetic India-oriented demo data.
-- Backend integration (Supabase database migrations, RLS policies, Auth, private Storage, Edge Functions, and live AI) remains untouched and intentionally out of scope for this milestone.
 
-## Completed turn
-- Developer: Gagan (`gagan/frontend`)
-- Personal branch: `gagan/frontend` (branched cleanly from `development` at `30f40ca`; `main` and `development` were not modified)
-- Completed phases:
-  - Phase 0: Repository and branch audit; Milestone 0 baseline preserved at `8a4903c`
-  - Phase 1: Design system (`tokens.css`, `index.css`), UI primitives, Toast feedback with Undo, responsive `AppShell` (collapsible sidebar, topbar, mobile bottom navigation, `DEMO MODE` notice)
-  - Phase 2: Public landing page (`/`), optional 3-action onboarding modal & feature tour, auth preview pages (`/login`, `/signup`, `/forgot-password`)
-  - Phase 3: Central integer-paise calculation engine, `en-IN` INR formatters, synthetic demo dataset, and dashboard overview (`/app/overview`) with custom SVG trend chart
-  - Phase 4: Transactions (`/app/transactions`, `/app/transactions/:id`), fast manual no-receipt expense entry (`QuickEntryModal` with cash default & category shortcuts), separate income flow, detail/edit/delete drawer with undo, and 3-step in-memory CSV statement import wizard
-  - Phase 5: Recurring commitments (`/app/commitments`) and `Expected → Billed → Paid → Reconciled → Action` payment matching (`/app/reconciliation`)
-  - Phase 6: Monthly category budgets (`/app/budgets`) and tracker-only savings goals (`/app/goals`)
-  - Phase 7: Documents local preview (`/app/documents`), deterministic insights & Assistant preview (`/app/insights`), and print-friendly monthly reports (`/app/reports`)
-  - Phase 8: Settings (`/app/settings`), Help centre (`/app/help`), `docs/FRONTEND_BLUEPRINT.md`, and QA verification
-- Latest commit SHA: see `git log -1 --oneline` on `gagan/frontend` (updated in final commit of this turn)
+- Active branch: `gagan/frontend`.
+- Main and development have not been modified.
+- Public landing page and signed-in application have separate navigation.
+- Primary app navigation is Home, Activity, Bills, Savings and AI money guide. Settings is available from the account menu.
+- The signed-in Home page shows an oversized piggy-bank visual and a monthly remaining-money estimate based on recorded income minus recorded expenses.
+- Dark and light themes use coordinated accessible colors.
+- No seeded financial records are created.
 
-## Files added or changed
-- Added:
-  - `docs/FRONTEND_BLUEPRINT.md`
-  - `src/styles/tokens.css`
-  - `src/types/finance.ts`
-  - `src/shared/contracts/index.ts`
-  - `src/lib/formatters.ts`, `src/lib/dates.ts`, `src/lib/calculations.ts`, `src/lib/validation.ts`, `src/lib/csvParser.ts`
-  - `src/data/demo/demoData.ts`
-  - `src/app/providers/FinPilotContext.ts`, `src/app/providers/FinPilotProvider.tsx`
-  - `src/components/ui/Button.tsx`, `Card.tsx`, `Drawer.tsx`, `Field.tsx`, `Modal.tsx`, `ProgressBar.tsx`, `Tooltip.tsx`
-  - `src/components/feedback/EmptyState.tsx`, `ToastContext.ts`, `ToastProvider.tsx`
-  - `src/components/charts/SpendingTrendChart.tsx`
-  - `src/components/layout/AppShell.tsx`, `OnboardingModal.tsx`, `nav-config.ts`
-  - `src/components/transactions/QuickEntryModal.tsx`
-  - `src/features/landing/LandingPage.tsx`
-  - `src/features/auth/AuthScreens.tsx`
-  - `src/features/dashboard/DashboardPage.tsx`
-  - `src/features/transactions/TransactionsPage.tsx`
-  - `src/features/commitments/CommitmentsPage.tsx`
-  - `src/features/reconciliation/ReconciliationPage.tsx`
-  - `src/features/budgets/BudgetsPage.tsx`
-  - `src/features/goals/GoalsPage.tsx`
-  - `src/features/documents/DocumentsPage.tsx`
-  - `src/features/insights/InsightsPage.tsx`
-  - `src/features/reports/ReportsPage.tsx`
-  - `src/features/settings/SettingsPage.tsx`
-  - `src/features/help/HelpPage.tsx`
-- Modified:
-  - `index.html`, `package.json`, `package-lock.json` (added `lucide-react` and `zod`)
-  - `src/styles/index.css`, `src/app/App.tsx`, `src/app/routes.tsx`
-  - `src/components/ui/BrandMark.tsx`, `src/components/ui/StatusBadge.tsx`
-  - `src/features/bootstrap/NotFoundScreen.tsx`
-  - `docs/HANDOFF.md`
-- Removed obsolete Milestone 0 placeholders:
-  - `src/app/route-manifest.ts`
-  - `src/components/layout/BootstrapShell.tsx`
-  - `src/features/bootstrap/RoutePlaceholder.tsx`
-  - `src/features/bootstrap/StartingScreen.tsx`
+## Supabase backend
 
-## Commands & verification results
-- `npm run typecheck` (`tsc --noEmit`): exited 0.
-- `npm run lint` (`eslint .`): exited 0 (0 errors, 0 warnings).
-- `npm run build` (`vite build`): exited 0 (`dist/` built in 2.48s).
-- Node acceptance check via Vite SSR loader (`verify_finpilot.mts`): `ALL_ACCEPTANCE_CHECKS_PASSED` — verified integer-paise parsing & `en-IN` formatting, ₹35 street-food & ₹80 auto-rickshaw cash expenses with no receipt/merchant updating totals and category budgets, CSV parsing with duplicate flagging, malformed CSV handling, and deterministic insights.
+- Project: `FinPilot`
+- Project ref: `jmpegqihlrmcijppyrax`
+- Region: `ap-south-1`
+- Migration `finpilot_core_user_data` applied.
+- Migration `finpilot_ai_usage_limits` applied.
+- Tables: profiles, transactions, commitments, budgets, savings_goals and ai_usage_events.
+- RLS is enabled on all finance tables. The security advisor returned no lints at the last check.
+- Private Storage bucket: `finpilot-receipts`; object paths are scoped to the signed-in user's UUID.
+- Edge Function: `money-coach`, active version 3, JWT verification enabled.
 
-## Known issues & limitations
-- Live browser DevTools QA could not run in this environment because Chrome remote debugging (`DevToolsActivePort`) was not active on the host.
-- All financial records, statement previews, and assistant responses are synthetic in-memory demo data; refreshing the browser clears in-memory changes (only non-sensitive UI preferences such as theme, sidebar collapse, and date format persist in `localStorage`).
+## Authentication and persistence
 
-## Pending work & exact next task
-- **Next milestone (Backend design & integration):**
-  1. Review and agree on SQL schema in `supabase/migrations/` (`profiles`, `documents`, `transactions`, `commitments`, `bills`, `reconciliation_results`, `budgets`, `savings_goals`, `insights`) with integer minor-unit money fields and owner RLS policies.
-  2. Connect Supabase Auth, private Storage bucket, Edge Function document parsing, and replace in-memory demo state when the user signs in.
+- Supabase email/password signup, sign-in, sign-out and password reset are implemented.
+- Transactions, commitments, budgets and savings goals persist to Supabase.
+- Optional receipt uploads use the private Storage bucket. If receipt upload fails, the expense can still be saved without it.
+- CSV rows are parsed in the browser and confirmed transactions are saved to the signed-in user's database records.
+- No finance data is stored in localStorage.
+
+## AI money guide
+
+- Uses the OpenAI Responses API through the authenticated `money-coach` Edge Function.
+- Model: `gpt-6-luna`; requests set `store: false` and cap output tokens.
+- The function verifies the caller, scopes database queries to that user's ID, and limits usage to 3 requests per minute and 20 per 24 hours.
+- It sends category/month totals, active bills, budgets and savings-goal progress. It does not send transaction descriptions, merchant names, receipts or bank credentials.
+- Required manual setup: add `OPENAI_API_KEY` as a Supabase Edge Function secret. Do not put this key in Vite variables or GitHub.
+
+## Required local setup
+
+```powershell
+Copy-Item .env.example .env.local
+npm install
+npm run dev
+```
+
+Then verify:
+
+```powershell
+npm run typecheck
+npm run lint
+npm run build
+```
+
+Configure Supabase Auth email provider and local redirect URL as described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
+
+## Remaining verification
+
+- Run typecheck, ESLint and production build on the local Windows checkout after pulling.
+- Complete signup, email verification, sign-in, password reset and sign-out in a browser.
+- Verify that two separate accounts cannot read each other's rows.
+- Add and refresh a ₹35 cash expense and an ₹80 auto-rickshaw expense without receipts.
+- Verify optional receipt upload and CSV import.
+- Add the OpenAI API secret and test the AI guide with real user-entered records.
+- Complete mobile and dark-theme browser QA before merging or deploying.
+
+## Known limitations
+
+- Automatic bank connections and live statement sync are not available.
+- PDF text extraction is not implemented; CSV import is supported.
+- Payment reconciliation is not yet persisted as a full database workflow.
+- The AI guide remains unavailable until the OpenAI API key is configured.
