@@ -1,10 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="18" fill="#102B27"/>
-  <path d="M15 31c0-8.3 7.1-15 16-15h7c7.4 0 13 5.6 13 12.5V39c0 6.1-4.9 11-11 11H27c-6.6 0-12-5.4-12-12v-7Z" fill="#20C997"/>
-  <path d="M49 28h5.5a4.5 4.5 0 0 1 0 9H51" stroke="#20C997" stroke-width="4" stroke-linecap="round"/>
-  <path d="M19 24 13 19M25 16l-2-5" stroke="#20C997" stroke-width="4" stroke-linecap="round"/>
-  <circle cx="42" cy="28" r="2.5" fill="#102B27"/>
-  <path d="M28 38c3.5 3 8.5 3 12 0" stroke="#102B27" stroke-width="3" stroke-linecap="round"/>
-  <path d="M26 50v4M42 50v4" stroke="#20C997" stroke-width="4" stroke-linecap="round"/>
-  <path d="m33 5 2.2 5.1L41 12l-5.8 1.9L33 19l-2.2-5.1L25 12l5.8-1.9L33 5Z" fill="#F7C66B"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <rect x="1" y="1" width="46" height="46" rx="14" fill="#0B2C20"/>
+  <path d="M10.8 22.8c-2.9-.2-4.8-2.4-4.1-4.6.6-1.9 2.7-2.6 4.5-1.5" stroke="#68DDAA" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="m15.1 14.4-1.3-5.1c-.3-1 .9-1.7 1.7-1l5.2 4.2M26.8 12.7l2.4-4.6c.5-1 1.9-.7 2 .4l.2 5.1" fill="#68DDAA" stroke="#68DDAA" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M10.1 24.1c0-7 5.7-12.6 12.6-12.6h5.1c6.1 0 11.1 4.4 12.1 10.2l2.2.7c2.6.8 2.6 4.5 0 5.3l-2.3.7c-1.2 5.5-6.1 9.5-12 9.5h-5.1c-7 0-12.6-5.7-12.6-12.6v-1.2Z" fill="#68DDAA"/>
+  <path d="M38.9 22.9h3a3.1 3.1 0 0 1 0 6.2h-3" stroke="#68DDAA" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="35.1" cy="20.5" r="1.35" fill="#0B2C20"/>
+  <path d="M18 37.2v3.4M29.3 37.2v3.4" stroke="#68DDAA" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="23.7" cy="26.1" r="7.5" fill="#F1C56F" stroke="#A97022" stroke-width=".9"/>
+  <circle cx="23.7" cy="26.1" r="5.9" stroke="#A97022" stroke-opacity=".45" stroke-width=".7"/>
+  <text x="23.7" y="29.35" text-anchor="middle" font-family="Arial,sans-serif" font-size="9.6" font-weight="700" fill="#173A2B">₹</text>
+  <circle cx="41" cy="24.8" r=".7" fill="#0B2C20"/>
+  <circle cx="41" cy="27.4" r=".7" fill="#0B2C20"/>
 </svg>

@@ -243,7 +243,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", preferences.theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", preferences.theme === "dark" ? "#090C19" : "#F5F6FC");
+    if (meta) meta.setAttribute("content", preferences.theme === "dark" ? "#08140F" : "#F5F8F4");
     try {
       localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify({
         theme: preferences.theme, sidebarCollapsed: preferences.sidebarCollapsed,

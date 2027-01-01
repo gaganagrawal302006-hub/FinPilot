@@ -277,9 +277,12 @@ export function LandingPage() {
             <div className="relative flex min-h-[340px] flex-col items-center justify-center overflow-hidden rounded-[28px] border border-[var(--hero-border)] bg-[image:var(--hero-bg)] p-8 text-center lg:col-span-6">
               <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-[var(--hero-glow)] blur-2xl"/>
               <div className="absolute -bottom-16 -left-10 h-64 w-64 rounded-full bg-[var(--hero-glow)] blur-2xl"/>
-              <div className="relative grid h-56 w-56 place-items-center rounded-full bg-[var(--hero-glow)]">
-                <PiggyBank className="h-40 w-40 text-[var(--hero-pig)]" strokeWidth={1.1}/>
-                <span className="absolute right-7 top-8 h-3 w-3 rounded-full bg-[var(--hero-spark)] shadow-[0_0_22px_var(--hero-spark)]"/>
+              <div className="fp-hero-currency-stage relative grid h-56 w-56 place-items-center rounded-full bg-[var(--hero-glow)]">
+                <BrandMark size={136}/>
+                <span className="fp-hero-note fp-hero-note-one" aria-hidden="true">₹100</span>
+                <span className="fp-hero-note fp-hero-note-two" aria-hidden="true">₹500</span>
+                <span className="fp-hero-coin fp-hero-coin-one" aria-hidden="true">₹5</span>
+                <span className="fp-hero-coin fp-hero-coin-two" aria-hidden="true">₹10</span>
               </div>
               <h2 className="relative mt-5 text-xl font-semibold text-[var(--hero-text)]">A clearer picture of your money</h2>
               <p className="relative mt-2 max-w-sm text-sm leading-relaxed text-[var(--hero-muted)]">Track what comes in, what goes out and what you want to save—without connecting your bank account.</p>

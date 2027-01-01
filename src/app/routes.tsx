@@ -14,6 +14,9 @@ import { InsightsPage } from "../features/insights/InsightsPage";
 import { LandingPage } from "../features/landing/LandingPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
+import { ReportsPage } from "../features/reports/ReportsPage";
+import { ReconciliationPage } from "../features/reconciliation/ReconciliationPage";
+import { HelpPage } from "../features/help/HelpPage";
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, authReady, dataReady } = useFinPilot();
@@ -43,6 +46,9 @@ export function AppRoutes() {
       <Route path="/app/settings" element={<Protected><SettingsPage/></Protected>}/>
       <Route path="/app/budgets" element={<Protected><BudgetsPage/></Protected>}/>
       <Route path="/app/documents" element={<Protected><DocumentsPage/></Protected>}/>
+      <Route path="/app/reports" element={<Protected><ReportsPage/></Protected>}/>
+      <Route path="/app/reconciliation" element={<Protected><ReconciliationPage/></Protected>}/>
+      <Route path="/app/help" element={<Protected><HelpPage/></Protected>}/>
       <Route path="*" element={<NotFoundScreen/>}/>
     </Routes>
   );

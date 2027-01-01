@@ -102,7 +102,7 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
     </header>
     <main className="mx-auto grid min-h-[calc(100vh-72px)] w-full max-w-6xl items-center gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_440px] lg:py-12">
       <section className="hidden max-w-xl space-y-6 lg:block">
-        <div className="fp-auth-orb"><span/><span/><span/></div>
+        <div className="fp-auth-orb"><BrandMark size={96}/><span/><span/><span/></div>
         <div className="space-y-3"><p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--accent-lime)]">Your money, in focus</p><h1 className="text-5xl font-semibold leading-[1.08] tracking-tight">A calmer way to<br/><span className="text-[var(--primary)]">move forward.</span></h1><p className="max-w-md text-base leading-relaxed text-[var(--text-secondary)]">Bring daily spending, upcoming bills and savings plans into one clear view. No complicated finance language.</p></div>
         <div className="flex flex-wrap gap-2 text-xs text-[var(--text-muted)]"><span className="rounded-full border border-[var(--border)] px-3 py-2">Private by account</span><span className="rounded-full border border-[var(--border)] px-3 py-2">Cash entries welcome</span><span className="rounded-full border border-[var(--border)] px-3 py-2">No bank passwords</span></div>
       </section>

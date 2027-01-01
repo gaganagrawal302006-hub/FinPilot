@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Moon, Search, Settings, Sun, UserRound } from "lucide-react";
+import { LogOut, Moon, MoreHorizontal, Search, Settings, Sun, UserRound } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { formatMonthLabel } from "../../lib/dates";
 import { BrandMark } from "../ui/BrandMark";
@@ -17,7 +17,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const pageMeta = findNavMeta(location.pathname);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const moreActive = APP_NAV_ITEMS.some((item) => item.group === "secondary" && item.path === location.pathname);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -32,14 +34,25 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link to="/app/overview" className="flex h-[76px] items-center gap-3 border-b border-[var(--border)] px-6">
           <BrandMark size={38}/><div><p className="text-base font-bold tracking-tight">FinPilot</p><p className="text-[11px] text-[var(--text-muted)]">Your money, made clearer</p></div>
         </Link>
-        <nav aria-label="Main navigation" className="flex-1 space-y-1 px-3 py-5">
-          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">Your finances</p>
-          {APP_NAV_ITEMS.filter((item) => item.group === "primary").map((item) => {
-            const Icon = item.icon;
-            return <NavLink key={item.path} to={item.path} className={({isActive}) => `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors ${isActive ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"}`}>
-              <Icon size={18}/><span>{item.label}</span>
-            </NavLink>;
-          })}
+        <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-5">
+          <div className="space-y-1">
+            <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">Your finances</p>
+            {APP_NAV_ITEMS.filter((item) => item.group === "primary").map((item) => {
+              const Icon = item.icon;
+              return <NavLink key={item.path} to={item.path} className={({isActive}) => `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors ${isActive ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"}`}>
+                <Icon size={18}/><span>{item.label}</span>
+              </NavLink>;
+            })}
+          </div>
+          <div className="mt-7 space-y-1">
+            <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">More tools</p>
+            {APP_NAV_ITEMS.filter((item) => item.group === "secondary").map((item) => {
+              const Icon = item.icon;
+              return <NavLink key={item.path} to={item.path} className={({isActive}) => `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${isActive ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"}`}>
+                <Icon size={17}/><span>{item.label}</span>
+              </NavLink>;
+            })}
+          </div>
         </nav>
         <div className="border-t border-[var(--border)] p-4">
           <div className="mb-3 flex min-w-0 items-center gap-2.5 rounded-xl bg-[var(--surface-soft)] p-3">
@@ -82,11 +95,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <nav aria-label="Mobile navigation" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--surface)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-        <div className="grid grid-cols-5 px-1 py-2">
+        {mobileMoreOpen && (
+          <div id="mobile-more-menu" className="absolute bottom-full right-3 z-50 mb-2 w-60 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-lg)]">
+            <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">More tools</p>
+            {APP_NAV_ITEMS.filter((item) => item.group === "secondary").map((item) => {
+              const Icon = item.icon;
+              return <NavLink key={item.path} to={item.path} onClick={() => setMobileMoreOpen(false)} className={({isActive}) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${isActive ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"}`}>
+                <Icon size={17}/><span>{item.label}</span>
+              </NavLink>;
+            })}
+          </div>
+        )}
+        <div className="grid grid-cols-6 px-1 py-2">
           {APP_NAV_ITEMS.filter((item) => item.group === "primary").map((item) => {
             const Icon = item.icon;
             return <NavLink key={item.path} to={item.path} className={({isActive}) => `flex flex-col items-center gap-1 rounded-lg py-1 text-[10px] font-semibold ${isActive ? "text-[var(--nav-active-text)]" : "text-[var(--text-muted)]"}`}><Icon size={19}/><span>{item.shortLabel ?? item.label}</span></NavLink>;
           })}
+          <button type="button" onClick={() => setMobileMoreOpen((open) => !open)} aria-label="More workspace pages" aria-controls="mobile-more-menu" aria-expanded={mobileMoreOpen} className={`flex flex-col items-center gap-1 rounded-lg py-1 text-[10px] font-semibold ${mobileMoreOpen || moreActive ? "text-[var(--nav-active-text)]" : "text-[var(--text-muted)]"}`}>
+            <MoreHorizontal size={19}/><span>More</span>
+          </button>
         </div>
       </nav>
       <QuickEntryModal/>
