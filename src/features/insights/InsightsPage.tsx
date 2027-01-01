@@ -70,7 +70,7 @@ export function InsightsPage() {
     {
       id: "msg-welcome",
       sender: "assistant",
-      text: "Hello! I'm the FinPilot Assistant preview. Ask a question below and I'll reply using simple numbers from your current demo session. Live AI analysis will be connected later.",
+      text: "Hello! I'm the FinPilot Ask FinPilot. Ask a question below and I'll reply using simple numbers from your current demo session",
     },
   ]);
   const [questionInput, setQuestionInput] = useState("");
@@ -150,15 +150,15 @@ export function InsightsPage() {
       )}.`;
     }
 
-    return `Preview answer from your ${formatMonthLabel(
+    return `Based on your ${formatMonthLabel(
       activeMonth
-    )} demo numbers: Total spent is ${formatMoney(
+    )} activity: Total spent is ${formatMoney(
       summary.spentMinor
     )}, money received is ${formatMoney(
       summary.receivedMinor
     )}, and ${summary.upcomingBillsCount} upcoming commitments total ${formatMoney(
       summary.upcomingBillsTotalMinor
-    )}. Live AI analysis will be connected later.`;
+    )}`;
   };
 
   const askQuestion = (text: string) => {
@@ -177,14 +177,14 @@ export function InsightsPage() {
     <div className="space-y-6">
       <section>
         <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-          Spending insights & Assistant preview
+          Your money guide
         </h2>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Plain-language observations calculated directly from your{" "}
           <strong className="text-[var(--text-primary)]">
             {formatMonthLabel(activeMonth)}
           </strong>{" "}
-          demo records.
+          activity.
         </p>
       </section>
 
@@ -218,7 +218,7 @@ export function InsightsPage() {
                           : "info"
                       }
                     >
-                      Demo observation
+                      Money insight
                     </StatusBadge>
                   </div>
 
@@ -262,9 +262,9 @@ export function InsightsPage() {
         <div className="space-y-4 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              Assistant preview
+              Ask FinPilot
             </h3>
-            <StatusBadge tone="amber">Preview only</StatusBadge>
+            <StatusBadge tone="amber">Activity-based</StatusBadge>
           </div>
 
           <Card padding="none" className="flex flex-col overflow-hidden">
@@ -294,7 +294,7 @@ export function InsightsPage() {
                     {m.sender === "assistant" && (
                       <span className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--primary)]">
                         <Bot className="h-3 w-3" />
-                        Preview reply
+                        FinPilot
                       </span>
                     )}
                     {m.text}
@@ -334,7 +334,7 @@ export function InsightsPage() {
                 value={questionInput}
                 onChange={(e) => setQuestionInput(e.target.value)}
                 placeholder="Ask about your spending or bills..."
-                aria-label="Ask FinPilot Assistant preview"
+                aria-label="Ask FinPilot Ask FinPilot"
                 className="h-9 flex-1 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
               />
               <Button
