@@ -521,7 +521,7 @@ export function CommitmentsPage() {
         open={Boolean(historyItem)}
         onClose={() => setHistoryItem(null)}
         title={historyItem ? `${historyItem.name} history` : "Billing history"}
-        subtitle="Past demo bills and status notes"
+        subtitle="Your past bills and payment notes"
       >
         {historyItem && (
           <div className="space-y-4">
