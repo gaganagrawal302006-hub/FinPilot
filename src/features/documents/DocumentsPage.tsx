@@ -29,15 +29,9 @@ import {
   formatMoney,
   PAYMENT_METHOD_LABELS,
 } from "../../lib/formatters";
-import { EXPENSE_CATEGORIES } from "../../lib/validation";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../../lib/validation";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB local preview safety limit
-
-const SAMPLE_STATEMENT_CSV = `Date,Description,Debit,Credit
-2027-01-09,UPI-Local Medical Store,260,
-2027-01-10,UPI-Metro Smart Card Topup,200,
-2027-01-11,NEFT-Freelance Bonus,,1500
-2027-01-01,Evening tea stall,20,`;
 
 export function DocumentsPage() {
   const {
@@ -55,7 +49,7 @@ export function DocumentsPage() {
   // Choice mode: statement import vs bill/receipt preview
   const [mode, setMode] = useState<"statement" | "receipt">("statement");
 
-  // Statement import 3-step wizard state (strictly in-memory only)
+  // Statement files are parsed in memory; only confirmed transaction rows are persisted.
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const [selectedFileName, setSelectedFileName] = useState<string>("");
   const [selectedFileKind, setSelectedFileKind] = useState<"csv" | "pdf" | null>(
@@ -65,8 +59,9 @@ export function DocumentsPage() {
   const [csvResult, setCsvResult] = useState<CsvParseResult | null>(null);
   const [fileError, setFileError] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
-  const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [skipDuplicates, setSkipDuplicates] = useState(false);
   const [importDoneCount, setImportDoneCount] = useState<number | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
 
   // Bill / receipt local selection form
   const [receiptCategory, setReceiptCategory] = useState<string>(
@@ -139,17 +134,6 @@ export function DocumentsPage() {
     );
   };
 
-  const handleLoadSampleCsv = () => {
-    setFileError("");
-    setImportDoneCount(null);
-    const parsed = parseBankStatementCsv(SAMPLE_STATEMENT_CSV, transactions);
-    setSelectedFileName("sample-statement-jan.csv");
-    setSelectedFileKind("csv");
-    setSelectedFileSize(SAMPLE_STATEMENT_CSV.length);
-    setCsvResult(parsed);
-    setWizardStep(2);
-  };
-
   const updateManualMapping = (patch: Partial<CsvColumnMapping>) => {
     if (!csvResult) return;
     const nextMap = { ...csvResult.mapping, ...patch };
@@ -167,6 +151,19 @@ export function DocumentsPage() {
     csvResult?.rows.filter((r) =>
       skipDuplicates ? !r.possibleDuplicate : true
     ) ?? [];
+
+  const updateCsvCategory = (rowNumber: number, category: string) => {
+    setCsvResult((currentResult) => currentResult ? {
+      ...currentResult,
+      rows: currentResult.rows.map((row) => row.rowNumber === rowNumber ? {
+        ...row,
+        category,
+        categoryConfidence: "user_confirmed",
+        needsReview: row.possibleDuplicate,
+        issue: row.possibleDuplicate ? "Possible repeated transaction; check before importing" : undefined,
+      } : row),
+    } : currentResult);
+  };
   const duplicateRows =
     csvResult?.rows.filter((r) => r.possibleDuplicate) ?? [];
   const reviewRows = rowsToAdd.filter((r) => r.needsReview);
@@ -178,46 +175,61 @@ export function DocumentsPage() {
     .filter((r) => r.type === "expense")
     .reduce((sum, r) => sum + r.amountMinor, 0);
 
-  const handleConfirmImport = () => {
-    if (!csvResult || rowsToAdd.length === 0) return;
+  const handleConfirmImport = async () => {
+    if (!csvResult || rowsToAdd.length === 0 || isImporting) return;
 
-    const created = addTransactionsBatch(
-      rowsToAdd.map((r) => ({
-        type: r.type,
-        amountMinor: r.amountMinor,
-        currency: "INR",
-        description: r.description,
-        category: r.category,
-        date: r.date,
-        paymentMethod: r.paymentMethod,
-        source: "statement",
-        verificationStatus: "statement_imported",
-        hasReceipt: false,
-        possibleDuplicate: r.possibleDuplicate,
-        note: `Imported from ${selectedFileName}`,
-      }))
-    );
+    setIsImporting(true);
+    setFileError("");
+    try {
+      const saved = await addTransactionsBatch(
+        rowsToAdd.map((row) => ({
+          type: row.type,
+          amountMinor: row.amountMinor,
+          currency: "INR",
+          description: row.description,
+          merchant: row.merchant,
+          category: row.category,
+          date: row.date,
+          paymentMethod: row.paymentMethod,
+          source: "statement",
+          verificationStatus: "statement_imported",
+          hasReceipt: false,
+          possibleDuplicate: row.possibleDuplicate,
+          note: [
+            `Imported from ${selectedFileName}`,
+            row.categoryConfidence === "low" ? "Category needs review" : undefined,
+          ].filter(Boolean).join(" · "),
+        })),
+      );
 
-    if (created[0]?.date) {
-      setActiveMonth(created[0].date.slice(0, 7));
+      if (saved[0]?.date) setActiveMonth(saved[0].date.slice(0, 7));
+      const addedIds = saved.map((transaction) => transaction.id);
+      setImportDoneCount(saved.length);
+      pushToast({
+        tone: "success",
+        title: "Transactions saved to your account",
+        description: `${saved.length} entries were saved from ${selectedFileName}. The original CSV stayed on this device.`,
+        actionLabel: "Undo import",
+        onAction: () => {
+          void removeTransactionsByIds(addedIds).then(() => {
+            setImportDoneCount(null);
+            pushToast({ tone: "info", title: "Imported transactions removed" });
+          }).catch((error: unknown) => {
+            pushToast({
+              tone: "error",
+              title: "Could not undo this import",
+              description: error instanceof Error ? error.message : "Please try again.",
+            });
+          });
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "FinPilot could not save these transactions.";
+      setFileError(message);
+      pushToast({ tone: "error", title: "Import was not saved", description: message });
+    } finally {
+      setIsImporting(false);
     }
-
-    const addedIds = created.map((c) => c.id);
-    setImportDoneCount(created.length);
-
-    pushToast({
-      tone: "success",
-      title: "Transactions added to your activity.",
-      description: `${created.length} entries added from ${selectedFileName} (in-memory only).`,
-      actionLabel: "Undo import",
-      onAction: () => {
-        removeTransactionsByIds(addedIds);
-        pushToast({
-          tone: "info",
-          title: "Imported transactions removed",
-        });
-      },
-    });
   };
 
   const handleReceiptFiles = (files: FileList | null) => {
@@ -270,10 +282,10 @@ export function DocumentsPage() {
       <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--text-primary)]">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
         <span>
-          <strong>Local browser preview only:</strong> No backend upload or OCR
-          is connected yet. CSV statements are read in browser memory only, are
-          never saved in localStorage or sent to a server, and will clear when
-          you exit or refresh.
+          <strong>Private statement handling:</strong> CSV files are parsed in
+          your browser. Only rows you confirm are saved to your signed-in
+          account; the original statement file is not uploaded. PDF extraction
+          and permanent bill/receipt storage are not connected yet.
         </span>
       </div>
 
@@ -408,9 +420,6 @@ export function DocumentsPage() {
                     <FileUp className="h-4 w-4" />
                     Browse files
                   </Button>
-                  <Button variant="secondary" onClick={handleLoadSampleCsv}>
-                    Try with sample CSV
-                  </Button>
                 </div>
 
                 <input
@@ -451,16 +460,13 @@ export function DocumentsPage() {
                     Automatic PDF statement reading is not connected in this
                     frontend-only preview yet (no server upload happens here).
                     To preview parsed transactions right now, please choose a{" "}
-                    <strong>.csv</strong> statement file or try the sample CSV.
+                    <strong>.csv</strong> statement file.
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={resetWizard}>
                   Choose a CSV file instead
-                </Button>
-                <Button variant="primary" onClick={handleLoadSampleCsv}>
-                  Try sample CSV preview
                 </Button>
               </div>
             </div>
@@ -554,6 +560,22 @@ export function DocumentsPage() {
                       ))}
                     </SelectField>
                     <SelectField
+                      label="Credit / received column"
+                      value={csvResult.mapping.creditIndex ?? ""}
+                      onChange={(e) =>
+                        updateManualMapping({
+                          creditIndex: e.target.value === "" ? null : Number(e.target.value),
+                        })
+                      }
+                    >
+                      <option value="">None</option>
+                      {csvResult.headers.map((h, i) => (
+                        <option key={h + i} value={i}>
+                          {h || `Column ${i + 1}`}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <SelectField
                       label="Amount (single column)"
                       value={csvResult.mapping.amountIndex ?? ""}
                       onChange={(e) =>
@@ -622,7 +644,7 @@ export function DocumentsPage() {
 
               {/* Preview rows */}
               {csvResult.rows.length > 0 && (
-                <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                <div className="max-h-[420px] overflow-auto rounded-xl border border-[var(--border)]">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-secondary)]">
                       <tr>
@@ -634,7 +656,7 @@ export function DocumentsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border)]">
-                      {csvResult.rows.slice(0, 8).map((r) => (
+                      {csvResult.rows.map((r) => (
                         <tr key={r.rowNumber}>
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             {formatDisplayDate(r.date, preferences.dateFormat)}
@@ -642,8 +664,23 @@ export function DocumentsPage() {
                           <td className="px-3 py-2.5 font-medium text-[var(--text-primary)]">
                             {r.description}
                           </td>
-                          <td className="px-3 py-2.5 text-[var(--text-secondary)]">
-                            {r.category} · {PAYMENT_METHOD_LABELS[r.paymentMethod]}
+                          <td className="px-3 py-2.5">
+                            <select
+                              aria-label={`Category for ${r.description}`}
+                              value={r.category}
+                              onChange={(event) => updateCsvCategory(r.rowNumber, event.target.value)}
+                              className="max-w-48 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
+                            >
+                              {(r.type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((category) => (
+                                <option key={category} value={category}>{category}</option>
+                              ))}
+                              {!(r.type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).some((category) => category === r.category) && (
+                                <option value={r.category}>{r.category}</option>
+                              )}
+                            </select>
+                            <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                              {r.categoryConfidence === "user_confirmed" ? "Confirmed by you" : `${r.categoryConfidence} confidence`} · {PAYMENT_METHOD_LABELS[r.paymentMethod]}
+                            </p>
                           </td>
                           <td className="px-3 py-2.5">
                             {r.possibleDuplicate ? (
@@ -700,8 +737,8 @@ export function DocumentsPage() {
                         Transactions added to your activity.
                       </h3>
                       <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                        {importDoneCount} entries were added in browser memory.
-                        No files were uploaded to a server.
+                        {importDoneCount} entries were saved to your account.
+                        The original CSV file was processed locally and was not uploaded.
                       </p>
                     </div>
                   </div>
@@ -716,9 +753,15 @@ export function DocumentsPage() {
                       Ready to import
                     </h3>
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                      Review this quick summary before confirming.
+                      Review this quick summary before confirming. Possible duplicates are flagged, not automatically discarded.
                     </p>
                   </div>
+
+                  {fileError && (
+                    <div role="alert" className="rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] p-3 text-xs text-[var(--danger)]">
+                      {fileError}
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
@@ -762,8 +805,8 @@ export function DocumentsPage() {
                     >
                       Back to preview
                     </Button>
-                    <Button variant="primary" onClick={handleConfirmImport}>
-                      Add transactions
+                    <Button variant="primary" disabled={isImporting} onClick={() => void handleConfirmImport()}>
+                      {isImporting ? "Saving transactions…" : "Save transactions"}
                     </Button>
                   </div>
                 </>
