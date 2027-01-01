@@ -261,7 +261,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
 
   if (/budget|limit|cap/.test(q)) {
     if (!snapshot.budgets.length) return "You haven't set any spending limits for this month. Add a limit for a category such as Groceries, Transport or Movies & events to track it here.";
-    return "Your spending limits:\n" + snapshot.budgets.map((item) => `• ${item.category}: ${formatMoney(item.spentMinor)} spent, ${formatMoney(item.remainingMinor)} ${item.remainingMinor >= 0 ? "left" : "over"}.`).join("\n");
+    return "Your spending limits:\n" + snapshot.budgets.map((item) => `• ${item.category}: ${formatMoney(item.spentMinor)} spent, ${formatMoney(Math.abs(item.remainingMinor))} ${item.remainingMinor >= 0 ? "left" : "over the limit"}.`).join("\n");
   }
 
   if (/goal|save|saving|target/.test(q)) {
