@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, SkipForward } from "lucide-react";
 import { BrandMark } from "../../components/ui/BrandMark";
@@ -6,6 +6,8 @@ import { BrandMark } from "../../components/ui/BrandMark";
 const INTRO_KEY = "finpilot_intro_seen_v2";
 
 export function CinematicWelcome() {
+  const skipButtonRef = useRef<HTMLButtonElement>(null);
+  const enterLinkRef = useRef<HTMLAnchorElement>(null);
   const [visible, setVisible] = useState(() => {
     try {
       return window.localStorage.getItem(INTRO_KEY) !== "1";
@@ -22,6 +24,39 @@ export function CinematicWelcome() {
     }
     setVisible(false);
   }, []);
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusable = () => [skipButtonRef.current, enterLinkRef.current].filter((item): item is HTMLElement => item !== null);
+    skipButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dismiss();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [dismiss, visible]);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -48,14 +83,14 @@ export function CinematicWelcome() {
       <div className="fp-intro-core" aria-hidden="true">
         <div className="fp-intro-core-inner"><BrandMark size={128} /></div>
       </div>
-      <button type="button" onClick={dismiss} className="fp-intro-skip">
+      <button ref={skipButtonRef} type="button" onClick={dismiss} className="fp-intro-skip">
         <span>Skip intro</span><SkipForward size={15} />
       </button>
       <div className="fp-intro-copy">
         <div className="fp-intro-kicker"><span className="fp-intro-kicker-dot" /> A smarter way to see your money</div>
         <h1><span>Welcome to</span><strong>FinPilot<span className="fp-intro-period">.</span></strong></h1>
         <p>From every little rupee to the bigger picture.<br />Make your next money decision with clarity.</p>
-        <Link to="/preview" onClick={dismiss} className="fp-intro-enter">Explore FinPilot <ArrowUpRight size={16} /></Link>
+        <Link ref={enterLinkRef} to="/preview" onClick={dismiss} className="fp-intro-enter">Explore FinPilot <ArrowUpRight size={16} /></Link>
       </div>
       <div className="fp-intro-foot"><span>YOUR MONEY, IN FOCUS</span><span>BUILT FOR EVERYDAY LIFE</span></div>
     </div>
