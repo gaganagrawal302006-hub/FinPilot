@@ -407,7 +407,7 @@ export function buildMoneyAgentPrompt(question: string, snapshot: MoneyAgentSnap
     "Reply in the same language as the question: English, Hindi or natural Hinglish. Use simple, respectful wording and ₹ amounts.",
     "For general money-education questions, you may give broad and cautious budgeting guidance. Clearly keep it general; never claim it is based on the user’s records or invent personal figures.",
     "For questions about the user’s own finances, use only the verified facts and structured summary below. Never invent transactions, dates, amounts, causes or financial history.",
-    "Only explain facts present in the verified facts and structured summary below. Do not invent transactions, merchants, causes, prices, dates or amounts.",
+    "For questions about personal records, explain only facts in the verified facts and structured summary. For general education, provide broad guidance without inventing personal numbers.",
     "Do not do arithmetic in your response. Reuse only the exact figures supplied below.",
     "Never claim groceries rose because vegetables became expensive. Never predict prices.",
     "Only discuss next-month estimates when one is supplied. Describe it as an estimate based on up to six previous calendar months, with at least three months containing recorded spending required.",
@@ -428,7 +428,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   const facts = getVerifiedMoneyFacts(snapshot);
   const selectedTool = selectMoneyAgentTool(question);
 
-  if (/\\bwhat is (?:a )?budget\\b|budget meaning|what does budgeting mean/i.test(q)) {
+  if (/\bwhat is (?:a )?budget\b|budget meaning|what does budgeting mean/i.test(q)) {
     return "A budget is a simple plan for the money you expect to receive and spend. It gives each important expense a limit, makes room for bills and savings, and helps you notice when a category is getting close to its limit.";
   }
   if (/how can i save more|how do i save more|saving tips|reduce my expenses|cut my spending|control my expenses|spend less|save money consistently/i.test(q)) {

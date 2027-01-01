@@ -385,6 +385,7 @@ export function AskFinny() {
                 <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)]">
                   <ShieldCheck size={13} className="text-[var(--success)]" />
                   Questions and calculations stay in this browser.
+                  <span className="text-[10px] text-[var(--text-muted)]">{modelStatusText}</span>
                 </div>
                 {canEnableModel && (
                   <button type="button" onClick={startModel} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[var(--primary)] hover:underline">

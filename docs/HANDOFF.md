@@ -76,7 +76,15 @@ npm run build
 - Extracted details appear as a review draft. FinPilot creates a one-time bill only after the user clicks “Add this bill to Bills”.
 - Scanned PDFs and images are not OCR-processed; users can enter bill details manually.
 
-## Homepage Ask Finny assistant (2027-01-01)\n\n- Added an original Finny pig mascot and an interactive Ask Finny panel to the public homepage.\n- Reuses the existing deterministic finance tools and optional Qwen 2.5 0.5B browser-local model; it does not add a hosted AI provider or API key.\n- Guests can ask general money-management questions. Questions about personal records require sign-in and use only the current account’s RLS-protected data.\n- Suggested prompts rotate and include the current account’s recent questions. Only question text is stored locally in browser storage, in a separate key per signed-in account; financial records and answers are not persisted there.\n- The text experience can accept English, Hindi and Hinglish prompts; voice input and spoken replies remain future work.\n\n## Remaining verification
+## Homepage Ask Finny assistant (2027-01-01)
+
+- Added an original Finny pig mascot and an interactive Ask Finny panel to the public homepage.
+- Reuses the existing deterministic finance tools and optional Qwen 2.5 0.5B browser-local model; it does not add a hosted AI provider or API key.
+- Guests can ask general money-management questions. Questions about personal records require sign-in and use only the current account’s RLS-protected data.
+- Suggested prompts rotate and include the current account’s recent questions. Only question text is stored locally in browser storage, in a separate key per signed-in account; financial records and answers are not persisted there.
+- The text experience can accept English, Hindi and Hinglish prompts; voice input and spoken replies remain future work.
+
+## Remaining verification
 
 - Run typecheck, ESLint and production build on the local Windows checkout.
 - Complete signup, email verification, sign-in, password reset and sign-out.

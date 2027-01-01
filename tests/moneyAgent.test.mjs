@@ -158,5 +158,5 @@ test("answers general budgeting questions without inventing personal financial d
 
   assert.match(budgetAnswer, /plan for the money/i);
   assert.match(savingAnswer, /recurring subscriptions/i);
-  assert.doesNotMatch(savingAnswer, /₹\\s?\\d/);
+  assert.doesNotMatch(savingAnswer, /₹\s?\d/);
 });
