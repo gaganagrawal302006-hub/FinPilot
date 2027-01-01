@@ -737,7 +737,7 @@ export function TransactionsPage() {
             ) : (
               <div className="space-y-3 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] p-3.5">
                 <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Remove this entry from your demo session? You can undo right
+                  Remove this entry? You can undo right
                   after.
                 </p>
                 <div className="flex gap-2">
