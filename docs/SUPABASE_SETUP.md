@@ -16,7 +16,7 @@ The migration creates profiles, transactions, commitments, budgets and savings g
 From the repository folder:
 
 ```powershell
-Copy-Item .env.example .env.local
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
 npm install
 npm run dev
 ```
@@ -36,7 +36,7 @@ Add the production domain later when the app is deployed. If email confirmation 
 
 The deployed `money-coach` Edge Function reads only the signed-in user's own finance records, creates category/month summaries server-side, and calls the OpenAI Responses API. The OpenAI key is never sent to the browser.
 
-1. Create an API key in the OpenAI Platform: https://platform.openai.com/api-keys
+1. In the OpenAI Platform, create a project service-account key for this app: https://platform.openai.com/api-keys
 2. Ensure API billing is enabled and set a low project usage budget/alert.
 3. In Supabase Dashboard, open Project Settings -> Edge Functions -> Secrets (or Edge Functions -> Secrets).
 4. Add the secret named `OPENAI_API_KEY` with your key as its value.
@@ -46,9 +46,9 @@ The function uses `gpt-6-luna` with `store: false` and a short output limit to k
 
 ### What the AI receives
 
-The function queries the current user's own rows and sends OpenAI a compact summary containing monthly income/expense totals, category totals compared with the previous month, active bill names/amounts/due dates, spending limits and savings-goal progress. It does not send transaction descriptions, merchant names, receipt files, account credentials, UPI PINs, or bank passwords.
+The function queries the current user's own rows and sends OpenAI a compact summary containing monthly income/expense totals, category totals compared with the previous month, active bill names, expected amounts, due dates and recent billed amounts, spending limits and savings-goal progress. It does not send transaction descriptions, merchant names, receipt files, account credentials, UPI PINs, or bank passwords.
 
-The model is instructed to treat all record values as data, not instructions, and not to invent reasons or future price movements. It may compare categories such as Movies or Groceries only when those categories exist in the user's records. Forecasts are labelled estimates and require at least two comparable months. AI output is explanatory, not financial advice.
+OpenAI's Services Agreement says customer content is used only as needed to provide the services and is not used to improve the services unless the customer explicitly agrees. FinPilot sends only the summary described above. The model is instructed to treat all record values as data, not instructions, and not to invent reasons or future price movements. It may compare categories such as Movies & events or Groceries only when those categories exist in the user's records. Forecasts are labelled estimates and require at least two comparable months. AI output is explanatory, not financial advice.
 
 ## Security notes
 
