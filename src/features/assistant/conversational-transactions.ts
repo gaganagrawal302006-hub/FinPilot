@@ -270,7 +270,7 @@ export function parseConversationalTransaction(
   } else if (isPendingReply && pending) {
     const amountMinor = extractAmount(text);
     const acknowledgement = /^(thanks|thank you|thx|ok|okay|yes|no|cool|done|got it|alright|धन्यवाद|ठीक है|हाँ|नहीं)$/i.test(text);
-    const unrelatedSentence = /^(?:i|we|you|he|she|they|it)\s+(?:like|love|think|feel|am|are|was|were|have|has|want|need|can|could|should|will|would|watched|listened|saw|read|went|know|remember|agree|understand)\\b/i.test(text)
+    const unrelatedSentence = /^(?:i|we|you|he|she|they|it)\s+(?:like|love|think|feel|am|are|was|were|have|has|want|need|can|could|should|will|would|watched|listened|saw|read|went|know|remember|agree|understand)\b/i.test(text)
       || /^(?:मैं|हम|आप|तुम|मुझे)\s+(?:पसंद|लगता|लगती|सोच|देख|सुना|समझ)/u.test(text);
     if (acknowledgement || unrelatedSentence) return needsDetails(pending, language);
     const purpose = extractPurpose(text, pending.type);
