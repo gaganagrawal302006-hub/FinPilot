@@ -15,7 +15,7 @@ During implementation:
 - Keep changes small and testable.
 - Do not duplicate shared types.
 - Do not represent mock data as live records.
-- Clearly label synthetic demo data.
+- Do not seed synthetic finance records into user accounts. Use empty states and require users to enter or import their own records.
 
 After implementation:
 - Run tests, typecheck and production build where available.
