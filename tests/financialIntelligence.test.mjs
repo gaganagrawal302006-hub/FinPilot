@@ -86,7 +86,7 @@ test("detects an unusually large transaction against the user's prior category h
   assert.equal(anomalies.length, 1);
   assert.equal(anomalies[0]?.type, "transaction_outlier");
   assert.equal(anomalies[0]?.transactionId, "grocery-spike");
-  assert.ok(anomalies[0]!.differenceMinor >= 235000);
+  assert.ok(anomalies[0].differenceMinor >= 235000);
 });
 
 test("detects a category-level spending spike even when no single purchase is an outlier", () => {
