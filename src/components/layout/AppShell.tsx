@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {profileOpen && <div className="absolute right-0 top-11 z-50 w-56 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-lg)]">
                   <p className="truncate px-3 py-2 text-xs text-[var(--text-secondary)]">{user?.email}</p>
                   <Link to="/app/settings" onClick={() => setProfileOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-[var(--surface-hover)]"><Settings size={15}/> Settings</Link>
-                  <button type="button" onClick={() => void handleSignOut()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-[var(--danger)] hover:bg-[var(--danger-soft)]"><LogOut size={15}/> Sign out</button>
+                  <button type="button" onClick={() => void handleSignOut()} disabled={signingOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:opacity-50"><LogOut size={15}/> {signingOut ? "Signing out…" : "Sign out"}</button>
                 </div>}
               </div>
             </div>
