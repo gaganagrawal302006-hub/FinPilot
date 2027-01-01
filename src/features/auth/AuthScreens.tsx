@@ -24,7 +24,7 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault(); setError(""); setMessage("");
-    if (!email.trim() || !email.includes("@")) { setError("Enter a valid email address."); return; }
+    if (mode !== "reset" && (!email.trim() || !email.includes("@"))) { setError("Enter a valid email address."); return; }
     if (mode !== "forgot" && password.length < 8) { setError("Use at least 8 characters for your password."); return; }
     setBusy(true);
     try {
@@ -68,7 +68,7 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
           {!supabaseConfigured && <p role="alert" className="rounded-lg bg-[var(--warning-soft)] px-3 py-2 text-sm text-[var(--warning)]">Add your Supabase URL and publishable key to .env.local, then restart the app to enable account access.</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && <Field label="Your name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />}
-            <Field label="Email address" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            {mode !== "reset" && <Field label="Email address" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />}
             {mode !== "forgot" && <Field label={mode === "reset" ? "New password" : "Password"} type="password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} />}
             {error && <p role="alert" className="rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">{error}</p>}
             {message && <p role="status" className="rounded-lg bg-[var(--success-soft)] px-3 py-2 text-sm text-[var(--success)]">{message}</p>}
