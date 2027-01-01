@@ -53,9 +53,9 @@
 - One context owns messages, question, loading, current action, action key, model status/progress, suggestions, ask and startLocalModel.
 - The context builds fictional records only for guests and private snapshots only after signed-in data is ready.
 
-- [ ] Move the existing Money Guide state and sample-record helpers into the shared provider.
-- [ ] Reset messages when the authenticated user identity changes; preserve the context across /app/* route changes.
-- [ ] Keep the homepage hero connected to this provider.
+- [x] Move the existing Money Guide state and sample-record helpers into the shared provider.
+- [x] Reset messages when the authenticated user identity changes; preserve the context across /app/* route changes.
+- [x] Keep the homepage hero connected to this provider.
 
 ### Task 3: Shared mascot and chat presentation
 
@@ -65,10 +65,10 @@
 - Modify: src/features/landing/AskFinPilotSection.tsx
 - Modify: src/styles/index.css
 
-- [ ] Render one full mascot and one compact logo variant from the same character artwork.
-- [ ] Add state-driven idle, thinking, counting-notes, coin-toss, ledger-review and celebration animations.
-- [ ] Reuse the same chat panel on the homepage and in the floating drawer.
-- [ ] Disable motion under prefers-reduced-motion: reduce.
+- [x] Render one full mascot and one compact logo variant from the same character artwork.
+- [x] Add state-driven idle, counting-notes, coin-toss, ledger-review and answer-celebration animations.
+- [x] Reuse the same chat panel on the homepage and in the floating drawer.
+- [x] Disable motion under prefers-reduced-motion: reduce.
 
 ### Task 4: Cross-page companion and setting
 
@@ -79,10 +79,10 @@
 - Modify: src/features/settings/SettingsPage.tsx
 - Modify: src/app/routes.tsx
 
-- [ ] Add showPipOnAppPages defaulting to true and persist it with browser preferences.
-- [ ] Show Pip only on signed-in /app/* pages when enabled.
-- [ ] Keep the floating panel and conversation state mounted across finance route transitions.
-- [ ] Provide an accessible open/close control and avoid covering mobile navigation.
+- [x] Add showPipOnAppPages defaulting to true and persist it with browser preferences.
+- [x] Show Pip only on signed-in /app/* pages when enabled.
+- [x] Keep the floating panel and conversation state mounted across finance route transitions.
+- [x] Provide an accessible open/close control and avoid covering mobile navigation.
 
 ### Task 5: Documentation and verification
 
@@ -90,7 +90,15 @@
 - Modify: docs/HANDOFF.md
 - Modify: .github/workflows/quality.yml
 
-- [ ] Document the shared assistant, action map, preference and limitations.
-- [ ] Run all tests, TypeScript, lint and production build.
-- [ ] Trigger quality checks on pushes to development.
-- [ ] Inspect the final diff and ensure main and production deployments are untouched.
+- [x] Document the shared assistant, action map, preference and limitations.
+- [x] Run all tests, TypeScript, lint and production build.
+- [x] Trigger quality checks on pushes to development.
+- [x] Inspect the final diff and ensure main and production deployments are untouched.
+
+
+## Final review
+
+- Final review: self-review (no subagent tool available).
+- Reviewed the shared assistant/account boundary, route visibility predicate, local preference persistence, worker cleanup, reduced-motion styles, mobile navigation spacing and documentation.
+- GitHub Actions on development commit 65098c5 passed all 34 tests, TypeScript, ESLint and the Vite production build.
+- Real-browser visual QA on desktop and mobile remains outstanding.

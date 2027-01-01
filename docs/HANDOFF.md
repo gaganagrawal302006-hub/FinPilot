@@ -92,6 +92,9 @@ npm run build
 - The companion opens the same assistant panel without navigating away. No new hosted AI provider, database migration or conversation-text persistence was added.
 - Reduced-motion preferences disable continuous and action animations.
 
+- GitHub Actions quality run [53169639628](https://github.com/gaganagrawal302006-hub/FinPilot/actions/runs/53169639628) on development commit 65098c5 passed: 34 tests, TypeScript, ESLint and Vite production build.
+- Source and CI checks are complete for Pip; desktop/mobile browser visual QA has not yet been performed. No production deployment or merge to main was made.
+
 ## Remaining verification
 
 - Run typecheck, ESLint and production build on the local Windows checkout.
