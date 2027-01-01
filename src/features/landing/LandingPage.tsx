@@ -165,7 +165,7 @@ export function LandingPage() {
               to="/app/overview"
               className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-contrast)] transition-colors hover:bg-[var(--primary-hover)]"
             >
-              Explore demo
+              Get started
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -235,7 +235,7 @@ export function LandingPage() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="mt-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-[11px] bg-[var(--primary)] px-4 font-semibold text-[var(--primary-contrast)]"
               >
-                Explore demo
+                Get started
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -274,7 +274,7 @@ export function LandingPage() {
                   to="/app/overview"
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-contrast)] shadow-sm transition-colors hover:bg-[var(--primary-hover)]"
                 >
-                  Explore demo
+                  Get started
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <a
@@ -590,7 +590,7 @@ export function LandingPage() {
 
           <div className="flex flex-wrap gap-4 text-xs font-medium text-[var(--text-secondary)]">
             <Link to="/app/overview" className="hover:text-[var(--text-primary)]">
-              Explore demo
+              Get started
             </Link>
             <Link to="/app/transactions" className="hover:text-[var(--text-primary)]">
               Add expense
