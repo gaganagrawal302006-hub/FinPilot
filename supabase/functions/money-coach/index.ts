@@ -51,7 +51,7 @@ Deno.serve(async (request: Request) => {
 
   const [txResult, billsResult, budgetResult, goalResult] = await Promise.all([
     admin.from("transactions").select("type,amount_minor,category,transaction_date").eq("user_id", userId).gte("transaction_date", `${Number(monthKey.slice(0,4))-1}-01-01`).lte("transaction_date", monthEnd),
-    admin.from("commitments").select("name,kind,expected_amount_minor,next_due_date,status").eq("user_id", userId).eq("status", "active").order("next_due_date").limit(25),
+    admin.from("commitments").select("name,kind,expected_amount_minor,next_due_date,status,history").eq("user_id", userId).eq("status", "active").order("next_due_date").limit(25),
     admin.from("budgets").select("category,limit_minor").eq("user_id", userId).eq("month_key", monthKey),
     admin.from("savings_goals").select("name,target_minor,current_minor,target_date").eq("user_id", userId).eq("status", "active").limit(10),
   ]);
@@ -82,7 +82,14 @@ Deno.serve(async (request: Request) => {
     estimatedDifferenceRupees: Math.round((received - spent) / 100),
     previousMonthSpendingRupees: Math.round(previousSpent / 100),
     categories,
-    upcomingBills: (billsResult.data ?? []).map((b) => ({ name: b.name, expectedRupees: Math.round(Number(b.expected_amount_minor) / 100), dueDate: b.next_due_date, type: b.kind })),
+    upcomingBills: (billsResult.data ?? []).map((b) => ({
+      name: b.name, expectedRupees: Math.round(Number(b.expected_amount_minor) / 100),
+      dueDate: b.next_due_date, type: b.kind,
+      recentBillings: (Array.isArray(b.history) ? b.history : []).slice(-3).map((entry: any) => ({
+        billedRupees: Math.round(Number(entry.billedMinor ?? 0) / 100),
+        date: entry.date, status: entry.status,
+      })),
+    })),
     monthlySpendingLimits: (budgetResult.data ?? []).map((b) => ({ category: b.category, limitRupees: Math.round(Number(b.limit_minor) / 100) })),
     savingsGoals: (goalResult.data ?? []).map((g) => ({ name: g.name, savedRupees: Math.round(Number(g.current_minor) / 100), targetRupees: Math.round(Number(g.target_minor) / 100), targetDate: g.target_date })),
   };
