@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useFinPilot } from "./providers/FinPilotContext";
 import { AppShell } from "../components/layout/AppShell";
-import { ForgotPasswordScreen, LoginScreen, SignupScreen } from "../features/auth/AuthScreens";
+import { ForgotPasswordScreen, LoginScreen, ResetPasswordScreen, SignupScreen } from "../features/auth/AuthScreens";
 import { NotFoundScreen } from "../features/bootstrap/NotFoundScreen";
 import { BudgetsPage } from "../features/budgets/BudgetsPage";
 import { CommitmentsPage } from "../features/commitments/CommitmentsPage";
@@ -31,6 +31,7 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginScreen/>}/>
       <Route path="/signup" element={<SignupScreen/>}/>
       <Route path="/forgot-password" element={<ForgotPasswordScreen/>}/>
+      <Route path="/reset-password" element={<ResetPasswordScreen/>}/>
       <Route path="/app" element={<Navigate to="/app/overview" replace/>}/>
       <Route path="/app/overview" element={<Protected><DashboardPage/></Protected>}/>
       <Route path="/app/transactions" element={<Protected><TransactionsPage/></Protected>}/>
