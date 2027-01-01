@@ -191,10 +191,6 @@ export function InsightsPage() {
         <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{modelStatusText}</p>
         {modelStatus === "loading" && <ProgressBar value={modelProgress} label="Model download progress"/>}
         {modelError && <p role="status" className="text-xs text-[var(--warning)]">{modelError}</p>}
-        <div className="flex flex-wrap items-center gap-2">
-          {#if not supported?}
-          <></>
-        </div>
         {canDownload && <Button size="sm" variant="primary" onClick={startModel}><Download size={15}/> {modelStatus === "error" ? "Try downloading again" : "Download free AI model"}</Button>}
         {modelStatus === "loading" && <p className="text-[11px] text-[var(--text-muted)]">First download may take a few minutes depending on your connection. The browser caches model files for later use.</p>}
       </Card>
