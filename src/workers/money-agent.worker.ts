@@ -18,7 +18,7 @@ interface LocalTextGenerator {
   ): Promise<GenerationResult[]>;
 }
 interface TransformersModule {
-  env: { useBrowserCache: boolean };
+  env: { useBrowserCache: boolean; allowLocalModels: boolean };
   pipeline: (
     task: "text-generation",
     model: string,
@@ -35,7 +35,7 @@ interface WorkerScope {
 }
 
 const scope = self as unknown as WorkerScope;
-const TRANSFORMERS_MODULE = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm";
+const TRANSFORMERS_MODULE = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 const MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
 const SYSTEM_PROMPT = [
   "You are FinPilot Money Guide, a specialist assistant for everyday personal finance in India.",
@@ -61,6 +61,7 @@ async function initialize() {
     scope.postMessage({ type: "progress", status: "Preparing the free on-device model…" });
     const module = await import(/* @vite-ignore */ TRANSFORMERS_MODULE) as TransformersModule;
     module.env.useBrowserCache = true;
+    module.env.allowLocalModels = false;
 
     const loaded = await module.pipeline("text-generation", MODEL_ID, {
       device: "webgpu",
