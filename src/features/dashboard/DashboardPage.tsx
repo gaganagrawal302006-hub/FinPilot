@@ -47,7 +47,6 @@ export function DashboardPage() {
     activeMonth,
     openQuickAdd,
     preferences,
-    resetDemoDataset,
   } = useFinPilot();
 
   const summary = useMemo(
