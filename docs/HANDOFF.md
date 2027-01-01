@@ -114,3 +114,14 @@ npm run build
 - Text-based bill PDFs are read locally and displayed as review drafts; a one-time bill is saved only after user confirmation. Image-only PDFs and photos are not read automatically, and original files remain temporary browser previews.
 - PDF bank-statement transaction extraction is not implemented; CSV statement import is supported.
 - Payment reconciliation is not yet a persistent end-to-end workflow.
+
+## Pip finance-aware personality and bilingual voice (2027-01-01)
+
+- Pip keeps the existing inline SVG character and adds only face-expression and outfit layers using its original blush, navy, teal and gold palette. The same mascot is shown on the homepage, in the assistant and in the signed-in companion.
+- Pip's expression/outfit follows the signed-in user's recorded income, spending, budget headroom after upcoming commitments and savings-goal progress. Sparse or missing records keep Pip neutral; recorded income minus expenses is never represented as an actual bank balance.
+- Signed-in users can report an expense or income in everyday English, Hindi or Hinglish. The local parser handles common typos, grammar variation, categories, dates and payment methods; if amount or purpose is missing, Pip asks a follow-up. Ambiguous multiple amounts are not saved until clarified.
+- Once required details are clear, Pip saves using the existing authenticated \`addTransaction\` path and changes the active month so shared dashboard and activity data refresh. No schema migration, service-role key or hosted AI inference endpoint was introduced. Preview/sample records stay read-only.
+- The optional on-device model classifies bounded conversation intent (question, income or expense) and may explain answers; it cannot provide transaction amounts/dates or write to the database. Numeric transaction facts must come from the user's words or an explicit pending draft and pass local validation.
+- Voice input supports an English/Hindi locale switch and leaves the transcript in the text field for review before sending. Spoken replies use the device's installed en-IN/hi-IN voice when available. Recognition capability is checked before microphone activation; where on-device speech recognition is unavailable, the UI discloses that the browser may use its speech service. FinPilot does not record or store microphone audio and text chat remains available when voice is unsupported.
+- Recognition and speech are stopped when the tab is hidden or assistant unmounts. Voice starts only after explicit user action; speech replies can be turned off or stopped.
+- No paid AI or speech provider, new dependency, database migration or production deployment was added.

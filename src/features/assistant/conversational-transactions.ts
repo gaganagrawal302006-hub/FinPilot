@@ -223,8 +223,10 @@ export function parseConversationalTransaction(
   }
 
   const language = detectPipLanguage(input);
-  const moneyValues = text.match(/(?:₹|rs\\.?|inr)\\s*[\\d,]+(?:\\.\\d{1,2})?|[\\d,]+(?:\\.\\d{1,2})?\\s*(?:k|thousand|lakh|lac|lakhs|lacs|rupees?|rupaye|रुपये|रुपए)\\b/gi) ?? [];
-  if (moneyValues.length > 1) {
+  const rupeeAmounts = text.match(/₹\s*[\d,]+(?:\.\d{1,2})?/g) ?? [];
+  const labelledAmounts = text.match(/(?:rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?|[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs|rupees?|rupaye|रुपये|रुपए)\b/gi) ?? [];
+  const distinctAmountCount = rupeeAmounts.length + labelledAmounts.length;
+  if (distinctAmountCount > 1) {
     return { kind: "needs-clarification", question: language === "hi" ? "मुझे एक से अधिक राशियाँ मिली हैं। कृपया एक बार में एक ही आय या खर्च बताएं, ताकि गलत एंट्री सेव न हो।" : "I found more than one amount. Please tell me one income or expense at a time so I do not save the wrong entry." };
   }
   const expense = EXPENSE_INTENT.test(text);

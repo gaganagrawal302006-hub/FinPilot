@@ -148,3 +148,15 @@ test("includes a monthly bill due this month even when its saved due date is in 
   assert.equal(snapshot.budgets[0]?.upcomingCommitmentsMinor, 1000000);
   assert.equal(snapshot.budgets[0]?.committedMinor, 1000000);
 });
+
+test("routes Hindi budget and forecast questions to the correct specialist", () => {
+  assert.equal(selectMoneyAgentTool("मेरा बजट कितना बचा है?"), "budget_monitor");
+  assert.equal(selectMoneyAgentTool("अगले महीने का खर्च कितना होगा?"), "spending_forecast");
+});
+
+test("returns a Hindi verified fallback for Hindi questions without using the model", () => {
+  const snapshot = buildMoneyAgentSnapshot([], [], [], [], "2027-01");
+  const answer = buildFallbackMoneyAnswer("इस महीने मेरा खर्च कितना है?", snapshot, "hi");
+  assert.match(answer, /खर्च|आय/);
+  assert.doesNotMatch(answer, /I have|You recorded/);
+});

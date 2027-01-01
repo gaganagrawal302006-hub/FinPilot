@@ -88,6 +88,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
  const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
+ const [localSpeechAvailable,setLocalSpeechAvailable]=useState(false);
  const [voiceReplies,setVoiceReplies]=useState(false);
  const [isListening,setIsListening]=useState(false);
  const [isSpeaking,setIsSpeaking]=useState(false);
@@ -104,6 +105,20 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   document.addEventListener("visibilitychange",onVisibilityChange);
   return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);recognitionRef.current?.abort();recognitionRef.current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();workerRef.current?.terminate();workerRef.current=null;pendingAnswerRef.current?.reject(new Error("The on-device model was closed."));pendingAnswerRef.current=null;if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
  },[]);
+
+ useEffect(()=>{
+  const voiceWindow=window as PipSpeechWindow;
+  const Recognition=voiceWindow.SpeechRecognition??voiceWindow.webkitSpeechRecognition;
+  if(!Recognition||typeof Recognition.available!=="function"){
+   setLocalSpeechAvailable(false);
+   return undefined;
+  }
+  let active=true;
+  void Recognition.available({langs:[getSpeechRecognitionLocale(voiceLanguage)],processLocally:true})
+   .then((status)=>{if(active)setLocalSpeechAvailable(status==="available"||status==="installed");})
+   .catch(()=>{if(active)setLocalSpeechAvailable(false);});
+  return ()=>{active=false;};
+ },[voiceLanguage]);
 
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
  const startLocalModel=()=>{
@@ -154,6 +169,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     pendingTransactionRef.current=null;
     answer=language==="hi"?"ठीक है, यह एंट्री रद्द कर दी गई है। कुछ भी सेव नहीं हुआ।":"Okay, I cancelled that entry. Nothing was saved.";
     source="Transaction entry";
+   }else if(parsed.kind==="needs-clarification"){
+    answer=parsed.question;
+    source="Transaction details";
    }else if(parsed.kind==="needs-details"){
     pendingTransactionRef.current=parsed.draft;
     answer=parsed.question;
@@ -244,6 +262,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   recognition.continuous=false;
   recognition.interimResults=true;
   recognition.maxAlternatives=1;
+  if(localSpeechAvailable){
+   recognition.processLocally=true;
+   setVoiceDisclosure("Your browser is using on-device speech recognition. FinPilot does not store audio.");
+  }else{
+   recognition.processLocally=false;
+   setVoiceDisclosure("Your browser may send audio to its speech service for recognition. FinPilot does not store microphone audio.");
+  }
   recognition.onresult=(event)=>{
    let transcript="";
    for(let index=event.resultIndex;index<event.results.length;index+=1){
@@ -258,32 +283,16 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    else if(event.error!=="no-speech"&&event.error!=="aborted")setVoiceError("Voice recognition could not finish. Please try again or type your message.");
   };
   recognition.onend=()=>{setIsListening(false);recognitionRef.current=null;};
-  const begin=async()=>{
-   if(typeof Recognition.available==="function"){
-    try{
-     const status=await Recognition.available({langs:[locale],processLocally:true});
-     if(status==="available"||status==="installed"){
-      recognition.processLocally=true;
-      setVoiceDisclosure("Your browser is using on-device speech recognition. FinPilot does not store audio.");
-     }else{
-      recognition.processLocally=false;
-      setVoiceDisclosure("Your browser may send audio to its speech service for recognition. FinPilot does not store microphone audio.");
-     }
-    }catch{
-     setVoiceDisclosure("Your browser may send audio to its speech service for recognition. FinPilot does not store microphone audio.");
-    }
-   }else{
-    setVoiceDisclosure("Your browser may send audio to its speech service for recognition. FinPilot does not store microphone audio.");
-   }
-   recognitionRef.current=recognition;
-   try{recognition.start();setIsListening(true);}catch{
-    recognitionRef.current=null;
-    setVoiceError("The microphone could not start. Check browser permission and try again.");
-    setIsListening(false);
-   }
-  };
-  void begin();
- },[voiceLanguage]);
+  recognitionRef.current=recognition;
+  try{
+   recognition.start();
+   setIsListening(true);
+  }catch{
+   recognitionRef.current=null;
+   setVoiceError("The microphone could not start. Check browser permission and try again.");
+   setIsListening(false);
+  }
+ },[voiceLanguage,localSpeechAvailable]);
 
  const personalLink=isPersonal?"/app/insights":"/login";
  const modeLabel=!authReady?"Preparing your assistant…":user&&!dataReady?"Loading your private records…":isPersonal?"Private · your records":"Preview · fictional sample records";
