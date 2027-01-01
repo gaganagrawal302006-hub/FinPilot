@@ -11,8 +11,6 @@ import { DocumentsPage } from "../features/documents/DocumentsPage";
 import { GoalsPage } from "../features/goals/GoalsPage";
 import { InsightsPage } from "../features/insights/InsightsPage";
 import { LandingPage } from "../features/landing/LandingPage";
-import { ReconciliationPage } from "../features/reconciliation/ReconciliationPage";
-import { ReportsPage } from "../features/reports/ReportsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 
@@ -41,10 +39,7 @@ export function AppRoutes() {
       <Route path="/app/insights" element={<Protected><InsightsPage/></Protected>}/>
       <Route path="/app/settings" element={<Protected><SettingsPage/></Protected>}/>
       <Route path="/app/budgets" element={<Protected><BudgetsPage/></Protected>}/>
-      <Route path="/app/reconciliation" element={<Protected><ReconciliationPage/></Protected>}/>
       <Route path="/app/documents" element={<Protected><DocumentsPage/></Protected>}/>
-      <Route path="/app/reports" element={<Protected><ReportsPage/></Protected>}/>
-      <Route path="/app/help" element={<Protected><SettingsPage/></Protected>}/>
       <Route path="*" element={<NotFoundScreen/>}/>
     </Routes>
   );
