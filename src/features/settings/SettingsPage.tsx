@@ -1,22 +1,13 @@
-import { useState } from "react";
-import { LogOut, Moon, ShieldCheck, Sun, Trash2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Moon, ShieldCheck, Sun, Trash2 } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 
 export function SettingsPage() {
-  const { user, preferences, updatePreferences, signOut, clearForFreshStart } = useFinPilot();
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
+  const { user, preferences, updatePreferences, clearForFreshStart } = useFinPilot();
   const clearRecords = () => {
     if (!window.confirm("Delete all your recorded income, expenses, bills, budgets and savings goals? This cannot be undone.")) return;
     clearForFreshStart();
-  };
-  const handleSignOut = async () => {
-    setBusy(true);
-    try { await signOut(); navigate("/login", { replace: true }); }
-    finally { setBusy(false); }
   };
 
   return <div className="mx-auto max-w-3xl space-y-5">
@@ -24,7 +15,6 @@ export function SettingsPage() {
     <Card className="space-y-3">
       <h3 className="font-semibold">Your account</h3>
       <p className="text-sm text-[var(--text-secondary)]">{user?.email}</p>
-      <Button variant="secondary" size="sm" onClick={() => void handleSignOut()} disabled={busy}><LogOut size={15}/>{busy ? "Signing out…" : "Sign out"}</Button>
     </Card>
     <Card className="space-y-4">
       <div><h3 className="font-semibold">Appearance</h3><p className="mt-1 text-xs text-[var(--text-muted)]">Choose the look that feels comfortable.</p></div>
