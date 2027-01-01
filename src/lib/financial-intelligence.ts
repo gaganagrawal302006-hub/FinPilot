@@ -1,6 +1,7 @@
 import type {
   Commitment,
   CommitmentFrequency,
+  SavingsGoal,
   Transaction,
 } from "../types/finance";
 import { shiftMonthKey } from "./dates";
@@ -514,4 +515,76 @@ export function forecastNextMonthExpenses(
     scheduledCommitments,
     excludedRecurringTransactionIds: [...excludedIds].sort(),
   };
+}
+
+
+export interface SavingsGoalProjection {
+  goalId: string;
+  name: string;
+  remainingMinor: number;
+  monthsRemaining: number;
+  requiredMonthlySavingMinor: number;
+  averageMonthlySurplusMinor: number | null;
+  monthsObserved: number;
+  status: "on_track" | "at_risk" | "insufficient_data" | "reached" | "past_due";
+}
+
+/**
+ * Compares the monthly saving pace required by each goal with the user's
+ * recorded net cash-flow surplus. This is a planning signal, not an affordability
+ * guarantee; unrecorded income, obligations and savings can change the result.
+ */
+export function projectSavingsGoals(
+  goals: readonly SavingsGoal[],
+  transactions: readonly Transaction[],
+  monthKey: string,
+): SavingsGoalProjection[] {
+  const completedMonths = [6, 5, 4, 3, 2, 1].map((offset) => shiftMonthKey(monthKey, -offset));
+  const monthlyNet = completedMonths.map((completedMonth) => {
+    const monthTransactions = transactions.filter((item) =>
+      item.date.startsWith(completedMonth),
+    );
+    const hasRecords = monthTransactions.length > 0;
+    const income = monthTransactions
+      .filter((item) => item.type === "income")
+      .reduce((sum, item) => sum + item.amountMinor, 0);
+    const expenses = monthTransactions
+      .filter((item) => item.type === "expense")
+      .reduce((sum, item) => sum + item.amountMinor, 0);
+    return { hasRecords, netMinor: income - expenses };
+  });
+  const observed = monthlyNet.filter((item) => item.hasRecords);
+  const averageMonthlySurplusMinor = observed.length >= 3
+    ? Math.round(mean(observed.map((item) => item.netMinor)))
+    : null;
+
+  return goals.filter((goal) => goal.status === "active").map((goal) => {
+    const remainingMinor = Math.max(0, goal.targetMinor - goal.currentMinor);
+    const currentMonthStart = `${monthKey}-01`;
+    const targetMonth = goal.targetDate.slice(0, 7);
+    const targetIndex = Number(targetMonth.slice(0, 4)) * 12 + Number(targetMonth.slice(5, 7));
+    const currentIndex = Number(monthKey.slice(0, 4)) * 12 + Number(monthKey.slice(5, 7));
+    const monthsRemaining = Math.max(1, targetIndex - currentIndex + 1);
+    const requiredMonthlySavingMinor = remainingMinor > 0
+      ? Math.ceil(remainingMinor / monthsRemaining)
+      : 0;
+
+    let status: SavingsGoalProjection["status"];
+    if (remainingMinor === 0) status = "reached";
+    else if (goal.targetDate < currentMonthStart) status = "past_due";
+    else if (averageMonthlySurplusMinor === null) status = "insufficient_data";
+    else if (averageMonthlySurplusMinor >= requiredMonthlySavingMinor) status = "on_track";
+    else status = "at_risk";
+
+    return {
+      goalId: goal.id,
+      name: goal.name,
+      remainingMinor,
+      monthsRemaining,
+      requiredMonthlySavingMinor,
+      averageMonthlySurplusMinor,
+      monthsObserved: observed.length,
+      status,
+    };
+  });
 }
