@@ -45,6 +45,7 @@ Deno.serve(async (request: Request) => {
   if (dbError) return json({ error: "I couldn't read your latest records. Please try again." }, 500);
 
   const [year, month] = monthKey.split("-").map(Number);
+  const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   const previousMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
   const currentTotals = new Map<string, number>();
   const previousTotals = new Map<string, number>();
