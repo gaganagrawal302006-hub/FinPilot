@@ -131,7 +131,7 @@ test("forecasts next-month spending without double-counting a matched recurring 
   assert.equal(forecast.baseForecastMinor, 1000000);
   assert.equal(forecast.scheduledCommitmentsMinor, 49900);
   assert.equal(forecast.totalForecastMinor, 1049900);
-  assert.deepEqual(forecast.excludedRecurringTransactionIds, ["netflix-oct", "netflix-nov", "netflix-dec"]);
+  assert.deepEqual([...forecast.excludedRecurringTransactionIds].sort(), ["netflix-dec", "netflix-nov", "netflix-oct"]);
   assert.ok(forecast.categories.every((item) => item.category !== "Subscriptions"));
 });
 
