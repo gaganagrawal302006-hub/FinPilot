@@ -38,7 +38,7 @@ Deno.serve(async (request: Request) => {
   const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const [txResult, billsResult, budgetResult, goalResult] = await Promise.all([
-    admin.from("transactions").select("type,amount_minor,category,transaction_date").eq("user_id", userId).gte("transaction_date", `${Number(monthKey.slice(0,4))-1}-01-01`).lte("transaction_date", `${monthKey}-31`),
+    admin.from("transactions").select("type,amount_minor,category,transaction_date").eq("user_id", userId).gte("transaction_date", `${Number(monthKey.slice(0,4))-1}-01-01`).lte("transaction_date", monthEnd),
     admin.from("commitments").select("name,kind,expected_amount_minor,next_due_date,status").eq("user_id", userId).eq("status", "active").order("next_due_date").limit(25),
     admin.from("budgets").select("category,limit_minor").eq("user_id", userId).eq("month_key", monthKey),
     admin.from("savings_goals").select("name,target_minor,current_minor,target_date").eq("user_id", userId).eq("status", "active").limit(10),
