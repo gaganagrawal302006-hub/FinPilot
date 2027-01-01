@@ -107,7 +107,7 @@ export function GoalsPage() {
       pushToast({
         tone: "success",
         title: "Savings goal updated",
-        description: `${parsed.data.name} updated in your demo tracker.`,
+        description: `${parsed.data.name} updated in your savings tracker.`,
       });
     } else {
       addGoal({
@@ -134,7 +134,7 @@ export function GoalsPage() {
       tone: "success",
       title: `Goal progress updated (+${formatMoney(addMinor)})`,
       description:
-        "Tracker updated in demo mode. No money was moved in any bank account.",
+        "Savings progress updated. No money was moved in any bank account.",
     });
   };
 
@@ -243,7 +243,7 @@ export function GoalsPage() {
                     />
                     <p className="text-xs text-[var(--text-muted)] tabular-nums">
                       {reached
-                        ? "Goal reached in your demo tracker"
+                        ? "Goal reached"
                         : `${formatMoney(remaining)} remaining`}
                     </p>
                   </div>
@@ -309,7 +309,7 @@ export function GoalsPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingGoal ? "Edit savings goal" : "Create savings goal"}
-        subtitle="Track progress in demo mode—no bank transfer occurs."
+        subtitle="Keep track of what you're putting aside. FinPilot does not move or hold your money."
       >
         <form onSubmit={handleSave} className="space-y-4">
           <Field
