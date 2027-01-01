@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { formatMonthLabel } from "../../lib/dates";
+import { formatMoney } from "../../lib/formatters";
 import {
   buildFallbackMoneyAnswer,
   buildMoneyAgentPrompt,
@@ -30,10 +31,10 @@ type WorkerResponse =
   | { type: "error"; message: string };
 
 const SUGGESTIONS = [
-  "Did my movie spending increase?",
-  "Are any bills higher than expected?",
-  "How much money is left from what I recorded?",
-  "What should I watch next month?",
+  "Which subscriptions might be recurring?",
+  "Did any spending look unusual this month?",
+  "Forecast my expenses for next month",
+  "How much of my budget is already committed?",
 ];
 
 export function InsightsPage() {
@@ -231,6 +232,97 @@ export function InsightsPage() {
             <Button type="submit" variant="primary" disabled={loading || !question.trim()} aria-label="Send question"><Send size={16}/></Button>
           </form>
         </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Forecast & spending signals</h3>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">Based on recorded transactions and confirmed commitments. Forecasts are estimates, not guarantees.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+            <p className="text-[11px] text-[var(--text-muted)]">Next-month estimate</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+              {snapshot.expenseForecast.totalForecastMinor === null ? "Not enough data" : formatMoney(snapshot.expenseForecast.totalForecastMinor)}
+            </p>
+            <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+              {snapshot.expenseForecast.monthsObserved} months with expense records
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+            <p className="text-[11px] text-[var(--text-muted)]">Known commitments due</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+              {formatMoney(snapshot.expenseForecast.scheduledCommitmentsMinor)}
+            </p>
+            <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+              {snapshot.expenseForecast.scheduledCommitments.length} scheduled next month
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+            <p className="text-[11px] text-[var(--text-muted)]">Potential recurring payments</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+              {snapshot.recurringPayments.length}
+            </p>
+            <p className="mt-1 text-[10px] text-[var(--text-muted)]">Suggestions awaiting your confirmation</p>
+          </div>
+        </div>
+
+        {snapshot.expenseForecast.totalForecastMinor !== null && (
+          <div className="rounded-xl border border-[var(--border)] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">Estimated range for {snapshot.expenseForecast.nextMonthKey}</p>
+              <span className="rounded-full bg-[var(--surface-soft)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">
+                {snapshot.expenseForecast.confidence} confidence
+              </span>
+            </div>
+            <p className="mt-1 text-sm tabular-nums text-[var(--text-primary)]">
+              {formatMoney(snapshot.expenseForecast.lowerBoundMinor ?? 0)} – {formatMoney(snapshot.expenseForecast.upperBoundMinor ?? 0)}
+            </p>
+            <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+              Historical-spending baseline {formatMoney(snapshot.expenseForecast.baseForecastMinor ?? 0)} plus scheduled commitments {formatMoney(snapshot.expenseForecast.scheduledCommitmentsMinor)}. Matched recurring payments are excluded from the baseline to avoid counting them twice.
+            </p>
+            {snapshot.expenseForecast.categories.length > 0 && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {snapshot.expenseForecast.categories.slice(0, 4).map((item) => (
+                  <div key={item.category} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[var(--text-secondary)]">{item.category}</span>
+                    <span className="font-medium tabular-nums text-[var(--text-primary)]">{formatMoney(item.estimatedAmountMinor)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {snapshot.anomalies.length > 0 ? (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[var(--text-primary)]">Worth reviewing</p>
+            {snapshot.anomalies.slice(0, 4).map((item) => (
+              <div key={item.id} className="rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] p-3">
+                <p className="text-xs font-semibold text-[var(--text-primary)]">{item.title}</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">{item.detail}</p>
+                <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                  {formatMoney(item.amountMinor)} recorded vs {formatMoney(item.baselineMinor)} historical baseline
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--text-muted)]">No unusual spending patterns were detected in the available records. Some checks require sufficient transaction history.</p>
+        )}
+
+        {snapshot.recurringPayments.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[var(--text-primary)]">Possible recurring payments</p>
+            {snapshot.recurringPayments.slice(0, 4).map((item) => (
+              <div key={item.key} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[var(--text-secondary)]">{item.merchant} · {item.frequency} · {item.occurrences} payments</span>
+                <span className="font-medium tabular-nums text-[var(--text-primary)]">{formatMoney(item.expectedAmountMinor)}</span>
+              </div>
+            ))}
+            <p className="text-[10px] text-[var(--text-muted)]">These are candidate patterns, not confirmed subscriptions. Review them in Bills & recurring commitments.</p>
+          </div>
+        )}
       </Card>
 
       <Card className="space-y-3">
