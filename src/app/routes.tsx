@@ -17,9 +17,9 @@ import { SettingsPage } from "../features/settings/SettingsPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 
 function Protected({ children }: { children: ReactNode }) {
-  const { user, authReady } = useFinPilot();
+  const { user, authReady, dataReady } = useFinPilot();
   const location = useLocation();
-  if (!authReady) return <div className="grid min-h-screen place-items-center bg-[var(--bg)] text-sm text-[var(--text-secondary)]">Loading your account…</div>;
+  if (!authReady || (user && !dataReady)) return <div className="grid min-h-screen place-items-center bg-[var(--bg)] text-sm text-[var(--text-secondary)]">Loading your account…</div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <AppShell>{children}</AppShell>;
 }
