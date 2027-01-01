@@ -154,9 +154,13 @@ test("includes a monthly bill due this month even when its saved due date is in 
 test("answers general budgeting questions without inventing personal financial data", () => {
   const snapshot = buildMoneyAgentSnapshot([], [], [], [], "2027-01");
   const budgetAnswer = buildFallbackMoneyAnswer("What is a budget?", snapshot);
+  const startBudgetAnswer = buildFallbackMoneyAnswer("How do I start a monthly budget?", snapshot);
+  const forecastAnswer = buildFallbackMoneyAnswer("How do expense forecasts work?", snapshot);
   const savingAnswer = buildFallbackMoneyAnswer("How can I save more consistently?", snapshot);
 
   assert.match(budgetAnswer, /plan for the money/i);
+  assert.match(startBudgetAnswer, /essential costs and upcoming bills/i);
+  assert.match(forecastAnswer, /at least three months/i);
   assert.match(savingAnswer, /recurring subscriptions/i);
   assert.doesNotMatch(savingAnswer, /₹\s?\d/);
 });

@@ -431,6 +431,12 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   if (/\bwhat is (?:a )?budget\b|budget meaning|what does budgeting mean/i.test(q)) {
     return "A budget is a simple plan for the money you expect to receive and spend. It gives each important expense a limit, makes room for bills and savings, and helps you notice when a category is getting close to its limit.";
   }
+  if (/how (?:do|can) i start (?:a )?(?:monthly )?budget|how to start (?:a )?(?:monthly )?budget/i.test(q)) {
+    return "Start with the income you expect to receive, list essential costs and upcoming bills, then set realistic limits for flexible categories such as food, travel and entertainment. Keep a separate amount for savings when possible. Review the plan during the month and adjust it when your real spending differs.";
+  }
+  if (/how do expense forecasts work|how are expenses forecast|what is an expense forecast/i.test(q)) {
+    return "An expense forecast estimates future spending from earlier recorded expenses and upcoming commitments such as rent or subscriptions. FinPilot uses up to six previous calendar months and needs at least three months containing recorded expenses. Known commitments are counted once. It is an estimate, not a guarantee or a prediction of prices.";
+  }
   if (/how can i save more|how do i save more|saving tips|reduce my expenses|cut my spending|control my expenses|spend less|save money consistently/i.test(q)) {
     return "Try these practical steps: record even small cash purchases, review recurring subscriptions, set a realistic limit for your largest flexible spending category, and plan for bills before making optional purchases. Start with one change you can maintain rather than trying to cut everything at once.";
   }
