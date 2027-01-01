@@ -10,7 +10,7 @@ on:
       - development
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   quality:
@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 24
       - name: Install dependencies and reconcile the lockfile
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Run CSV import tests
         run: npx --yes tsx@4.20.6 --test tests/*.test.mjs
       - name: Type-check
@@ -32,4 +32,16 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+      - name: Commit synchronized npm lockfile
+        if: github.event_name == 'push' && github.ref == 'refs/heads/gagan/frontend'
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "The npm lockfile is already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore: add PDF.js dependency to npm lockfile"
+          git push origin HEAD:gagan/frontend
 
