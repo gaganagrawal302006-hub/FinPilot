@@ -319,7 +319,7 @@ export function DocumentsPage() {
     if (scan.savedToBills || details.totalDueMinor === null || details.dueDate === null) return;
 
     const billName = details.merchant?.trim()
-      || scan.fileName.replace(/\\.pdf$/i, "").trim()
+      || scan.fileName.replace(new RegExp("\\.pdf$", "i"), "").trim()
       || "Uploaded bill";
 
     addCommitment({
