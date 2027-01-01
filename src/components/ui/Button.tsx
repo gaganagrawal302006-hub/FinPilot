@@ -1,4 +1,4 @@
-import { type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { LoaderCircle, type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
@@ -7,6 +7,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   magnetic?: boolean;
+  loading?: boolean;
+  loadingLabel?: string;
   children: ReactNode;
 }
 
@@ -29,6 +31,8 @@ export function Button({
   className = "",
   type = "button",
   disabled,
+  loading = false,
+  loadingLabel = "Please wait…",
   magnetic = false,
   children,
   onPointerMove,
@@ -37,7 +41,7 @@ export function Button({
 }: ButtonProps) {
   const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     onPointerMove?.(event);
-    if (!magnetic || disabled || event.pointerType !== "mouse") return;
+    if (!magnetic || disabled || loading || event.pointerType !== "mouse") return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const offsetX = ((event.clientX - rect.left - rect.width / 2) / rect.width) * 4;
@@ -45,7 +49,6 @@ export function Button({
     event.currentTarget.style.setProperty("--fp-magnetic-x", `${offsetX.toFixed(2)}px`);
     event.currentTarget.style.setProperty("--fp-magnetic-y", `${offsetY.toFixed(2)}px`);
   };
-
   const handlePointerLeave = (event: ReactPointerEvent<HTMLButtonElement>) => {
     onPointerLeave?.(event);
     event.currentTarget.style.setProperty("--fp-magnetic-x", "0px");
@@ -55,13 +58,14 @@ export function Button({
   return (
     <button
       type={type}
-      disabled={disabled}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className={`inline-flex items-center justify-center whitespace-nowrap transition-[background-color,border-color,color,transform,opacity] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 cursor-pointer ${VARIANT_STYLES[variant]} ${SIZE_STYLES[size]} ${magnetic ? "fp-magnetic" : ""} ${className}`}
       {...rest}
     >
-      {children}
+      {loading ? <><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true"/><span>{loadingLabel}</span></> : children}
     </button>
   );
 }

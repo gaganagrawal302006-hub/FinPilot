@@ -47,7 +47,10 @@ function arrangePageText(items: unknown[]): string {
     .join("\n");
 }
 
-export async function extractPdfText(file: File): Promise<ExtractedPdfText> {
+export async function extractPdfText(
+  file: File,
+  onProgress?: (progress: number, pageNumber: number, totalPages: number) => void,
+): Promise<ExtractedPdfText> {
   if (file.size === 0) throw new Error("The selected PDF is empty.");
   if (file.size > 5 * 1024 * 1024) throw new Error("PDF files must be 5 MB or smaller.");
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -67,6 +70,7 @@ export async function extractPdfText(file: File): Promise<ExtractedPdfText> {
 
     const pages: string[] = [];
     let pagesWithText = 0;
+    onProgress?.(0, 0, document.numPages);
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -74,6 +78,7 @@ export async function extractPdfText(file: File): Promise<ExtractedPdfText> {
       pages.push(pageText);
       if (pageText.trim()) pagesWithText += 1;
       page.cleanup();
+      onProgress?.(Math.round((pageNumber / document.numPages) * 100), pageNumber, document.numPages);
     }
 
     const text = pages

@@ -12,6 +12,7 @@ import {
 import type { PaymentMethod, TransactionType } from "../../types/finance";
 import { useToast } from "../feedback/ToastContext";
 import { Button } from "../ui/Button";
+import { ProgressBar } from "../ui/ProgressBar";
 import { Field, SelectField, TextareaField } from "../ui/Field";
 import { Modal } from "../ui/Modal";
 
@@ -70,6 +71,8 @@ function QuickEntryDialogContent({
   const [note, setNote] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [receiptUploadProgress, setReceiptUploadProgress] = useState<number | null>(null);
+  const [saveStage, setSaveStage] = useState<"uploading" | "saving" | null>(null);
   const [showOptional, setShowOptional] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -127,14 +130,24 @@ function QuickEntryDialogContent({
         })`;
 
       let receiptPath: string | undefined;
+      let receiptFailed = false;
       if (receiptFile) {
-        try { receiptPath = await uploadReceipt(receiptFile); }
-        catch {
-          pushToast({ tone: "info", title: "Receipt not uploaded", description: "Your expense can still be saved without a receipt." });
+        setSaveStage("uploading");
+        setReceiptUploadProgress(0);
+        try {
+          receiptPath = await uploadReceipt(receiptFile, setReceiptUploadProgress);
+        } catch (error) {
+          receiptFailed = true;
+          pushToast({
+            tone: "warning",
+            title: "Receipt upload failed",
+            description: `${error instanceof Error ? error.message : "The receipt could not be uploaded."} Your expense can still be saved without it.`,
+          });
         }
       }
       const hasReceipt = Boolean(receiptPath);
-      addTransaction({
+      setSaveStage("saving");
+      await addTransaction({
         type: "expense",
         amountMinor,
         currency: "INR",
@@ -157,7 +170,11 @@ function QuickEntryDialogContent({
       pushToast({
         tone: "success",
         title: `Expense saved: ${formatMoney(amountMinor)}`,
-        description: `${fallbackDescription} added to ${parsed.data.category} (Manual entry).`,
+        description: receiptFailed
+          ? `${fallbackDescription} saved without the optional receipt.`
+          : hasReceipt
+            ? `${fallbackDescription} and its receipt were saved to your account.`
+            : `${fallbackDescription} added to ${parsed.data.category} (Manual entry).`,
       });
       return;
     }
@@ -189,7 +206,8 @@ function QuickEntryDialogContent({
     const fallbackDescription =
       parsedIncome.data.description || `${parsedIncome.data.category} received`;
 
-    addTransaction({
+    setSaveStage("saving");
+    await addTransaction({
       type: "income",
       amountMinor,
       currency: "INR",
@@ -210,8 +228,14 @@ function QuickEntryDialogContent({
       title: `Money received saved: ${formatMoney(amountMinor)}`,
       description: `${fallbackDescription} recorded separately from expenses.`,
     });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "FinPilot could not save this entry. Please try again.";
+      setErrors((current) => ({ ...current, form: message }));
+      pushToast({ tone: "error", title: "Entry not saved", description: message });
     } finally {
       setIsSaving(false);
+      setSaveStage(null);
+      setReceiptUploadProgress(null);
     }
   };
 
@@ -293,6 +317,24 @@ function QuickEntryDialogContent({
               className="w-full bg-transparent text-3xl font-semibold tracking-tight text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)]/50 focus:outline-none"
             />
           </div>
+          {errors.form && (
+            <p role="alert" className="mb-2 rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]">{errors.form}</p>
+          )}
+          {receiptUploadProgress !== null && saveStage === "uploading" && (
+            <div className="space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-[var(--text-primary)]">Uploading your receipt</span>
+                <span className="tabular-nums text-[var(--text-secondary)]">{receiptUploadProgress}%</span>
+              </div>
+              <ProgressBar value={receiptUploadProgress} label="Receipt upload progress"/>
+            </div>
+          )}
+          {saveStage === "saving" && (
+            <p role="status" className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/>
+              Saving this entry to your account…
+            </p>
+          )}
           {errors.amountText && (
             <p role="alert" className="mt-1.5 text-xs text-[var(--danger)]">
               {errors.amountText}
@@ -465,8 +507,15 @@ function QuickEntryDialogContent({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" size="lg" disabled={isSaving}>
-            {isSaving ? "Saving…" : tab === "expense" ? "Save expense" : "Save money received"}
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            loading={isSaving && saveStage === "saving"}
+            loadingLabel="Saving…"
+            disabled={isSaving}
+          >
+            {isSaving && saveStage === "uploading" ? "Uploading receipt…" : tab === "expense" ? "Save expense" : "Save money received"}
           </Button>
         </div>
       </form>

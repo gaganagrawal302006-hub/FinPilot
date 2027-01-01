@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getCurrentMonthKey, shiftMonthKey } from "../../lib/dates";
-import { supabase, supabaseConfigured } from "../../lib/supabase";
+import { supabase, supabaseConfigured, supabasePublishableKey, supabaseUrl } from "../../lib/supabase";
 import type {
   AppNotification, AppPreferences, Budget, Commitment, CommitmentStatus,
   DocumentAttachment, ReconciliationItem, ReconciliationStatus, SavingsGoal,
@@ -280,31 +280,84 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   const openQuickAdd = useCallback((tab: TransactionType = "expense", presetCategory?: string) => setQuickAdd({ open: true, defaultTab: tab, presetCategory }), []);
   const closeQuickAdd = useCallback(() => setQuickAdd((prev) => ({ ...prev, open: false, presetCategory: undefined })), []);
 
-  const addTransaction = useCallback((input: Omit<Transaction, "id">) => {
+  const addTransaction = useCallback(async (input: Omit<Transaction, "id">) => {
     if (!user) throw new Error("Sign in to save transactions.");
     const created = { ...input, id: makeId() };
-    setTransactions((prev) => [created, ...prev]);
+    const { data, error } = await supabase
+      .from("transactions")
+      .insert(transactionRow(created, user.id))
+      .select()
+      .single();
+
+    if (error) {
+      setDataError(error.message);
+      if (created.receiptPath) await supabase.storage.from("finpilot-receipts").remove([created.receiptPath]);
+      throw error;
+    }
+    if (!data) throw new Error("FinPilot could not confirm that this entry was saved.");
+
+    const saved = mapTransaction(data);
+    setTransactions((prev) => [saved, ...prev]);
     setIsEmptyFreshMode(false);
-    void supabase.from("transactions").insert(transactionRow(created, user.id)).select().single()
-      .then(({ data, error }) => {
-        if (error) {
-          setDataError(error.message);
-          setTransactions((prev) => prev.filter((tx) => tx.id !== created.id));
-          if (created.receiptPath) void supabase.storage.from("finpilot-receipts").remove([created.receiptPath]);
-        }
-        else if (data) setTransactions((prev) => prev.map((tx) => tx.id === created.id ? mapTransaction(data) : tx));
-      });
-    return created;
+    setDataError("");
+    return saved;
   }, [user]);
 
-  const uploadReceipt = useCallback(async (file: File) => {
+  const uploadReceipt = useCallback(async (
+    file: File,
+    onProgress?: (progress: number) => void,
+  ) => {
     if (!user) throw new Error("Sign in to upload a receipt.");
+    if (!supabaseUrl || !supabasePublishableKey) throw new Error("Receipt storage is not configured.");
+
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    let session = sessionData.session;
+    if (!session || (session.expires_at && session.expires_at * 1000 <= Date.now() + 30_000)) {
+      const refreshed = await supabase.auth.refreshSession();
+      if (refreshed.error) throw refreshed.error;
+      session = refreshed.data.session;
+    }
+    if (!session) throw new Error("Your session has expired. Sign in again to upload this receipt.");
+
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "receipt";
     const path = `${user.id}/${makeId()}-${safeName}`;
-    const { error } = await supabase.storage.from("finpilot-receipts").upload(path, file, {
-      contentType: file.type || "application/octet-stream", upsert: false,
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    const endpoint = `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/finpilot-receipts/${encodedPath}`;
+
+    onProgress?.(0);
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", endpoint);
+      xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
+      xhr.setRequestHeader("apikey", supabasePublishableKey);
+      xhr.setRequestHeader("x-upsert", "false");
+      xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      xhr.upload.addEventListener("progress", (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress?.(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+        }
+      });
+      xhr.addEventListener("load", () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress?.(100);
+          resolve();
+          return;
+        }
+        let message = `Receipt upload failed (HTTP ${xhr.status}).`;
+        try {
+          const response = JSON.parse(xhr.responseText) as { message?: string; error?: string };
+          message = response.message || response.error || message;
+        } catch {
+          // Keep the HTTP status message if the response is not JSON.
+        }
+        reject(new Error(message));
+      });
+      xhr.addEventListener("error", () => reject(new Error("Network error while uploading the receipt. Check your connection and try again.")));
+      xhr.addEventListener("abort", () => reject(new Error("Receipt upload was cancelled.")));
+      xhr.send(file);
     });
-    if (error) throw error;
+
     return path;
   }, [user]);
 
@@ -335,27 +388,61 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     return saved;
   }, [user]);
 
-  const updateTransaction = useCallback((id: string, patch: Partial<Transaction>) => {
-    setTransactions((prev) => prev.map((tx) => tx.id === id ? { ...tx, ...patch } : tx));
-    void supabase.from("transactions").update(transactionPatch(patch)).eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
-  }, []);
-  const deleteTransaction = useCallback((id: string) => {
+  const updateTransaction = useCallback(async (id: string, patch: Partial<Transaction>) => {
+    if (!user) throw new Error("Sign in to update this entry.");
+    const { data, error } = await supabase
+      .from("transactions")
+      .update(transactionPatch(patch))
+      .eq("id", id as `${string}-${string}-${string}-${string}-${string}`)
+      .eq("user_id", user.id)
+      .select()
+      .single();
+    if (error) {
+      setDataError(error.message);
+      throw error;
+    }
+    if (!data) throw new Error("FinPilot could not confirm the updated entry.");
+    const saved = mapTransaction(data);
+    setTransactions((prev) => prev.map((tx) => tx.id === id ? saved : tx));
+    setDataError("");
+  }, [user]);
+
+  const deleteTransaction = useCallback(async (id: string) => {
+    if (!user) throw new Error("Sign in to delete this entry.");
     const removed = transactions.find((tx) => tx.id === id) ?? null;
+    if (!removed) return null;
+    const { data, error } = await supabase
+      .from("transactions")
+      .delete()
+      .eq("id", id as `${string}-${string}-${string}-${string}-${string}`)
+      .eq("user_id", user.id)
+      .select("id")
+      .maybeSingle();
+    if (error) {
+      setDataError(error.message);
+      throw error;
+    }
+    if (!data) throw new Error("This entry was not found. Refresh your activity and try again.");
     setTransactions((prev) => prev.filter((tx) => tx.id !== id));
-    void supabase.from("transactions").delete().eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => {
-      if (error) {
-        setDataError(error.message);
-        if (removed) setTransactions((prev) => [removed, ...prev]);
-      } else if (removed?.receiptPath) {
-        void supabase.storage.from("finpilot-receipts").remove([removed.receiptPath]);
-      }
-    });
+    setDataError("");
+    if (removed.receiptPath) void supabase.storage.from("finpilot-receipts").remove([removed.receiptPath]);
     return removed;
-  }, [transactions]);
-  const restoreTransaction = useCallback((tx: Transaction) => {
-    if (!user) return;
-    setTransactions((prev) => [tx, ...prev]);
-    void supabase.from("transactions").insert(transactionRow(tx, user.id)).then(({ error }) => { if (error) setDataError(error.message); });
+  }, [transactions, user]);
+
+  const restoreTransaction = useCallback(async (tx: Transaction) => {
+    if (!user) throw new Error("Sign in to restore this entry.");
+    const { data, error } = await supabase
+      .from("transactions")
+      .insert(transactionRow(tx, user.id))
+      .select()
+      .single();
+    if (error) {
+      setDataError(error.message);
+      throw error;
+    }
+    if (!data) throw new Error("FinPilot could not confirm that this entry was restored.");
+    setTransactions((prev) => [mapTransaction(data), ...prev]);
+    setDataError("");
   }, [user]);
   const removeTransactionsByIds = useCallback(async (ids: string[]) => {
     if (!user) throw new Error("Sign in to remove imported transactions.");
@@ -376,72 +463,115 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     setDataError("");
   }, [user]);
 
-  const addCommitment = useCallback((item: Omit<Commitment, "id" | "history">) => {
+  const addCommitment = useCallback(async (item: Omit<Commitment, "id" | "history">) => {
     if (!user) throw new Error("Sign in to save a bill.");
     const created: Commitment = { ...item, id: makeId(), history: [] };
-    setCommitments((prev) => [created, ...prev]);
-    void supabase.from("commitments").insert(commitmentRow(created, user.id)).select().single().then(({ data, error }) => {
-      if (error) { setDataError(error.message); setCommitments((prev) => prev.filter((x) => x.id !== created.id)); }
-      else if (data) setCommitments((prev) => prev.map((x) => x.id === created.id ? mapCommitment(data) : x));
-    });
-    return created;
+    const { data, error } = await supabase.from("commitments").insert(commitmentRow(created, user.id)).select().single();
+    if (error) { setDataError(error.message); throw error; }
+    if (!data) throw new Error("FinPilot could not confirm that this bill was saved.");
+    const saved = mapCommitment(data);
+    setCommitments((prev) => [saved, ...prev]);
+    setDataError("");
+    return saved;
   }, [user]);
-  const updateCommitment = useCallback((id: string, patch: Partial<Commitment>) => {
-    setCommitments((prev) => prev.map((x) => x.id === id ? { ...x, ...patch } : x));
-    void supabase.from("commitments").update(commitmentPatch(patch)).eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
-  }, []);
-  const setCommitmentStatus = useCallback((id: string, status: CommitmentStatus) => {
-    setCommitments((prev) => prev.map((x) => x.id === id ? { ...x, status } : x));
-    void supabase.from("commitments").update({ status }).eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
-  }, []);
+
+  const updateCommitment = useCallback(async (id: string, patch: Partial<Commitment>) => {
+    if (!user) throw new Error("Sign in to update this bill.");
+    const { data, error } = await supabase.from("commitments").update(commitmentPatch(patch))
+      .eq("id", id as `${string}-${string}-${string}-${string}-${string}`).eq("user_id", user.id).select().single();
+    if (error) { setDataError(error.message); throw error; }
+    if (!data) throw new Error("FinPilot could not confirm the updated bill.");
+    const saved = mapCommitment(data);
+    setCommitments((prev) => prev.map((item) => item.id === id ? saved : item));
+    setDataError("");
+  }, [user]);
+
+  const setCommitmentStatus = useCallback(async (id: string, status: CommitmentStatus) => {
+    await updateCommitment(id, { status });
+  }, [updateCommitment]);
 
   const updateReconciliationItem = useCallback((id: string, patch: Partial<ReconciliationItem>) => setReconciliationItems((prev) => prev.map((x) => x.id === id ? { ...x, ...patch } : x)), []);
   const resolveReconciliationStatus = useCallback((id: string, status: ReconciliationStatus, note?: string) => setReconciliationItems((prev) => prev.map((x) => x.id === id ? { ...x, status, resolved: status === "matched", whatChanged: note ?? x.whatChanged } : x)), []);
 
-  const upsertBudget = useCallback((category: string, limitMinor: number, monthKey = activeMonth) => {
+  const upsertBudget = useCallback(async (category: string, limitMinor: number, monthKey = activeMonth) => {
     if (!user) throw new Error("Sign in to save a spending limit.");
-    const existing = budgets.find((b) => b.category === category && b.monthKey === monthKey);
+    const existing = budgets.find((item) => item.category === category && item.monthKey === monthKey);
     const id = existing?.id ?? makeId();
-    const saved = { id, category, limitMinor, monthKey };
-    setBudgets((prev) => [...prev.filter((b) => b.id !== id && !(b.category === category && b.monthKey === monthKey)), saved]);
-    void supabase.from("budgets").upsert({ id, user_id: user.id, category, limit_minor: limitMinor, month_key: monthKey }, { onConflict: "user_id,category,month_key" }).select().single()
-      .then(({ data, error }) => { if (error) setDataError(error.message); else if (data) setBudgets((prev) => [...prev.filter((b) => b.id !== id && !(b.category === category && b.monthKey === monthKey)), mapBudget(data)]); });
+    const { data, error } = await supabase.from("budgets")
+      .upsert({ id, user_id: user.id, category, limit_minor: limitMinor, month_key: monthKey }, { onConflict: "user_id,category,month_key" })
+      .select().single();
+    if (error) { setDataError(error.message); throw error; }
+    if (!data) throw new Error("FinPilot could not confirm that the spending limit was saved.");
+    const saved = mapBudget(data);
+    setBudgets((prev) => [...prev.filter((item) => item.id !== id && !(item.category === category && item.monthKey === monthKey)), saved]);
+    setDataError("");
   }, [activeMonth, budgets, user]);
-  const removeBudget = useCallback((id: string) => {
-    setBudgets((prev) => prev.filter((b) => b.id !== id));
-    void supabase.from("budgets").delete().eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
-  }, []);
 
-  const addGoal = useCallback((goal: Omit<SavingsGoal, "id">) => {
+  const removeBudget = useCallback(async (id: string) => {
+    if (!user) throw new Error("Sign in to remove this spending limit.");
+    const { data, error } = await supabase.from("budgets").delete()
+      .eq("id", id as `${string}-${string}-${string}-${string}-${string}`).eq("user_id", user.id)
+      .select("id").maybeSingle();
+    if (error) { setDataError(error.message); throw error; }
+    if (!data) throw new Error("This spending limit was not found. Refresh and try again.");
+    setBudgets((prev) => prev.filter((item) => item.id !== id));
+    setDataError("");
+  }, [user]);
+
+  const addGoal = useCallback(async (goal: Omit<SavingsGoal, "id">) => {
     if (!user) throw new Error("Sign in to create a savings goal.");
     const created = { ...goal, id: makeId() };
-    setGoals((prev) => [created, ...prev]);
-    void supabase.from("savings_goals").insert(goalRow(created, user.id)).select().single().then(({ data, error }) => {
-      if (error) { setDataError(error.message); setGoals((prev) => prev.filter((x) => x.id !== created.id)); }
-      else if (data) setGoals((prev) => prev.map((x) => x.id === created.id ? mapGoal(data) : x));
-    });
-    return created;
+    const { data, error } = await supabase.from("savings_goals").insert(goalRow(created, user.id)).select().single();
+    if (error) { setDataError(error.message); throw error; }
+    if (!data) throw new Error("FinPilot could not confirm that your savings goal was created.");
+    const saved = mapGoal(data);
+    setGoals((prev) => [saved, ...prev]);
+    setDataError("");
+    return saved;
   }, [user]);
-  const updateGoal = useCallback((id: string, patch: Partial<SavingsGoal>) => {
-    setGoals((prev) => prev.map((x) => x.id === id ? { ...x, ...patch } : x));
-    void supabase.from("savings_goals").update(goalPatch(patch)).eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
-  }, []);
+
+  const updateGoal = useCallback(async (id: string, patch: Partial<SavingsGoal>) => {
+    if (!user) throw new Error("Sign in to update this savings goal.");
+    const { data, error } = await supabase.from("savings_goals").update(goalPatch(patch))
+      .eq("id", id as `${string}-${string}-${string}-${string}-${string}`).eq("user_id", user.id)
+      .select().single();
+    if (error) { setDataError(error.message); throw error; }
+    if (!data) throw new Error("FinPilot could not confirm the savings goal update.");
+    const saved = mapGoal(data);
+    setGoals((prev) => prev.map((item) => item.id === id ? saved : item));
+    setDataError("");
+  }, [user]);
 
   const addDocumentPreview = useCallback((doc: Omit<DocumentAttachment, "id">) => {
     const created = { ...doc, id: makeId() }; setDocuments((prev) => [created, ...prev]); return created;
   }, []);
   const removeDocumentPreview = useCallback((id: string) => setDocuments((prev) => prev.filter((d) => d.id !== id)), []);
   const markAllNotificationsRead = useCallback(() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true }))), []);
-  const clearForFreshStart = useCallback(() => {
-    if (!user) return;
-    setTransactions([]); setCommitments([]); setBudgets([]); setGoals([]); setDocuments([]);
-    void Promise.all([
+  const clearForFreshStart = useCallback(async () => {
+    if (!user) throw new Error("Sign in to delete your records.");
+    const results = await Promise.all([
       supabase.from("transactions").delete().eq("user_id", user.id),
       supabase.from("commitments").delete().eq("user_id", user.id),
       supabase.from("budgets").delete().eq("user_id", user.id),
       supabase.from("savings_goals").delete().eq("user_id", user.id),
-    ]).then((results) => { const failed = results.find((x) => x.error); if (failed?.error) setDataError(failed.error.message); });
-  }, [user]);
+    ]);
+    const failed = results.find((result) => result.error);
+    if (failed?.error) {
+      setDataError(failed.error.message);
+      await loadUserData(user.id);
+      setDataError(failed.error.message);
+      throw failed.error;
+    }
+    setTransactions([]);
+    setCommitments([]);
+    setBudgets([]);
+    setGoals([]);
+    setDocuments([]);
+    setReconciliationItems([]);
+    setNotifications([]);
+    setIsEmptyFreshMode(true);
+    setDataError("");
+  }, [loadUserData, user]);
 
   return (
     <FinPilotContext.Provider value={{

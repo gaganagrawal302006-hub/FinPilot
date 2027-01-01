@@ -53,17 +53,17 @@ export interface FinPilotContextValue {
   updatePreferences: (patch: Partial<AppPreferences>) => void;
   toggleTheme: () => void;
 
-  addTransaction: (tx: Omit<Transaction, "id">) => Transaction;
-  uploadReceipt: (file: File) => Promise<string>;
+  addTransaction: (tx: Omit<Transaction, "id">) => Promise<Transaction>;
+  uploadReceipt: (file: File, onProgress?: (progress: number) => void) => Promise<string>;
   addTransactionsBatch: (txs: Omit<Transaction, "id">[]) => Promise<Transaction[]>;
-  updateTransaction: (id: string, patch: Partial<Transaction>) => void;
-  deleteTransaction: (id: string) => Transaction | null;
-  restoreTransaction: (tx: Transaction) => void;
+  updateTransaction: (id: string, patch: Partial<Transaction>) => Promise<void>;
+  deleteTransaction: (id: string) => Promise<Transaction | null>;
+  restoreTransaction: (tx: Transaction) => Promise<void>;
   removeTransactionsByIds: (ids: string[]) => Promise<void>;
 
-  addCommitment: (item: Omit<Commitment, "id" | "history">) => Commitment;
-  updateCommitment: (id: string, patch: Partial<Commitment>) => void;
-  setCommitmentStatus: (id: string, status: CommitmentStatus) => void;
+  addCommitment: (item: Omit<Commitment, "id" | "history">) => Promise<Commitment>;
+  updateCommitment: (id: string, patch: Partial<Commitment>) => Promise<void>;
+  setCommitmentStatus: (id: string, status: CommitmentStatus) => Promise<void>;
 
   updateReconciliationItem: (
     id: string,
@@ -75,17 +75,17 @@ export interface FinPilotContextValue {
     note?: string
   ) => void;
 
-  upsertBudget: (category: string, limitMinor: number, monthKey?: string) => void;
-  removeBudget: (id: string) => void;
+  upsertBudget: (category: string, limitMinor: number, monthKey?: string) => Promise<void>;
+  removeBudget: (id: string) => Promise<void>;
 
-  addGoal: (goal: Omit<SavingsGoal, "id">) => SavingsGoal;
-  updateGoal: (id: string, patch: Partial<SavingsGoal>) => void;
+  addGoal: (goal: Omit<SavingsGoal, "id">) => Promise<SavingsGoal>;
+  updateGoal: (id: string, patch: Partial<SavingsGoal>) => Promise<void>;
 
   addDocumentPreview: (doc: Omit<DocumentAttachment, "id">) => DocumentAttachment;
   removeDocumentPreview: (id: string) => void;
 
   markAllNotificationsRead: () => void;
-  clearForFreshStart: () => void;
+  clearForFreshStart: () => Promise<void>;
 }
 
 export const FinPilotContext = createContext<FinPilotContextValue | null>(null);
