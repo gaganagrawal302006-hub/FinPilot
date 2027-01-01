@@ -280,7 +280,7 @@ export function BudgetsPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingBudget ? "Edit category budget" : "Add category budget"}
-        subtitle={`Applies to ${formatMonthLabel(activeMonth)} in this demo session.`}
+        subtitle={`Applies to ${formatMonthLabel(activeMonth)} in your FinPilot account.`}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <SelectField
