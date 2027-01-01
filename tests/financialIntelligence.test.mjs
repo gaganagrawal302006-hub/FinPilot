@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Commitment, Transaction } from "../src/types/finance.ts";
 import {
   detectRecurringPayments,
   detectSpendingAnomalies,
