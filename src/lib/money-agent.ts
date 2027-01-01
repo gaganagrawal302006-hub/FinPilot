@@ -16,6 +16,7 @@ export interface MoneyAgentSnapshot {
     spentMinor: number;
     previousSpentMinor: number;
     differenceMinor: number;
+    nextMonthEstimateMinor: number | null;
   }>;
   budgets: Array<{
     category: string;
@@ -64,21 +65,37 @@ export function buildMoneyAgentSnapshot(
   const previousMonthKey = shiftMonthKey(monthKey, -1);
   const current = totalsFor(transactions, monthKey);
   const previous = totalsFor(transactions, previousMonthKey);
-  const previousMonthHasRecords = previous.incomeMinor > 0 || previous.spentMinor > 0;
+  const previousMonthHasRecords = previous.spentMinor > 0;
+  const trendMonths = [3, 2, 1, 0].map((offset) => shiftMonthKey(monthKey, -offset));
+  const trendMonthSet = new Set(trendMonths);
 
   const currentByCategory = new Map<string, number>();
   const previousByCategory = new Map<string, number>();
+  const categoryByMonth = new Map<string, Map<string, number>>();
   for (const tx of transactions) {
     if (tx.type !== "expense") continue;
     const txMonth = tx.date.slice(0, 7);
     if (txMonth === monthKey) currentByCategory.set(tx.category, (currentByCategory.get(tx.category) ?? 0) + tx.amountMinor);
     if (txMonth === previousMonthKey) previousByCategory.set(tx.category, (previousByCategory.get(tx.category) ?? 0) + tx.amountMinor);
+    if (trendMonthSet.has(txMonth)) {
+      const monthMap = categoryByMonth.get(txMonth) ?? new Map<string, number>();
+      monthMap.set(tx.category, (monthMap.get(tx.category) ?? 0) + tx.amountMinor);
+      categoryByMonth.set(txMonth, monthMap);
+    }
   }
-  const categoryNames = new Set([...currentByCategory.keys(), ...previousByCategory.keys()]);
+  const categoryNames = new Set([
+    ...currentByCategory.keys(),
+    ...previousByCategory.keys(),
+    ...[...categoryByMonth.values()].flatMap((monthMap) => [...monthMap.keys()]),
+  ]);
   const categories = [...categoryNames].map((name) => {
     const spentMinor = currentByCategory.get(name) ?? 0;
     const previousSpentMinor = previousByCategory.get(name) ?? 0;
-    return { name, spentMinor, previousSpentMinor, differenceMinor: spentMinor - previousSpentMinor };
+    const previousThreeCategorySpend = trendMonths.slice(0, 3).map((key) => categoryByMonth.get(key)?.get(name) ?? 0);
+    const nextMonthEstimateMinor = previousThreeCategorySpend.every((amount) => amount > 0)
+      ? Math.round(previousThreeCategorySpend.reduce((sum, amount) => sum + amount, 0) / 3)
+      : null;
+    return { name, spentMinor, previousSpentMinor, differenceMinor: spentMinor - previousSpentMinor, nextMonthEstimateMinor };
   }).sort((a, b) => b.spentMinor - a.spentMinor);
 
   const monthBudgets = budgets.filter((budget) => budget.monthKey === monthKey);
@@ -116,7 +133,6 @@ export function buildMoneyAgentSnapshot(
     progressPercent: goal.targetMinor > 0 ? Math.min(100, Math.round((goal.currentMinor * 100) / goal.targetMinor)) : 0,
   }));
 
-  const trendMonths = [3, 2, 1, 0].map((offset) => shiftMonthKey(monthKey, -offset));
   const monthlyTrend = trendMonths.map((key) => ({ monthKey: key, ...totalsFor(transactions, key) }));
   const previousThree = monthlyTrend.slice(0, 3);
   const hasThreeComparableMonths = previousThree.every((item) => item.spentMinor > 0);
@@ -177,6 +193,9 @@ export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
     facts.push(`${goal.name}: ${formatMoney(goal.savedMinor)} saved out of ${formatMoney(goal.targetMinor)} (${goal.progressPercent}%).`);
   });
 
+  snapshot.categories.filter((item) => item.nextMonthEstimateMinor !== null).forEach((item) => {
+    facts.push(`A rough next-month estimate for ${item.name} is ${formatMoney(item.nextMonthEstimateMinor ?? 0)}, based on three preceding months with recorded spending in this category.`);
+  });
   if (snapshot.nextMonthEstimateMinor !== null) {
     facts.push(`A rough next-month spending baseline is ${formatMoney(snapshot.nextMonthEstimateMinor)}, calculated as the average of the three preceding recorded months. This is not a guarantee.`);
   } else {
@@ -247,6 +266,10 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   });
 
   if (selectedCategory) {
+    if (/next month|forecast|expect|predict/.test(q)) {
+      if (selectedCategory.nextMonthEstimateMinor === null) return `I don't have three previous months with recorded ${selectedCategory.name.toLowerCase()} spending, so I won't guess next month's amount. Keep recording this category and I can calculate a baseline later.`;
+      return `A rough next-month estimate for ${selectedCategory.name} is ${formatMoney(selectedCategory.nextMonthEstimateMinor)}. It is the average of the three previous months that included recorded spending in this category, not a guarantee.`;
+    }
     if (!snapshot.previousMonthHasRecords) return `I have ${formatMoney(selectedCategory.spentMinor)} recorded for ${selectedCategory.name} in ${snapshot.monthKey}. There is not enough previous-month activity to say whether it increased.`;
     const change = selectedCategory.differenceMinor;
     if (change > 0) return `${selectedCategory.name} spending is ${formatMoney(change)} higher than ${snapshot.previousMonthKey}. You recorded ${formatMoney(selectedCategory.spentMinor)} this month and ${formatMoney(selectedCategory.previousSpentMinor)} last month. The records show the change, but not its reason.`;
@@ -275,7 +298,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   }
 
   const topCategory = snapshot.categories[0];
-  const rising = snapshot.categories.filter((item) => item.differenceMinor > 0).sort((a, b) => b.differenceMinor - a.differenceMinor).slice(0, 2);
+  const rising = snapshot.previousMonthHasRecords ? snapshot.categories.filter((item) => item.differenceMinor > 0).sort((a, b) => b.differenceMinor - a.differenceMinor).slice(0, 2) : [];
   const lines = [
     `For ${snapshot.monthKey}, you recorded ${formatMoney(snapshot.spentMinor)} in spending.`,
     snapshot.incomeMinor > 0 ? `You recorded ${formatMoney(snapshot.incomeMinor)} in income, leaving a recorded difference of ${formatMoney(snapshot.moneyLeftMinor)}. This is not your bank balance.` : "Add your income to calculate an estimated difference between money received and spent.",
