@@ -1,342 +1,79 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight, Bot, Info, Send, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bot, Send, Sparkles, UserRound } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
-import { EmptyState } from "../../components/feedback/EmptyState";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { StatusBadge } from "../../components/ui/StatusBadge";
-import {
-  calculateCategoryBreakdown,
-  calculateMonthlySummary,
-  generateDeterministicInsights,
-} from "../../lib/calculations";
+import { supabase } from "../../lib/supabase";
 import { formatMonthLabel } from "../../lib/dates";
-import { formatMoney } from "../../lib/formatters";
 
-interface AssistantMessage {
-  id: string;
-  sender: "user" | "assistant";
-  text: string;
-}
+interface Message { id: string; role: "user" | "assistant"; text: string; }
 
-const SUGGESTED_QUESTIONS = [
-  "Where did I spend the most?",
-  "How much did I spend in cash?",
-  "Which bills are coming up?",
-  "What changed this month?",
-  "Help me understand this bill.",
-  "Show my grocery expenses.",
+const SUGGESTIONS = [
+  "Which category increased the most?",
+  "What should I watch next month?",
+  "Are any of my bills higher than expected?",
+  "How can I reduce my spending?",
 ];
 
 export function InsightsPage() {
-  const {
-    transactions,
-    commitments,
-    budgets,
-    reconciliationItems,
-    activeMonth,
-  } = useFinPilot();
+  const { activeMonth } = useFinPilot();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [question, setQuestion] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const insights = useMemo(
-    () =>
-      generateDeterministicInsights(
-        transactions,
-        commitments,
-        budgets,
-        reconciliationItems,
-        activeMonth
-      ),
-    [transactions, commitments, budgets, reconciliationItems, activeMonth]
-  );
-
-  const summary = useMemo(
-    () =>
-      calculateMonthlySummary(
-        transactions,
-        budgets,
-        commitments,
-        activeMonth
-      ),
-    [transactions, budgets, commitments, activeMonth]
-  );
-
-  const breakdown = useMemo(
-    () => calculateCategoryBreakdown(transactions, activeMonth),
-    [transactions, activeMonth]
-  );
-
-  const [messages, setMessages] = useState<AssistantMessage[]>([
-    {
-      id: "msg-welcome",
-      sender: "assistant",
-      text: "Hi, I'm your FinPilot money guide. I can explain your spending, point out unusual changes, and help you plan for upcoming bills. Ask me a question.",
-    },
-  ]);
-  const [questionInput, setQuestionInput] = useState("");
-
-  const buildDeterministicReply = (q: string): string => {
-    const lower = q.toLowerCase();
-
-    if (lower.includes("most") || lower.includes("top")) {
-      const top = breakdown[0];
-      if (!top) {
-        return `No expenses are recorded for ${formatMonthLabel(
-          activeMonth
-        )} yet.`;
-      }
-      return `In ${formatMonthLabel(
-        activeMonth
-      )} your highest category is ${top.category} at ${formatMoney(
-        top.amountMinor
-      )} (${top.sharePercent}% of total spending across ${top.count} ${
-        top.count === 1 ? "entry" : "entries"
-      }).`;
-    }
-
-    if (lower.includes("cash")) {
-      return `In ${formatMonthLabel(
-        activeMonth
-      )}, you recorded ${formatMoney(
-        summary.cashSpentMinor
-      )} in cash expenses and ${formatMoney(
-        summary.digitalSpentMinor
-      )} in digital payments (UPI, card, or bank transfer).`;
-    }
-
-    if (lower.includes("bill") && (lower.includes("coming") || lower.includes("upcoming"))) {
-      const active = commitments.filter((c) => c.status === "active");
-      if (active.length === 0) {
-        return "You have no active recurring bills right now.";
-      }
-      const list = active
-        .slice(0, 4)
-        .map((c) => `${c.name} (${formatMoney(c.expectedAmountMinor)})`)
-        .join(", ");
-      return `You have ${active.length} active commitments totaling ${formatMoney(
-        summary.upcomingBillsTotalMinor
-      )}: ${list}.`;
-    }
-
-    if (lower.includes("changed") || lower.includes("understand this bill")) {
-      const changed = reconciliationItems.find(
-        (r) => r.status === "amount_changed"
-      );
-      if (changed && changed.billedMinor !== null) {
-        return `${changed.title} was billed at ${formatMoney(
-          changed.billedMinor
-        )} instead of your expected ${formatMoney(
-          changed.expectedMinor
-        )}. ${changed.whatYouCanDo}`;
-      }
-      return `For ${formatMonthLabel(
-        activeMonth
-      )}, total spending is ${formatMoney(
-        summary.spentMinor
-      )}. Check Reconciliation for item-by-item bill comparisons.`;
-    }
-
-    if (lower.includes("grocer")) {
-      const g = breakdown.find((c) => c.category === "Groceries");
-      if (!g) {
-        return `No grocery expenses are recorded in ${formatMonthLabel(
-          activeMonth
-        )} yet.`;
-      }
-      return `You recorded ${formatMoney(g.amountMinor)} across ${
-        g.count
-      } grocery ${g.count === 1 ? "entry" : "entries"} in ${formatMonthLabel(
-        activeMonth
-      )}.`;
-    }
-
-    return `Based on your ${formatMonthLabel(
-      activeMonth
-    )} activity: Total spent is ${formatMoney(
-      summary.spentMinor
-    )}, money received is ${formatMoney(
-      summary.receivedMinor
-    )}, and ${summary.upcomingBillsCount} upcoming commitments total ${formatMoney(
-      summary.upcomingBillsTotalMinor
-    )}`;
+  const ask = async (text: string) => {
+    const prompt = text.trim();
+    if (!prompt || loading) return;
+    setQuestion("");
+    setError("");
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "user", text: prompt }]);
+    setLoading(true);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("money-coach", {
+        body: { monthKey: activeMonth, question: prompt },
+      });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      if (!data?.answer) throw new Error("FinPilot couldn't prepare an answer. Please try again.");
+      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: data.answer }]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The money guide is unavailable right now.");
+    } finally { setLoading(false); }
   };
 
-  const askQuestion = (text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    const reply = buildDeterministicReply(trimmed);
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, sender: "user", text: trimmed },
-      { id: `a-${Date.now() + 1}`, sender: "assistant", text: reply },
-    ]);
-    setQuestionInput("");
-  };
+  useEffect(() => {
+    if (messages.length === 0) void ask("Review my recorded spending for this month. Tell me what increased, what bills are coming up, and one useful thing I can do next.");
+    // Run the first review when the selected month changes only when the chat is empty.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeMonth]);
 
-  return (
-    <div className="space-y-6">
-      <section>
-        <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-          Your money guide
-        </h2>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Plain-language observations calculated directly from your{" "}
-          <strong className="text-[var(--text-primary)]">
-            {formatMonthLabel(activeMonth)}
-          </strong>{" "}
-          activity.
-        </p>
-      </section>
+  useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [messages, loading]);
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Section 1: Spending Insights */}
-        <div className="space-y-4 lg:col-span-7">
-          <h3 className="text-base font-semibold text-[var(--text-primary)]">
-            Spending observations
-          </h3>
-
-          {insights.length === 0 ? (
-            <EmptyState
-              icon={<Sparkles className="h-5 w-5" />}
-              title="Not enough records for insights yet"
-              description="Add a few expenses or bills for this month and FinPilot will highlight patterns and changes here."
-            />
-          ) : (
-            <div className="space-y-3.5">
-              {insights.map((ins) => (
-                <Card key={ins.id} className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-                      {ins.title}
-                    </h4>
-                  </div>
-
-                  <div className="space-y-2 text-xs leading-relaxed">
-                    <p className="text-[var(--text-primary)]">
-                      <strong className="text-[var(--text-secondary)]">
-                        What happened:
-                      </strong>{" "}
-                      {ins.whatHappened}
-                    </p>
-                    <p className="text-[var(--text-secondary)]">
-                      <strong>Why it matters:</strong> {ins.whyItMatters}
-                    </p>
-                    <p className="text-[var(--text-secondary)]">
-                      <strong className="text-[var(--primary)]">
-                        What you can do:
-                      </strong>{" "}
-                      {ins.whatToDo}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-muted)]">
-                    <span>Basis: {ins.basis}</span>
-                    {ins.actionRoute && ins.actionLabel && (
-                      <Link
-                        to={ins.actionRoute}
-                        className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] hover:underline"
-                      >
-                        {ins.actionLabel}
-                        <ArrowRight className="h-3 w-3" />
-                      </Link>
-                    )}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Section 2: Money guide */}
-        <div className="space-y-4 lg:col-span-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              Ask FinPilot
-            </h3>
-            <StatusBadge tone="info">Based on your activity</StatusBadge>
-          </div>
-
-          <Card padding="none" className="flex flex-col overflow-hidden">
-            <div className="flex items-start gap-2 border-b border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-xs text-[var(--text-secondary)]">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--info)]" />
-              <span>
-                FinPilot reviews the spending and bills you record, explains patterns and suggests practical next steps. Personalised AI chat is not connected yet.
-              </span>
-            </div>
-
-            <div className="max-h-[340px] flex-1 space-y-3 overflow-y-auto p-4">
-              {messages.map((m) => (
-                <div
-                  key={m.id}
-                  className={`flex ${
-                    m.sender === "user" ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  <div
-                    className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                      m.sender === "user"
-                        ? "bg-[var(--primary)] text-[var(--primary-contrast)] font-medium"
-                        : "border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {m.sender === "assistant" && (
-                      <span className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--primary)]">
-                        <Bot className="h-3 w-3" />
-                        FinPilot
-                      </span>
-                    )}
-                    {m.text}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Suggested Prompts */}
-            <div className="border-t border-[var(--border)] bg-[var(--surface-soft)]/50 px-3.5 py-2.5">
-              <p className="mb-2 text-[11px] font-medium text-[var(--text-muted)]">
-                Try asking:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {SUGGESTED_QUESTIONS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => askQuestion(q)}
-                    className="rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                askQuestion(questionInput);
-              }}
-              className="flex items-center gap-2 border-t border-[var(--border)] p-3"
-            >
-              <input
-                type="text"
-                value={questionInput}
-                onChange={(e) => setQuestionInput(e.target.value)}
-                placeholder="Ask about your spending or bills..."
-                aria-label="Ask FinPilot Ask FinPilot"
-                className="h-9 flex-1 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                aria-label="Send question"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </Button>
-            </form>
-          </Card>
-        </div>
+  return <div className="mx-auto max-w-4xl space-y-5">
+    <section className="space-y-1"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]"><Sparkles size={19}/></span><h2 className="text-2xl font-bold tracking-tight">Your AI money guide</h2></div><p className="text-sm text-[var(--text-secondary)]">Understand what changed, what may be coming next and what you can do about it. Based on your records for {formatMonthLabel(activeMonth)}.</p></section>
+    <Card padding="none" className="overflow-hidden">
+      <div className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><Bot size={19}/></span><div><p className="text-sm font-semibold">FinPilot</p><p className="text-[11px] text-[var(--text-muted)]">AI-powered explanations from your saved records</p></div><span className="ml-auto rounded-full bg-[var(--success-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--success)]">Connected</span></div>
+      <div ref={scrollRef} className="max-h-[min(60vh,620px)] min-h-[300px] space-y-4 overflow-y-auto p-4 sm:p-5">
+        {messages.length === 0 && !loading && <p className="py-12 text-center text-sm text-[var(--text-muted)]">Preparing your money review…</p>}
+        {messages.map((message) => <div key={message.id} className={`flex gap-2.5 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+          {message.role === "assistant" && <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><Bot size={15}/></span>}
+          <div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "bg-[var(--chat-user-bg)] text-[var(--chat-user-text)]" : "border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-primary)]"}`}>{message.text}</div>
+          {message.role === "user" && <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--surface-hover)] text-[var(--text-secondary)]"><UserRound size={15}/></span>}
+        </div>)}
+        {loading && <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/><span>Looking at your latest records…</span></div>}
       </div>
-    </div>
-  );
+      {error && <div role="alert" className="mx-4 mb-3 rounded-xl bg-[var(--danger-soft)] px-3 py-2.5 text-xs text-[var(--danger)]">{error}</div>}
+      <div className="border-t border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+        <p className="mb-2 text-[11px] font-medium text-[var(--text-muted)]">Try asking</p>
+        <div className="mb-3 flex flex-wrap gap-2">{SUGGESTIONS.map((item) => <button key={item} type="button" disabled={loading} onClick={() => void ask(item)} className="rounded-full border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-1.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text-primary)] disabled:opacity-50">{item}</button>)}</div>
+        <form onSubmit={(event) => { event.preventDefault(); void ask(question); }} className="flex items-center gap-2">
+          <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about your spending, bills or savings…" aria-label="Ask your money guide" className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3.5 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--primary)]"/>
+          <Button type="submit" variant="primary" disabled={loading || !question.trim()} aria-label="Send question"><Send size={16}/></Button>
+        </form>
+      </div>
+    </Card>
+    <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">FinPilot sends a summary of your recorded income, expenses, bills, budgets and savings goals to Gemini to prepare answers. It does not send bank credentials. AI explanations can be wrong; check important amounts against your original records.</p>
+  </div>;
 }
