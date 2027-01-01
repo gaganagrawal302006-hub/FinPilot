@@ -7,7 +7,7 @@ import { PipMascot } from "./PipMascot";
 interface PipChatPanelProps { variant?: "home" | "drawer"; onClose?: () => void; }
 
 export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
-  const { messages, question, setQuestion, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, personalLink, modelStatus, modelProgress, modelStatusText, modelError, startLocalModel, mascotAction, motionKey } = usePipAssistant();
+  const { messages, question, setQuestion, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, personalLink, modelStatus, modelProgress, modelStatusText, modelError, startLocalModel, mascotAction, motionKey, financialState } = usePipAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   const compact = variant === "drawer";
   useEffect(() => {
@@ -18,7 +18,7 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
     <div className={compact ? "fp-pip-chat-panel fp-pip-chat-panel--drawer" : "fp-pip-chat-panel fp-pip-chat-panel--home"}>
       <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div className="flex min-w-0 items-center gap-3">
-          <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey}/>
+          <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
           <div className="min-w-0"><h3 className="truncate text-base font-bold text-[var(--text-primary)]">Ask Pip</h3><p className="truncate text-xs text-[var(--text-secondary)]">{modeLabel}</p></div>
         </div>
         <div className="flex items-center gap-2">

@@ -4,11 +4,13 @@ import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { useToast } from "../../components/feedback/ToastContext";
 import { Button } from "../../components/ui/Button";
 import { PipMascot } from "../assistant/PipMascot";
+import { usePipAssistant } from "../assistant/PipAssistantContext";
 import { Card } from "../../components/ui/Card";
 
 export function SettingsPage() {
   const { user, preferences, updatePreferences, clearForFreshStart } = useFinPilot();
   const { pushToast } = useToast();
+  const { financialState } = usePipAssistant();
   const [isClearing, setIsClearing] = useState(false);
 
   const clearRecords = async () => {
@@ -41,7 +43,7 @@ export function SettingsPage() {
     <Card className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <PipMascot variant="avatar"/>
+          <PipMascot variant="avatar" expression={financialState.expression} outfit={financialState.outfit}/>
           <div className="min-w-0"><h3 className="font-semibold">Pip companion</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Let Pip follow you across dashboard, activity, bills, budgets and other finance pages. The homepage mascot always remains visible.</p></div>
         </div>
         <button type="button" role="switch" aria-checked={preferences.showPipOnAppPages} aria-label="Show Pip on other pages"

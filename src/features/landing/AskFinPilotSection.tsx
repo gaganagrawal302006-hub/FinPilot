@@ -4,7 +4,7 @@ import { PipMascot } from "../assistant/PipMascot";
 import { usePipAssistant } from "../assistant/PipAssistantContext";
 
 export function AskFinPilotSection() {
-  const { mascotAction, motionKey } = usePipAssistant();
+  const { mascotAction, motionKey, financialState } = usePipAssistant();
   const actionCaption = mascotAction === "counting"
     ? "Pip is counting notes and checking the numbers."
     : mascotAction === "coin-toss"
@@ -29,7 +29,7 @@ export function AskFinPilotSection() {
               <div className="absolute left-8 top-8 h-24 w-24 rounded-full border border-[var(--primary)]/15"/>
               <div className="absolute bottom-12 right-8 h-36 w-36 rounded-full border border-[var(--accent-lime)]/20"/>
               <div className="absolute right-12 top-16 rotate-12 rounded-xl border border-[var(--accent-lime)]/35 bg-[var(--accent-lime)]/10 px-3 py-2 text-sm font-bold text-[var(--accent-lime)]">₹</div>
-              <PipMascot variant="hero" action={mascotAction} motionKey={motionKey}/>
+              <PipMascot variant="hero" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
               <div className="relative z-10 -mt-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface)]/90 px-4 py-2 text-sm font-semibold text-[var(--text-primary)] shadow-lg backdrop-blur">Hey, I’m Pip. Let’s make money clearer.</div>
               <p className="relative z-10 mt-3 max-w-xs text-center text-xs text-[var(--text-muted)]" aria-live="polite">{actionCaption}</p>
             </div>

@@ -630,6 +630,21 @@
 .fp-hero-note { border-color: rgba(241, 185, 111, .5); }
 
 
+
+/* Pip personality layers preserve the original drawing and palette. */
+.fp-pip-expression, .fp-pip-outfit { display: none; }
+.fp-pip-mascot-stage[data-expression="concerned"] .fp-pip-brow-default,
+.fp-pip-mascot-stage[data-expression="concerned"] .fp-pip-mouth-default,
+.fp-pip-mascot-stage[data-expression="happy"] .fp-pip-mouth-default,
+.fp-pip-mascot-stage[data-expression="delighted"] .fp-pip-mouth-default { opacity: 0; }
+.fp-pip-mascot-stage[data-expression="concerned"] .fp-pip-expression--concerned,
+.fp-pip-mascot-stage[data-expression="happy"] .fp-pip-expression--happy,
+.fp-pip-mascot-stage[data-expression="delighted"] .fp-pip-expression--delighted { display: inline; }
+.fp-pip-mascot-stage[data-outfit="saver"] .fp-pip-outfit--saver,
+.fp-pip-mascot-stage[data-outfit="business"] .fp-pip-outfit--business { display: inline; }
+.fp-pip-mascot-stage--avatar .fp-pip-expression,
+.fp-pip-mascot-stage--avatar .fp-pip-outfit { pointer-events: none; }
+
 /* Pip: one animated mascot shared by the homepage and in-app companion. */
 .fp-pip-mascot-stage { position: relative; display: grid; place-items: center; isolation: isolate; }
 .fp-pip-mascot-stage--hero { width: min(100%, 315px); margin-inline: auto; }

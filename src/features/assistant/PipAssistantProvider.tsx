@@ -4,6 +4,7 @@ import { buildFallbackMoneyAnswer,buildMoneyAgentPrompt,buildMoneyAgentSnapshot,
 import { buildPipSampleSnapshot } from "./pip-sample-data";
 import { parseRecentPipTopics } from "./recent-topics";
 import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
+import { getPipFinancialState } from "./financial-mascot-state";
 import { PipAssistantContext,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 
 type WorkerResponse =
@@ -55,6 +56,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   return buildMoneyAgentSnapshot(transactions,commitments,budgets,goals,activeMonth);
  },[authReady,user,dataReady,transactions,commitments,budgets,goals,activeMonth,sample]);
  const isPersonal=Boolean(user&&dataReady);
+ const financialState=useMemo(()=>getPipFinancialState(isPersonal?snapshot:null),[isPersonal,snapshot]);
  const [question,setQuestion]=useState("");
  const [messages,setMessages]=useState<PipMessage[]>([WELCOME]);
  const [recentTopics,setRecentTopics]=useState<MoneyAgentTool[]>(loadRecentPipTopics);
@@ -119,5 +121,5 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  };
  const personalLink=isPersonal?"/app/insights":"/login";
  const modeLabel=!authReady?"Preparing your assistant…":user&&!dataReady?"Loading your private records…":isPersonal?"Private · your records":"Preview · fictional sample records";
- return <PipAssistantContext.Provider value={{messages,question,setQuestion,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,startLocalModel,mascotAction,motionKey}}>{children}</PipAssistantContext.Provider>;
+ return <PipAssistantContext.Provider value={{messages,question,setQuestion,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,startLocalModel,mascotAction,motionKey,financialState}}>{children}</PipAssistantContext.Provider>;
 }
