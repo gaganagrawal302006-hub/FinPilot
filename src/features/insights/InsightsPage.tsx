@@ -10,6 +10,7 @@ import {
   buildFallbackMoneyAnswer,
   buildMoneyAgentPrompt,
   buildMoneyAgentSnapshot,
+  buildMonthlyReview,
   getVerifiedMoneyFacts,
   moneyAgentToolLabel,
   selectMoneyAgentTool,
@@ -44,6 +45,7 @@ export function InsightsPage() {
     [transactions, commitments, budgets, goals, activeMonth],
   );
   const verifiedFacts = useMemo(() => getVerifiedMoneyFacts(snapshot), [snapshot]);
+  const monthlyReview = useMemo(() => buildMonthlyReview(snapshot), [snapshot]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
@@ -232,6 +234,50 @@ export function InsightsPage() {
             <Button type="submit" variant="primary" disabled={loading || !question.trim()} aria-label="Send question"><Send size={16}/></Button>
           </form>
         </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{monthlyReview.title}</h3>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">Evidence-based observations and practical next steps from your recorded finances.</p>
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-[var(--text-primary)]">Key observations</p>
+          {monthlyReview.observations.slice(0, 6).map((item, index) => (
+            <div key={index} className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--primary)]" />
+              <span>{item}</span>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-2 border-t border-[var(--border)] pt-3">
+          <p className="text-xs font-semibold text-[var(--text-primary)]">Suggested action items</p>
+          {monthlyReview.actionItems.map((item, index) => (
+            <div key={index} className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] text-[9px] font-semibold text-[var(--primary)]">{index + 1}</span>
+              <span>{item}</span>
+            </div>
+          ))}
+        </div>
+        {snapshot.goals.length > 0 && (
+          <div className="space-y-2 border-t border-[var(--border)] pt-3">
+            <p className="text-xs font-semibold text-[var(--text-primary)]">Savings goal pace</p>
+            {snapshot.goals.map((goal) => (
+              <div key={goal.name} className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-[var(--text-primary)]">{goal.name}</p>
+                  <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">{goal.feasibilityStatus.replace("_", " ")}</span>
+                </div>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  {formatMoney(goal.savedMinor)} saved · {formatMoney(goal.remainingMinor)} remaining · target {goal.targetDate}
+                </p>
+                <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                  Required pace: {formatMoney(goal.requiredMonthlySavingMinor)}/month · recorded surplus: {goal.averageMonthlySurplusMinor === null ? "not enough history" : `${formatMoney(goal.averageMonthlySurplusMinor)}/month`}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card className="space-y-4">

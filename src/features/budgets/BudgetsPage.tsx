@@ -14,6 +14,7 @@ import {
   calculateMonthlySummary,
 } from "../../lib/calculations";
 import { formatMonthLabel } from "../../lib/dates";
+import { buildMoneyAgentSnapshot } from "../../lib/money-agent";
 import {
   formatMoney,
   formatPaiseForInput,
@@ -27,6 +28,7 @@ export function BudgetsPage() {
     budgets,
     transactions,
     commitments,
+    goals,
     activeMonth,
     upsertBudget,
     removeBudget,
@@ -58,6 +60,19 @@ export function BudgetsPage() {
   const approachingCount = usages.filter(
     (u) => u.status === "approaching" || u.status === "over"
   ).length;
+
+  const moneySnapshot = useMemo(
+    () => buildMoneyAgentSnapshot(transactions, commitments, budgets, goals, activeMonth),
+    [transactions, commitments, budgets, goals, activeMonth],
+  );
+  const committedBudgetTotalMinor = moneySnapshot.budgets.reduce(
+    (sum, item) => sum + item.committedMinor,
+    0,
+  );
+  const committedBudgetRemainingMinor = moneySnapshot.budgets.reduce(
+    (sum, item) => sum + item.remainingAfterCommitmentsMinor,
+    0,
+  );
 
   const openAdd = () => {
     setEditingBudget(null);
@@ -125,7 +140,7 @@ export function BudgetsPage() {
       </section>
 
       {/* Top Monthly Budget Summary */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card padding="sm">
           <span className="text-xs text-[var(--text-secondary)]">
             Total monthly budget
@@ -160,6 +175,17 @@ export function BudgetsPage() {
         </Card>
         <Card padding="sm">
           <span className="text-xs text-[var(--text-secondary)]">
+            Spent + upcoming commitments
+          </span>
+          <p className="mt-1 text-xl font-semibold text-[var(--text-primary)] tabular-nums">
+            {formatMoney(committedBudgetTotalMinor)}
+          </p>
+          <p className={`mt-1 text-[10px] ${committedBudgetRemainingMinor < 0 ? "text-[var(--danger)]" : "text-[var(--text-muted)]"}`}>
+            {formatMoney(Math.abs(committedBudgetRemainingMinor))} {committedBudgetRemainingMinor < 0 ? "over" : "remaining"} across set budgets
+          </p>
+        </Card>
+        <Card padding="sm">
+          <span className="text-xs text-[var(--text-secondary)]">
             Categories to watch
           </span>
           <p className="mt-1 text-xl font-semibold text-[var(--text-primary)] tabular-nums">
@@ -182,7 +208,19 @@ export function BudgetsPage() {
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {usages.map(({ budget, spentMinor, remainingMinor, percentUsed, status }) => {
+          {usages.map(({ budget, spentMinor }) => {
+            const committed = moneySnapshot.budgets.find((item) => item.category === budget.category);
+            const upcomingCommitmentsMinor = committed?.upcomingCommitmentsMinor ?? 0;
+            const committedMinor = committed?.committedMinor ?? spentMinor;
+            const remainingAfterCommitmentsMinor = committed?.remainingAfterCommitmentsMinor ?? budget.limitMinor - spentMinor;
+            const committedPercent = budget.limitMinor > 0
+              ? Math.round((committedMinor * 100) / budget.limitMinor)
+              : 0;
+            const status = remainingAfterCommitmentsMinor < 0
+              ? "over"
+              : committedPercent >= 80
+                ? "approaching"
+                : "on_track";
             const barTone =
               status === "over"
                 ? "danger"
@@ -199,10 +237,10 @@ export function BudgetsPage() {
                     </h3>
                     <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                       {status === "over"
-                        ? `Over by ${formatMoney(Math.abs(remainingMinor))}`
+                        ? `Over by ${formatMoney(Math.abs(remainingAfterCommitmentsMinor))} after commitments`
                         : status === "approaching"
-                        ? `You're close to your ${budget.category.toLowerCase()} budget.`
-                        : `${formatMoney(remainingMinor)} left in budget`}
+                        ? `You're close to your ${budget.category.toLowerCase()} budget after commitments.`
+                        : `${formatMoney(remainingAfterCommitmentsMinor)} left after commitments`}
                     </p>
                   </div>
                   <StatusBadge
@@ -235,15 +273,20 @@ export function BudgetsPage() {
                       <strong className="text-[var(--text-primary)]">
                         {formatMoney(budget.limitMinor)}
                       </strong>{" "}
-                      ({percentUsed}%)
+                      ({committedPercent}% committed)
                     </span>
                   </div>
                   <ProgressBar
-                    value={spentMinor}
+                    value={committedMinor}
                     max={budget.limitMinor}
                     tone={barTone}
-                    label={`${budget.category} budget progress`}
+                    label={`${budget.category} committed budget progress`}
                   />
+                  {upcomingCommitmentsMinor > 0 && (
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Includes {formatMoney(upcomingCommitmentsMinor)} in unpaid upcoming commitments.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
