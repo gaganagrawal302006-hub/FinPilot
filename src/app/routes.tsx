@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useFinPilot } from "./providers/FinPilotContext";
 import { AppShell } from "../components/layout/AppShell";
-import { ForgotPasswordScreen, LoginScreen, ResetPasswordScreen, SignupScreen } from "../features/auth/AuthScreens";
+import { ForgotPasswordScreen, LoginScreen, OAuthCallbackScreen, ResetPasswordScreen, SignupScreen } from "../features/auth/AuthScreens";
+import { PreviewPage } from "../features/preview/PreviewPage";
 import { NotFoundScreen } from "../features/bootstrap/NotFoundScreen";
 import { BudgetsPage } from "../features/budgets/BudgetsPage";
 import { CommitmentsPage } from "../features/commitments/CommitmentsPage";
@@ -26,6 +27,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage/>}/>
+      <Route path="/preview" element={<PreviewPage/>}/>
+      <Route path="/auth/callback" element={<OAuthCallbackScreen/>}/>
       <Route path="/login" element={<LoginScreen/>}/>
       <Route path="/signup" element={<SignupScreen/>}/>
       <Route path="/forgot-password" element={<ForgotPasswordScreen/>}/>

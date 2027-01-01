@@ -227,7 +227,10 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
       const nextUser = session?.user ?? null;
       setUser(nextUser);
       if (nextUser) {
-        void loadUserData(nextUser.id);
+        // Let the auth callback finish before making data requests with the refreshed session.
+        queueMicrotask(() => {
+          if (active) void loadUserData(nextUser.id);
+        });
       } else {
         setTransactions([]); setCommitments([]); setBudgets([]); setGoals([]);
         setDocuments([]); setNotifications([]); setReconciliationItems([]);
@@ -240,7 +243,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", preferences.theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", preferences.theme === "dark" ? "#101827" : "#F4F7FA");
+    if (meta) meta.setAttribute("content", preferences.theme === "dark" ? "#090C19" : "#F5F6FC");
     try {
       localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify({
         theme: preferences.theme, sidebarCollapsed: preferences.sidebarCollapsed,
@@ -266,8 +269,12 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
   }, []);
-  const signUp = useCallback(async (name: string, email: string, password: string) => {
-    const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } });
+  const signUp = useCallback(async (email: string, password: string) => {
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: window.location.origin + "/auth/callback" },
+    });
     if (error) throw error;
   }, []);
   const signOut = useCallback(async () => {

@@ -19,6 +19,7 @@ import { BrandMark } from "../../components/ui/BrandMark";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
+import { CinematicWelcome } from "./CinematicWelcome";
 
 const FEATURE_CARDS = [
   {
@@ -75,6 +76,7 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text-primary)]">
+      <CinematicWelcome />
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -127,6 +129,12 @@ export function LandingPage() {
                 <Moon className="h-4 w-4" />
               )}
             </button>
+            <Link
+              to="/preview"
+              className="rounded-[10px] px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              Explore demo
+            </Link>
             <Link
               to="/login"
               className="rounded-[10px] px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
@@ -196,6 +204,13 @@ export function LandingPage() {
               >
                 Privacy
               </a>
+              <Link
+                to="/preview"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1 text-[var(--text-secondary)]"
+              >
+                Explore demo
+              </Link>
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
@@ -382,7 +397,7 @@ export function LandingPage() {
                   </div>
                   <span className="text-sm font-semibold tabular-nums">₹80</span>
                 </div>
-                <Link to="/app/transactions" className="block pt-1">
+                <Link to="/preview" className="block pt-1">
                   <Button variant="primary" className="w-full">
                     Start tracking your everyday spending
                   </Button>
@@ -486,11 +501,11 @@ export function LandingPage() {
             <Link to="/signup" className="hover:text-[var(--text-primary)]">
               Get started
             </Link>
-            <Link to="/app/transactions" className="hover:text-[var(--text-primary)]">
+            <Link to="/signup" className="hover:text-[var(--text-primary)]">
               Add expense
             </Link>
-            <Link to="/app/help" className="hover:text-[var(--text-primary)]">
-              Help centre
+            <Link to="/preview" className="hover:text-[var(--text-primary)]">
+              Explore demo
             </Link>
             <Link to="/login" className="hover:text-[var(--text-primary)]">
               Sign in

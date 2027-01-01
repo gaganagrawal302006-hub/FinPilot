@@ -6,8 +6,9 @@ FinPilot is a personal finance companion for recording everyday spending and inc
 
 ## Current product
 
-- Public landing page and focused signed-in navigation: Home, Activity, Bills, Savings and AI money guide.
-- Supabase email/password authentication and per-user PostgreSQL records.
+- Public landing page and a read-only /preview workspace with sample dashboard, activity, bills, spending limits, savings and AI guide; private finance routes remain protected.
+- Focused signed-in navigation: Home, Activity, Bills, Savings and AI money guide.
+- Supabase email/password and Google OAuth authentication with per-user PostgreSQL records. Google requires one-time provider setup in the Supabase Dashboard.
 - Quick expense and income entry. Cash purchases do not require a receipt, merchant name or note.
 - Private receipt storage; receipts are optional.
 - Bills, subscriptions, spending limits and savings goals.

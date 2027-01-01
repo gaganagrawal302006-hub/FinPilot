@@ -27,7 +27,7 @@ Restart Vite after changing environment variables. Do not commit `.env.local`.
 In Supabase Dashboard, open Authentication -> Providers and ensure Email is enabled. Under Authentication -> URL Configuration, set:
 
 - Site URL: `http://localhost:5173`
-- Redirect URL: `http://localhost:5173/**`
+- Redirect URLs: `http://localhost:5173/auth/callback` and `http://localhost:5173/**`
 
 If email confirmation is enabled, a new user must verify their email before signing in.
 
@@ -68,3 +68,31 @@ FinPilot's money guide does not use an inference API or API key. It has two laye
 - PDF documents are not automatically parsed; CSV import is supported.
 - Payment reconciliation is not yet a persistent end-to-end workflow.
 - The language model may make mistakes; check the verified figures and original records.
+
+## Local preview without creating an account
+
+Run these commands in the repository root:
+
+```powershell
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. The public Explore demo link or /preview route shows a read-only sample workspace with fictional activity, bills, spending limits, savings goals and a sample AI guide. The sample is not stored in Supabase and is not connected to anyone's account. Your real /app pages remain private and require a signed-in user.
+
+If Vite chooses a port other than 5173, use the exact printed origin in the Supabase redirect allowlist as well. Restart Vite after editing .env.local.
+
+## Google sign-in setup (one-time project configuration)
+
+The FinPilot login and sign-up screens both include Continue with Google. Before the button can authenticate users, enable Google in the connected Supabase project:
+
+1. In Google Cloud Console, create an OAuth 2.0 Client ID for a Web application.
+2. Add this exact Authorized redirect URI to the Google OAuth client: https://jmpegqihlrmcijppyrax.supabase.co/auth/v1/callback
+3. In Supabase Dashboard, open Authentication > Providers > Google, enable it, and paste the Google Client ID and Client Secret. Save the provider.
+4. In Supabase Dashboard, open Authentication > URL Configuration. Set the local Site URL to http://localhost:5173 while developing locally. Add http://localhost:5173/auth/callback and http://localhost:5173/** to the Redirect URLs list.
+5. Keep the Google Client Secret in the Supabase Dashboard only. Never add it to .env.local, frontend code, GitHub or a message.
+
+The Google button starts the hosted Supabase OAuth flow and returns to /auth/callback. Email/password sign-up also sends its confirmation link to that route. When email confirmation is enabled, users must click the verification link before signing in. Email sign-up needs only an email address and password; a name is not required.
+
+If login still fails, read the exact message shown on the sign-in page. Common causes are a missing .env.local, an incorrect project URL/key, Email not enabled, a missing local redirect URL, an unverified email, or Google not enabled in the Supabase provider settings.
