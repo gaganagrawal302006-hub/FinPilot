@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   selectMoneyAgentTool,
+  buildFallbackMoneyAnswer,
   buildMoneyAgentSnapshot,
   buildMonthlyReview,
 } from "../src/lib/money-agent.ts";
