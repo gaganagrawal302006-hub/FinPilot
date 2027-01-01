@@ -37,7 +37,7 @@ export function AppRoutes() {
   const showPipCompanion = shouldShowPipCompanion(location.pathname, Boolean(user), preferences.showPipOnAppPages);
 
   return (
-    <PipAssistantProvider>
+    <PipAssistantProvider key={user?.id ?? "guest"}>
       <>
       {showWelcome ? <CinematicWelcome /> : null}
       <Routes>

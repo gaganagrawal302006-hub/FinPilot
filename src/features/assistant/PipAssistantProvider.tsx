@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { buildFallbackMoneyAnswer,buildMoneyAgentPrompt,buildMoneyAgentSnapshot,moneyAgentToolLabel,selectMoneyAgentTool,type MoneyAgentTool } from "../../lib/money-agent";
 import { buildPipSampleSnapshot } from "./pip-sample-data";
+import { parseRecentPipTopics } from "./recent-topics";
 import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { PipAssistantContext,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 
@@ -9,18 +10,6 @@ type WorkerResponse =
  | {type:"progress";status:string;progress?:number;file?:string}
  | {type:"ready"} | {type:"answer";text:string} | {type:"error";message:string};
 const RECENT_TOPICS_KEY="finpilot_ask_ai_recent_topics_v1";
-const TOOL_KEYS:MoneyAgentTool[]=["recurring_detector","anomaly_monitor","category_comparison","bill_tracker","budget_monitor","savings_planner","spending_forecast","monthly_overview"];
-
-export function parseRecentPipTopics(raw: string | null): MoneyAgentTool[] {
- try {
-  const parsed: unknown = raw ? JSON.parse(raw) : [];
-  if (!Array.isArray(parsed)) return [];
-  return parsed.filter((value): value is MoneyAgentTool => TOOL_KEYS.includes(value as MoneyAgentTool)).slice(0,5);
- } catch {
-  return [];
- }
-}
-
 function loadRecentPipTopics(): MoneyAgentTool[] {
  try {
   return parseRecentPipTopics(window.localStorage.getItem(RECENT_TOPICS_KEY));
@@ -80,22 +69,12 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const workerRef=useRef<Worker|null>(null);
  const pendingAnswerRef=useRef<{resolve:(value:string)=>void;reject:(reason:Error)=>void}|null>(null);
  const requestVersionRef=useRef(0);
- const identityRef=useRef<string|null|undefined>(undefined);
  const actionTimerRef=useRef<number|null>(null);
  const triggerMascotAction=useCallback((action:MascotAction)=>{
   if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);
   setMascotAction(action);setMotionKey(value=>value+1);
  },[]);
 
- useEffect(()=>{
-  const identity=user?.id??null;
-  if(identityRef.current===undefined){identityRef.current=identity;return;}
-  if(identityRef.current!==identity){
-   identityRef.current=identity;requestVersionRef.current+=1;
-   pendingAnswerRef.current?.reject(new Error("The account changed while Pip was responding."));
-   pendingAnswerRef.current=null;setMessages([WELCOME]);setQuestion("");setLoading(false);setModelError("");triggerMascotAction("idle");
-  }
- },[user?.id,triggerMascotAction]);
  useEffect(()=>()=>{workerRef.current?.terminate();workerRef.current=null;pendingAnswerRef.current?.reject(new Error("The on-device model was closed."));pendingAnswerRef.current=null;if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);},[]);
 
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
