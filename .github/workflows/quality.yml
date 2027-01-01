@@ -3,6 +3,7 @@ name: FinPilot quality checks
 on:
   push:
     branches:
+      - development
       - gagan/frontend
   pull_request:
     branches:

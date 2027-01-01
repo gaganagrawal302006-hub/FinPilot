@@ -1,0 +1,71 @@
+export type PipLanguage = "en" | "hi";
+export type PipConversationIntent = "record_expense" | "record_income" | "question" | "other";
+export type PipVoiceLanguage = PipLanguage;
+
+const HINDI_CUES = new Set([
+  "aaj", "abhi", "acha", "achha", "bacha", "bache", "batao", "btao", "batana",
+  "hai", "hain", "ho", "hua", "hui", "ka", "kar", "karo", "ke", "ki", "kitna",
+  "kitne", "kitni", "kal", "kharch", "kharcha", "kharchaa", "kitne", "kya",
+  "mujhe", "mera", "meri", "mere", "maine", "mein", "mila", "mili",
+  "paise", "paisa", "rupaye", "rupay", "se", "tha", "thi",
+  "bataiye", "dikhao", "chahiye", "kam", "zyada", "kitni",
+]);
+
+export function detectPipLanguage(input: string): PipLanguage {
+  if (/[\u0900-\u097F]/u.test(input)) return "hi";
+  const words = input.toLowerCase().match(/[a-z]+/g) ?? [];
+  let cues = 0;
+  for (const word of words) {
+    if (HINDI_CUES.has(word)) cues += 1;
+  }
+  return cues > 0 ? "hi" : "en";
+}
+
+export function getSpeechRecognitionLocale(language: PipVoiceLanguage): "en-IN" | "hi-IN" {
+  return language === "hi" ? "hi-IN" : "en-IN";
+}
+
+const ALLOWED_INTENTS = new Set<PipConversationIntent>([
+  "record_expense",
+  "record_income",
+  "question",
+  "other",
+]);
+const ALLOWED_TOOLS = new Set([
+  "monthly_overview",
+  "category_comparison",
+  "bill_tracker",
+  "budget_monitor",
+  "savings_planner",
+  "spending_forecast",
+  "recurring_detector",
+  "anomaly_monitor",
+]);
+
+export interface ValidatedPipModelIntent {
+  intent: PipConversationIntent;
+  tool: string;
+}
+
+/**
+ * Parses an untrusted local-model classification. Only intent/tool labels are
+ * accepted; numerical values, dates and arbitrary fields are rejected.
+ */
+export function validateModelIntent(raw: string): ValidatedPipModelIntent | null {
+  const text = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+
+  try {
+    const value: unknown = JSON.parse(text.slice(start, end + 1));
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const record = value as Record<string, unknown>;
+    if (Object.keys(record).some((key) => key !== "intent" && key !== "tool")) return null;
+    if (typeof record.intent !== "string" || !ALLOWED_INTENTS.has(record.intent as PipConversationIntent)) return null;
+    if (typeof record.tool !== "string" || !ALLOWED_TOOLS.has(record.tool)) return null;
+    return { intent: record.intent as PipConversationIntent, tool: record.tool };
+  } catch {
+    return null;
+  }
+}

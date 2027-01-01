@@ -2,8 +2,9 @@
 
 ## Current state
 
-- Active branch: `gagan/frontend`.
-- Main and development have not been modified.
+- Existing product-development branch: `gagan/frontend`.
+- The Pip financial personality, bilingual conversation and voice implementation described below is on `development`.
+- `main` remains unchanged. No production deployment was made.
 - Public landing page and signed-in application have separate navigation.
 - Primary app navigation is Home, Activity, Bills, Savings and AI money guide. Settings is available from the account menu.
 - Home shows a large piggy-bank visual and a monthly remaining-money estimate calculated from recorded income minus recorded expenses.
@@ -76,6 +77,25 @@ npm run build
 - Extracted details appear as a review draft. FinPilot creates a one-time bill only after the user clicks “Add this bill to Bills”.
 - Scanned PDFs and images are not OCR-processed; users can enter bill details manually.
 
+## Homepage Ask AI experience (2027-01-01)
+
+- Added the original Pip pig mascot and an Ask AI section to the public landing page.
+- Guest questions use explicitly labelled fictional sample records held in memory only. Signed-in users query their own records after the provider has finished loading.
+- The homepage reuses the deterministic Money Agent tools and the optional Qwen 2.5 0.5B browser worker; the hosted inference API remains unused.
+- Only recent topic labels are stored locally to personalise follow-up suggestions. Question text and finance records are not stored for this feature.
+- Voice interaction and English/Hindi spoken replies are planned but are not implemented yet.
+
+## Pip mascot and cross-page companion (2027-01-01)
+
+- Pip uses one shared Money Guide provider across the homepage and signed-in app pages; conversation state and the optional local model worker stay mounted as users move between finance routes.
+- The mascot's idle, note-counting, gold-coin toss, ledger-review and answer-celebration motions are driven by the selected deterministic Money Agent tool.
+- A browser preference controls whether the floating Pip companion appears on other app pages. The homepage mascot remains visible when that preference is off.
+- The companion opens the same assistant panel without navigating away. No new hosted AI provider, database migration or conversation-text persistence was added.
+- Reduced-motion preferences disable continuous and action animations.
+
+- GitHub Actions quality run [53169639628](https://github.com/gaganagrawal302006-hub/FinPilot/actions/runs/53169639628) on development commit 65098c5 passed: 34 tests, TypeScript, ESLint and Vite production build.
+- Source and CI checks are complete for Pip; desktop/mobile browser visual QA has not yet been performed. No production deployment or merge to main was made.
+
 ## Remaining verification
 
 - Run typecheck, ESLint and production build on the local Windows checkout.
@@ -85,6 +105,7 @@ npm run build
 - Verify optional receipt upload and CSV import.
 - Test on a WebGPU-capable browser: first model download, browser-cache reuse and local answer generation.
 - Test fallback answers on a browser/device without WebGPU.
+- Test English/Hindi voice recognition, transcript editing, local speech-pack availability and the browser speech-service disclosure fallback, Hindi text-to-speech voice, microphone denial and stop controls.
 - Complete mobile and dark-theme browser QA before merging or deploying.
 
 ## Known limitations
@@ -95,3 +116,15 @@ npm run build
 - Text-based bill PDFs are read locally and displayed as review drafts; a one-time bill is saved only after user confirmation. Image-only PDFs and photos are not read automatically, and original files remain temporary browser previews.
 - PDF bank-statement transaction extraction is not implemented; CSV statement import is supported.
 - Payment reconciliation is not yet a persistent end-to-end workflow.
+
+## Pip finance-aware personality and bilingual voice (2027-01-01)
+
+- Pip keeps the existing inline SVG character and adds only face-expression and outfit layers using its original blush, navy, teal and gold palette. The same mascot is shown on the homepage, in the assistant and in the signed-in companion.
+- Pip's expression/outfit follows the signed-in user's recorded income, spending, budget headroom after upcoming commitments and savings-goal progress. Sparse or missing records keep Pip neutral; recorded income minus expenses is never represented as an actual bank balance.
+- Signed-in users can report an expense or income in everyday English, Hindi or Hinglish. The local parser handles common typos, grammar variation, categories, dates and payment methods; if amount or purpose is missing, Pip asks a follow-up. Ambiguous multiple amounts are not saved until clarified.
+- Once required details are clear, Pip saves using the existing authenticated \`addTransaction\` path and changes the active month so shared dashboard and activity data refresh. No schema migration, service-role key or hosted AI inference endpoint was introduced. Preview/sample records stay read-only.
+- The optional on-device model classifies bounded conversation intent (question, income or expense) and may explain answers; it cannot provide transaction amounts/dates or write to the database. Numeric transaction facts must come from the user's words or an explicit pending draft and pass local validation.
+- Voice input supports an English/Hindi locale switch and leaves the transcript in the text field for review before sending. Spoken replies use the device's installed en-IN/hi-IN voice when available. Recognition capability is checked before microphone activation; where on-device speech recognition is unavailable, the UI discloses that the browser may use its speech service. FinPilot does not record or store microphone audio and text chat remains available when voice is unsupported.
+- Recognition and speech are stopped when the tab is hidden or assistant unmounts. Voice starts only after explicit user action; speech replies can be turned off or stopped.
+- Future plans, advice questions and comparisons do not save as completed transactions, even if the optional model misclassifies them; local completed-transaction checks take priority.
+- No paid AI or speech provider, new dependency, database migration or production deployment was added.

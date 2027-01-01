@@ -19,6 +19,7 @@ import { BrandMark } from "../../components/ui/BrandMark";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
+import { AskFinPilotSection } from "./AskFinPilotSection";
 
 const FEATURE_CARDS = [
   {
@@ -90,6 +91,7 @@ export function LandingPage() {
             className="hidden items-center gap-6 text-sm font-medium text-[var(--text-secondary)] md:flex"
           >
             <a href="#home" className="transition-colors hover:text-[var(--text-primary)]">Home</a>
+            <a href="#ask-ai" className="transition-colors hover:text-[var(--text-primary)]">Ask AI</a>
             <a
               href="#features"
               className="transition-colors hover:text-[var(--text-primary)]"
@@ -287,6 +289,8 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        <AskFinPilotSection />
 
         {/* Features */}
         <section
