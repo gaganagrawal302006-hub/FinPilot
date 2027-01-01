@@ -241,7 +241,11 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     setIsEmptyFreshMode(false);
     void supabase.from("transactions").insert(transactionRow(created, user.id)).select().single()
       .then(({ data, error }) => {
-        if (error) { setDataError(error.message); setTransactions((prev) => prev.filter((tx) => tx.id !== created.id)); }
+        if (error) {
+          setDataError(error.message);
+          setTransactions((prev) => prev.filter((tx) => tx.id !== created.id));
+          if (created.receiptPath) void supabase.storage.from("finpilot-receipts").remove([created.receiptPath]);
+        }
         else if (data) setTransactions((prev) => prev.map((tx) => tx.id === created.id ? mapTransaction(data) : tx));
       });
     return created;
@@ -276,11 +280,18 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     void supabase.from("transactions").update(transactionPatch(patch)).eq("id", id).then(({ error }) => { if (error) setDataError(error.message); });
   }, []);
   const deleteTransaction = useCallback((id: string) => {
-    let removed: Transaction | null = null;
-    setTransactions((prev) => { removed = prev.find((tx) => tx.id === id) ?? null; return prev.filter((tx) => tx.id !== id); });
-    void supabase.from("transactions").delete().eq("id", id).then(({ error }) => { if (error) setDataError(error.message); });
+    const removed = transactions.find((tx) => tx.id === id) ?? null;
+    setTransactions((prev) => prev.filter((tx) => tx.id !== id));
+    void supabase.from("transactions").delete().eq("id", id).then(({ error }) => {
+      if (error) {
+        setDataError(error.message);
+        if (removed) setTransactions((prev) => [removed, ...prev]);
+      } else if (removed?.receiptPath) {
+        void supabase.storage.from("finpilot-receipts").remove([removed.receiptPath]);
+      }
+    });
     return removed;
-  }, []);
+  }, [transactions]);
   const restoreTransaction = useCallback((tx: Transaction) => {
     if (!user) return;
     setTransactions((prev) => [tx, ...prev]);
