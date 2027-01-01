@@ -36,16 +36,14 @@ Signed-in app: Home, Activity, Bills, Savings and AI money guide. Settings is av
 
 ## AI money guide
 
-- The signed-in user can ask questions in everyday language.
-- The authenticated `money-coach` Edge Function verifies the caller and reads only that user's data.
-- The function sends aggregated category/month totals, bills, budgets and savings goals to OpenAI Responses API (`gpt-6-luna`).
-- The model should name categories that increased and calculate the recorded difference.
-- It must not invent reasons, merchants or price movements.
-- Forecasts require at least two comparable months and must be labelled estimates.
-- The guide must say that income minus spending is not a bank balance.
-- `OPENAI_API_KEY` is stored only in Supabase Edge Function secrets; never in frontend code.
-- The function limits each user to 3 requests per minute and 20 per 24 hours.
-
+- FinPilot's domain agent is `src/lib/money-agent.ts`.
+- Deterministic tools calculate monthly totals, category changes, budget usage, upcoming bills, recent billed amounts and savings-goal progress.
+- The optional Qwen 2.5 0.5B Instruct model runs in the browser through Transformers.js and WebGPU, using 4-bit quantization.
+- Model files download from Hugging Face on first use and are cached in browser storage.
+- User questions and finance summaries are not sent to an inference API.
+- There is no OpenAI, Gemini, Groq or other hosted inference dependency and no API key is required.
+- Unsupported devices use deterministic answers; exact numbers remain sourced from verified calculations.
+- Never let the language model invent arithmetic, merchants, reasons or prices. AI output is explanatory, not authoritative financial data.
 ## Visual system
 
 - Dark navy surfaces with high-contrast emerald primary actions.
