@@ -98,14 +98,14 @@
 ## Review focus
 - Model output is untrusted; transaction amounts/dates cannot be invented.
 - Ambiguous requests and questions cannot be mistaken for write instructions.
-- Pending drafts are in-memory only and are cleared on sign-out/account change.
+- Pending drafts are in-memory only and are cleared on sign-out/account change. Pending context takes precedence over uncertain model labels; visible questions and question marks do not complete a draft.
 - Voice input does not create background recording or claim all speech recognition is private/offline.
 - Hindi/Hinglish matching does not make English prompts return Hindi.
 - Pip art remains one existing illustration with unchanged base geometry and color identity.
 
 ## Verification record
 
-- GitHub Actions run 53174255489 on commit 125cfb99193104323b77e7402cbe584ce5cadf20: 69/69 tests passed; TypeScript, ESLint and Vite production build all passed.
+- GitHub Actions run 53175784813 on commit 718d82e2eb7fcaf2537221bcaa06ed5306f44ac2: 77/77 tests passed; TypeScript, ESLint and Vite production build all passed.
 - No dependencies, lockfiles, Supabase migrations, hosted endpoints or secrets were added.
 - The implementation is committed to development only. main remains unchanged and no deployment was made.
 - Manual verification still required in a real signed-in browser/device: Supabase insert and dashboard refresh, English/Hindi speech recognition and speech synthesis, microphone denial, hidden-tab cleanup, and responsive/reduced-motion visual QA.

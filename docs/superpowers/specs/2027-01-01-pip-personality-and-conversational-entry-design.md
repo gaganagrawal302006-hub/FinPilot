@@ -60,3 +60,4 @@ Keep Pip recognisably the same FinPilot pig mascot while making its expressions/
 10. Notes, merchant, receipts and payment method remain optional; unspecified payment method is `other`.
 11. Tests cover parser, language detection, follow-ups, model-output validation, mood precedence and failure/unknown cases.
 12. Typecheck, lint, build and full test suite pass; no new dependency, paid API, schema change, production deployment or main-branch change.
+13. Future intentions, advice questions, visible question-mark prompts and unrelated replies never save as completed transactions. Pending conversational context takes precedence over an uncertain model label.
