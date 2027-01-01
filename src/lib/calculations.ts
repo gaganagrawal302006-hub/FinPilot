@@ -244,7 +244,7 @@ export function generateDeterministicInsights(
             ? "Repeating bill increases quietly raise your monthly baseline if your budget stays fixed."
             : "Your updated bill saved money compared with your estimate.",
         whatToDo: changedBill.whatYouCanDo,
-        basis: `Based on your ${changedBill.title} commitment and recorded invoice in demo data.`,
+        basis: `Based on your ${changedBill.title} commitment and recorded invoice.`,
         tone: diff > 0 ? "warning" : "success",
         actionLabel: "Check reconciliation",
         actionRoute: "/app/reconciliation",
@@ -252,7 +252,7 @@ export function generateDeterministicInsights(
     }
   }
 
-  // 2. Category comparison vs previous demo month
+  // 2. Category comparison vs previous month
   for (const cat of currentBreakdown) {
     const prev = prevBreakdown.find((p) => p.category === cat.category);
     if (prev && prev.amountMinor > 0 && cat.amountMinor > prev.amountMinor) {
@@ -265,12 +265,12 @@ export function generateDeterministicInsights(
             cat.count
           } ${cat.count === 1 ? "entry" : "entries"} in ${cat.category}, which is ${formatMoney(
             increase
-          )} more than the previous demo month (${formatMoney(prev.amountMinor)}).`,
+          )} more than the previous month (${formatMoney(prev.amountMinor)}).`,
           whyItMatters:
             "Seeing small category shifts early makes it easier to adjust before month-end.",
           whatToDo:
             "Open Transactions to review individual entries or adjust your category budget.",
-          basis: `Calculated from ${cat.count} demo entries in ${monthKey} vs ${prev.count} in ${prevMonthKey}.`,
+          basis: `Calculated from ${cat.count} recorded entries in ${monthKey} vs ${prev.count} in ${prevMonthKey}.`,
           tone: "info",
           actionLabel: "View transactions",
           actionRoute: "/app/transactions",
@@ -301,7 +301,7 @@ export function generateDeterministicInsights(
         tightBudget.status === "over"
           ? "Review recent expenses in this category or raise the limit if your needs changed."
           : "Try pausing optional purchases in this category or update the limit if needed.",
-      basis: `Based on ${monthKey} demo expenses and your set budget.`,
+      basis: `Based on ${monthKey} recorded expenses and your set budget.`,
       tone: "warning",
       actionLabel: "Open budgets",
       actionRoute: "/app/budgets",
