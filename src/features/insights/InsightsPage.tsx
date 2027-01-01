@@ -73,6 +73,8 @@ export function InsightsPage() {
 
   const startModel = () => {
     if (modelStatus === "loading" || modelStatus === "ready" || modelStatus === "unsupported") return;
+    workerRef.current?.terminate();
+    workerRef.current = null;
     setModelStatus("loading");
     setModelProgress(0);
     setModelError("");
