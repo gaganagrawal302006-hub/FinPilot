@@ -76,6 +76,14 @@ npm run build
 - Extracted details appear as a review draft. FinPilot creates a one-time bill only after the user clicks “Add this bill to Bills”.
 - Scanned PDFs and images are not OCR-processed; users can enter bill details manually.
 
+## Homepage Ask AI experience (2027-01-01)
+
+- Added the original Pip pig mascot and an Ask AI section to the public landing page.
+- Guest questions use explicitly labelled fictional sample records held in memory only. Signed-in users query their own records after the provider has finished loading.
+- The homepage reuses the deterministic Money Agent tools and the optional Qwen 2.5 0.5B browser worker; the hosted inference API remains unused.
+- Only recent topic labels are stored locally to personalise follow-up suggestions. Question text and finance records are not stored for this feature.
+- Voice interaction and English/Hindi spoken replies are planned but are not implemented yet.
+
 ## Remaining verification
 
 - Run typecheck, ESLint and production build on the local Windows checkout.
