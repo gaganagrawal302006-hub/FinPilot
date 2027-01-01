@@ -51,7 +51,7 @@ const HELP_TOPICS: readonly HelpTopic[] = [
   },
   {
     title: "Which features need extra setup",
-    body: "Your account records are stored securely in Supabase. AI insights need an OpenAI API key configured by the FinPilot administrator. Automatic bank connections and invoice scanning are not currently available.",
+    body: "Your account records are stored securely in Supabase. FinPilot's money guide runs locally in your browser and does not need a paid AI API key. Automatic bank connections and invoice scanning are not currently available.",
   },
 ];
 
