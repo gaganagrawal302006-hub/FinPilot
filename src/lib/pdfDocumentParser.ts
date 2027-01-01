@@ -41,15 +41,15 @@ function labelledDate(text: string, label: RegExp): string | null {
 
 function labelledAmount(text: string): number | null {
   const patterns = [
-    /\bamount\s+due\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
-    /\btotal\s+due\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
-    /\bbalance\s+due\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
-    /\bnet\s+payable\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
-    /\bamount\s+payable\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
-    /\bpayable\s+amount\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
-    /\bgrand\s+total\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
-    /\binvoice\s+total\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
-    /\btotal\s+amount\b\s*[:\-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\bamount\s+due\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\btotal\s+due\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\bbalance\s+due\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\bnet\s+payable\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\bamount\s+payable\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\bpayable\s+amount\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\bgrand\s+total\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\binvoice\s+total\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+    /\btotal\s+amount\b\s*[:-]?\s*(?:₹|INR|Rs\.?|Rupees)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
   ];
   const lines = text.split(/\n+/);
   for (const pattern of patterns) {
@@ -81,11 +81,11 @@ export function parseBillDetailsFromText(rawText: string): ParsedBillDetails {
   const totalDueMinor = labelledAmount(text);
   const dueDate = labelledDate(
     text,
-    /(?:due\s+date|payment\s+due|pay\s+by|last\s+date\s+to\s+pay)\s*[:\-]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4})/i,
+    /(?:due\s+date|payment\s+due|pay\s+by|last\s+date\s+to\s+pay)\s*[:-]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4})/i,
   );
   const invoiceDate = labelledDate(
     text,
-    /(?:invoice\s+date|bill\s+date|statement\s+date)\s*[:\-]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4})/i,
+    /(?:invoice\s+date|bill\s+date|statement\s+date)\s*[:-]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4})/i,
   );
   return {
     merchant: extractMerchant(text),
