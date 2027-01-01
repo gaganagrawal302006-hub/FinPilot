@@ -206,3 +206,18 @@ test("keeps pending amount when the local model calls a short purpose reply a ne
     assert.equal(result.transaction.description, "tea");
   }
 });
+
+test("uses pending context when the model calls a clear purpose reply a question", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  const result = parseConversationalTransaction("tea", pending, "2027-01-01", "question");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.amountMinor, 12000);
+    assert.equal(result.transaction.description, "tea");
+  }
+});
+
+test("keeps a question-mark reply from completing the pending transaction", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  assert.equal(parseConversationalTransaction("tea?", pending, "2027-01-01").kind, "not-transaction");
+});
