@@ -38,6 +38,19 @@ function createMessageId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+function readRecentQuestions(key: string): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const saved = window.localStorage.getItem(key);
+    const parsed: unknown = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, 7)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function AskFinny() {
   const {
     user,
@@ -55,10 +68,11 @@ export function AskFinny() {
     [transactions, commitments, budgets, goals, activeMonth],
   );
 
+  const storageKey = RECENT_QUESTIONS_KEY + ":" + (user?.id ?? "guest");
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
-  const [recentQuestions, setRecentQuestions] = useState<string[]>([]);
+  const [recentQuestions, setRecentQuestions] = useState<string[]>(() => readRecentQuestions(storageKey));
   const [suggestionOffset, setSuggestionOffset] = useState(0);
   const supportsWebGpu = typeof navigator !== "undefined"
     && Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
@@ -76,7 +90,6 @@ export function AskFinny() {
     reject: (reason: Error) => void;
   } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const storageKey = RECENT_QUESTIONS_KEY + ":" + (user?.id ?? "guest");
 
   const suggestionPool = useMemo(() => {
     const defaults = user ? PERSONAL_SUGGESTIONS : GENERAL_SUGGESTIONS;
@@ -90,18 +103,11 @@ export function AskFinny() {
   }, [suggestionOffset, suggestionPool]);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      const parsed: unknown = saved ? JSON.parse(saved) : [];
-      setRecentQuestions(
-        Array.isArray(parsed)
-          ? parsed.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, 7)
-          : [],
-      );
-    } catch {
-      setRecentQuestions([]);
-    }
-    setSuggestionOffset(0);
+    const timeout = window.setTimeout(() => {
+      setRecentQuestions(readRecentQuestions(storageKey));
+      setSuggestionOffset(0);
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [storageKey]);
 
   useEffect(() => {
