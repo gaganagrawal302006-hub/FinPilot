@@ -371,11 +371,53 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
 
   const selectedCategory = snapshot.categories.find((item) => {
     const key = item.name.toLowerCase();
-    return q.includes(key) || (key.includes("movie") && q.includes("movie")) || (key === "groceries" && (q.includes("grocery") || q.includes("grocer") || q.includes("vegetable") || q.includes("veggie")));
+    return q.includes(key)
+      || (key.includes("movie") && q.includes("movie"))
+      || (key === "groceries" && (q.includes("grocery") || q.includes("grocer") || q.includes("vegetable") || q.includes("veggie")));
   });
 
   if (selectedCategory) {
-    if (/next month|forecast|expect|predict|future expenses/.test(q)) {
+    if (selectedTool === "spending_forecast") {
+      if (selectedCategory.nextMonthEstimateMinor === null) {
+        return `I do not have enough recorded history to estimate next month's ${selectedCategory.name.toLowerCase()} spending. I need at least three months with recorded activity in this category.`;
+      }
+      return `A rough next-month estimate for ${selectedCategory.name} is ${formatMoney(selectedCategory.nextMonthEstimateMinor)}. It is based on the preceding months with recorded activity in this category, not a guarantee.`;
+    }
+    if (!snapshot.previousMonthHasRecords) {
+      return `I have ${formatMoney(selectedCategory.spentMinor)} recorded for ${selectedCategory.name} in ${snapshot.monthKey}. There is not enough previous-month activity to say whether it increased.`;
+    }
+    const change = selectedCategory.differenceMinor;
+    if (change > 0) {
+      return `${selectedCategory.name} spending is ${formatMoney(change)} higher than ${snapshot.previousMonthKey}. You recorded ${formatMoney(selectedCategory.spentMinor)} this month and ${formatMoney(selectedCategory.previousSpentMinor)} last month. The records show the change, but not its reason.`;
+    }
+    if (change < 0) {
+      return `${selectedCategory.name} spending is ${formatMoney(Math.abs(change))} lower than ${snapshot.previousMonthKey}. You recorded ${formatMoney(selectedCategory.spentMinor)} this month and ${formatMoney(selectedCategory.previousSpentMinor)} last month.`;
+    }
+    return `${selectedCategory.name} spending is unchanged at ${formatMoney(selectedCategory.spentMinor)} compared with ${snapshot.previousMonthKey}.`;
+  }
+
+  if (selectedTool === "bill_tracker") {
+    if (!snapshot.bills.length) return "You haven't added any active bills yet. Add rent, mobile, internet or subscriptions to see upcoming payments here.";
+    return "Here are the next bills you've recorded:\n" + snapshot.bills.slice(0, 5).map((bill) =>
+      `• ${bill.name}: ${formatMoney(bill.expectedMinor)}, due ${bill.dueDate}${bill.latestBilledMinor !== null ? `; latest billed ${formatMoney(bill.latestBilledMinor)}` : ""}`,
+    ).join("\n");
+  }
+
+  if (selectedTool === "budget_monitor") {
+    if (!snapshot.budgets.length) return "You haven't set any spending limits for this month. Add a limit for a category such as Groceries, Transport or Movies & events to track it here.";
+    return "Your spending limits:\n" + snapshot.budgets.map((item) =>
+      `• ${item.category}: ${formatMoney(item.spentMinor)} spent, ${formatMoney(Math.abs(item.remainingMinor))} ${item.remainingMinor >= 0 ? "left" : "over the limit"}.`,
+    ).join("\n");
+  }
+
+  if (selectedTool === "savings_planner") {
+    if (!snapshot.goals.length) return "You haven't created a savings goal yet. Add a goal and FinPilot will track the amount you've set aside.";
+    return "Your savings goals:\n" + snapshot.goals.map((goal) =>
+      `• ${goal.name}: ${formatMoney(goal.savedMinor)} of ${formatMoney(goal.targetMinor)} (${goal.progressPercent}%). ${formatMoney(goal.remainingMinor)} left to reach it.`,
+    ).join("\n");
+  }
+
+  if (selectedTool === "spending_forecast") {
     const forecast = snapshot.expenseForecast;
     if (forecast.totalForecastMinor === null) {
       return `I do not have enough history to estimate next month's total yet. There are ${forecast.monthsObserved} months with recorded expenses; I need at least three. Known commitments due next month total ${formatMoney(forecast.scheduledCommitmentsMinor)}.`;
@@ -384,12 +426,23 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   }
 
   const topCategory = snapshot.categories[0];
-  const rising = snapshot.previousMonthHasRecords ? snapshot.categories.filter((item) => item.differenceMinor > 0).sort((a, b) => b.differenceMinor - a.differenceMinor).slice(0, 2) : [];
+  const rising = snapshot.previousMonthHasRecords
+    ? snapshot.categories.filter((item) => item.differenceMinor > 0)
+      .sort((a, b) => b.differenceMinor - a.differenceMinor).slice(0, 2)
+    : [];
   const lines = [
     `For ${snapshot.monthKey}, you recorded ${formatMoney(snapshot.spentMinor)} in spending.`,
-    snapshot.incomeMinor > 0 ? `You recorded ${formatMoney(snapshot.incomeMinor)} in income, leaving a recorded difference of ${formatMoney(snapshot.moneyLeftMinor)}. This is not your bank balance.` : "Add your income to calculate an estimated difference between money received and spent.",
-    topCategory ? `${topCategory.name} is your highest recorded spending category at ${formatMoney(topCategory.spentMinor)}.` : "No expenses have been recorded for this month yet.",
-    rising.length ? `The biggest increases versus last month are: ${rising.map((item) => `${item.name} (+${formatMoney(item.differenceMinor)})`).join(", ")}.` : snapshot.previousMonthHasRecords ? "No category is higher than the previous month in the records entered." : "Record another month of activity to compare spending fairly.",
+    snapshot.incomeMinor > 0
+      ? `You recorded ${formatMoney(snapshot.incomeMinor)} in income, leaving a recorded difference of ${formatMoney(snapshot.moneyLeftMinor)}. This is not your bank balance.`
+      : "Add your income to calculate an estimated difference between money received and spent.",
+    topCategory
+      ? `${topCategory.name} is your highest recorded spending category at ${formatMoney(topCategory.spentMinor)}.`
+      : "No expenses have been recorded for this month yet.",
+    rising.length
+      ? `The biggest increases versus last month are: ${rising.map((item) => `${item.name} (+${formatMoney(item.differenceMinor)})`).join(", ")}.`
+      : snapshot.previousMonthHasRecords
+        ? "No category is higher than the previous month in the records entered."
+        : "Record another month of activity to compare spending fairly.",
   ];
   if (facts.length === 0) return "Add some income, expenses, bills or savings goals and I can help explain them.";
   return lines.join("\n\n");
