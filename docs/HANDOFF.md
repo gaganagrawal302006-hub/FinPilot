@@ -6,49 +6,46 @@
 - Main and development have not been modified.
 - Public landing page and signed-in application have separate navigation.
 - Primary app navigation is Home, Activity, Bills, Savings and AI money guide. Settings is available from the account menu.
-- The signed-in Home page shows an oversized piggy-bank visual and a monthly remaining-money estimate based on recorded income minus recorded expenses.
-- Dark and light themes use coordinated accessible colors.
-- No seeded financial records are created.
+- Home shows a large piggy-bank visual and a monthly remaining-money estimate calculated from recorded income minus recorded expenses.
+- Dark and light themes use coordinated colors.
+- No seeded finance records are created.
 
 ## Supabase backend
 
-- Project: `FinPilot`
-- Project ref: `jmpegqihlrmcijppyrax`
-- Region: `ap-south-1`
-- Migration `finpilot_core_user_data` applied.
-- Migration `finpilot_ai_usage_limits` applied.
-- Migration `finpilot_service_role_function_access` applied.
-- Migration `finpilot_ai_usage_service_policy` applied.
-- Tables: profiles, transactions, commitments, budgets, savings_goals and ai_usage_events.
-- RLS is enabled on all finance tables. The security advisor returned no lints at the last check.
-- Private Storage bucket: `finpilot-receipts`; object paths are scoped to the signed-in user's UUID.
-- Edge Function: `money-coach`, active version 7, JWT verification enabled.
+- Project: `FinPilot` (`jmpegqihlrmcijppyrax`), region `ap-south-1`.
+- Finance tables: profiles, transactions, commitments, budgets and savings_goals. RLS is enabled on each.
+- Private Storage bucket: `finpilot-receipts`, with user-folder policies.
+- Applied migrations: `finpilot_core_user_data`, `finpilot_ai_usage_limits`, `finpilot_service_role_function_access`, `finpilot_ai_usage_service_policy`, `finpilot_remove_hosted_ai_usage`.
+- `ai_usage_events` was removed because hosted AI inference is no longer used.
+- Legacy `money-coach` Edge Function version 8 is retired and returns HTTP 410. It does not call an AI provider.
 
 ## Authentication and persistence
 
-- Supabase email/password signup, sign-in, sign-out and password reset are implemented.
+- Supabase email/password signup, sign-in, sign-out and password reset.
 - Transactions, commitments, budgets and savings goals persist to Supabase.
-- Optional receipt uploads use the private Storage bucket. If receipt upload fails, the expense can still be saved without it.
-- CSV rows are parsed in the browser and confirmed transactions are saved to the signed-in user's database records.
-- No finance data is stored in localStorage.
+- Optional receipt uploads use private Storage; if upload fails, the expense can still be saved without a receipt.
+- CSV rows are parsed in the browser and confirmed transactions are saved to the user's own database records.
+- No financial records are stored in localStorage.
 
-## AI money guide
+## Zero-API FinPilot Money Agent
 
-- Uses the OpenAI Responses API through the authenticated `money-coach` Edge Function.
-- Model: `gpt-6-luna`; requests set `store: false` and cap output tokens.
-- The function verifies the caller, scopes database queries to that user's ID, and limits usage to 3 requests per minute and 20 per 24 hours.
-- It sends category/month totals, active bills, budgets and savings-goal progress. It does not send transaction descriptions, merchant names, receipts or bank credentials.
-- Required manual setup: add `OPENAI_API_KEY` as a Supabase Edge Function secret. Do not put this key in Vite variables or GitHub.
+- `src/lib/money-agent.ts` contains deterministic finance tools and verified facts.
+- `src/workers/money-agent.worker.ts` runs Qwen 2.5 0.5B Instruct in the browser using Transformers.js, 4-bit quantization and WebGPU.
+- Model files are fetched from Hugging Face on first use and cached in the browser.
+- The question and finance summary are passed to the local worker only; there is no OpenAI, Gemini, Groq or hosted inference API call.
+- Devices without WebGPU can still use verified deterministic insights.
+- The local model explains figures; it does not calculate financial arithmetic. The verified facts panel is authoritative.
+- No provider API key or AI Edge Function secret is required.
 
-## Required local setup
+## Local setup
 
 ```powershell
-Copy-Item .env.example .env.local
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
 npm install
 npm run dev
 ```
 
-Then verify:
+Verify with:
 
 ```powershell
 npm run typecheck
@@ -56,21 +53,21 @@ npm run lint
 npm run build
 ```
 
-Configure Supabase Auth email provider and local redirect URL as described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
-
 ## Remaining verification
 
-- Run typecheck, ESLint and production build on the local Windows checkout after pulling.
-- Complete signup, email verification, sign-in, password reset and sign-out in a browser.
+- Run typecheck, ESLint and production build on the local Windows checkout.
+- Complete signup, email verification, sign-in, password reset and sign-out.
 - Verify that two separate accounts cannot read each other's rows.
 - Add and refresh a ₹35 cash expense and an ₹80 auto-rickshaw expense without receipts.
 - Verify optional receipt upload and CSV import.
-- Add the OpenAI API secret and test the AI guide with real user-entered records.
+- Test on a WebGPU-capable browser: first model download, browser-cache reuse and local answer generation.
+- Test fallback answers on a browser/device without WebGPU.
 - Complete mobile and dark-theme browser QA before merging or deploying.
 
 ## Known limitations
 
-- Automatic bank connections and live statement sync are not available.
+- Local language-model inference requires WebGPU, browser-compatible hardware and a first-time model download. It is optional.
+- A small local model can be less capable than a large hosted model; verified deterministic answers remain available.
+- No automatic bank connections or live statement sync.
 - PDF text extraction is not implemented; CSV import is supported.
-- Payment reconciliation is not yet persisted as a full database workflow.
-- The AI guide remains unavailable until the OpenAI API key is configured.
+- Payment reconciliation is not yet a persistent end-to-end workflow.
