@@ -99,7 +99,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   setMascotAction(action);setMotionKey(value=>value+1);
  },[]);
 
- useEffect(()=>{\n  const onVisibilityChange=()=>{if(document.hidden){recognitionRef.current?.abort();recognitionRef.current=null;setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();setIsSpeaking(false);}};\n  document.addEventListener("visibilitychange",onVisibilityChange);\n  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);recognitionRef.current?.abort();recognitionRef.current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();workerRef.current?.terminate();workerRef.current=null;pendingAnswerRef.current?.reject(new Error("The on-device model was closed."));pendingAnswerRef.current=null;if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};\n },[]);
+ useEffect(()=>{
+  const onVisibilityChange=()=>{if(document.hidden){recognitionRef.current?.abort();recognitionRef.current=null;setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();setIsSpeaking(false);}};
+  document.addEventListener("visibilitychange",onVisibilityChange);
+  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);recognitionRef.current?.abort();recognitionRef.current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();workerRef.current?.terminate();workerRef.current=null;pendingAnswerRef.current?.reject(new Error("The on-device model was closed."));pendingAnswerRef.current=null;if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
+ },[]);
 
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
  const startLocalModel=()=>{
