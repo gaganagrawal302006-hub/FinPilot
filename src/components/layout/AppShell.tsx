@@ -282,7 +282,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {/* Quick Search */}
               <form
                 onSubmit={handleGlobalSearchSubmit}
-                className="relative hidden md:block"
+                className="group relative hidden md:block"
               >
                 <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
                 <input
@@ -291,7 +291,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onChange={(e) => setGlobalSearch(e.target.value)}
                   placeholder="Search spending..."
                   aria-label="Search transactions"
-                  className="h-9 w-44 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-soft)] pr-3 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none xl:w-56"
+                  className="h-9 w-10 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-soft)] pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-transparent transition-[width,border-color] duration-300 ease-out focus:w-56 focus:placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none xl:focus:w-64"
                 />
               </form>
 
@@ -458,16 +458,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               </div>
 
-              {/* Primary Add Expense CTA */}
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => openQuickAdd("expense")}
-                className="hidden sm:inline-flex"
-              >
-                <Plus className="h-4 w-4" />
-                Add expense
-              </Button>
             </div>
           </div>
         </header>
