@@ -608,7 +608,7 @@ export function buildMonthlyReview(snapshot: MoneyAgentSnapshot): MonthlyReview 
     );
     if (goal.feasibilityStatus === "at_risk") {
       actionItems.push(
-        `${goal.name} may miss its target date at the current recorded pace. The target requires about ${formatMoney(goal.requiredMonthlySavingMinor)} per month; review the deadline or contribution amount.`,
+        `Savings goal ${goal.name} may miss its target date at the current recorded pace. The target requires about ${formatMoney(goal.requiredMonthlySavingMinor)} per month; review the deadline or contribution amount.`,
       );
     } else if (goal.feasibilityStatus === "insufficient_data") {
       actionItems.push(
@@ -623,7 +623,7 @@ export function buildMonthlyReview(snapshot: MoneyAgentSnapshot): MonthlyReview 
     );
   } else {
     observations.push(
-      `A next-month spending forecast is not ready: ${snapshot.expenseForecast.monthsObserved} months with recorded expenses are available; at least three are required.`,
+      `Not enough recorded history for a next-month spending forecast: ${snapshot.expenseForecast.monthsObserved} months with expenses are available; at least three are required.`,
     );
     actionItems.push("Continue recording expenses so FinPilot can build a more reliable spending forecast.");
   }
