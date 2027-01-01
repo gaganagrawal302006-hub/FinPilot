@@ -5,7 +5,6 @@ import { LogOut, Moon, Search, Settings, Sun, UserRound } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { formatMonthLabel } from "../../lib/dates";
 import { BrandMark } from "../ui/BrandMark";
-import { Button } from "../ui/Button";
 import { QuickEntryModal } from "../transactions/QuickEntryModal";
 import { APP_NAV_ITEMS, findNavMeta } from "./nav-config";
 
@@ -74,7 +73,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <button type="button" onClick={() => void handleSignOut()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-[var(--danger)] hover:bg-[var(--danger-soft)]"><LogOut size={15}/> Sign out</button>
                 </div>}
               </div>
-              <Button variant="primary" size="sm" onClick={() => openQuickAdd("expense")} className="hidden sm:inline-flex">+ Add</Button>
             </div>
           </div>
         </header>
