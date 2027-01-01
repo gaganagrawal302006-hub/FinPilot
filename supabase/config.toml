@@ -1,0 +1,4 @@
+project_id = "jmpegqihlrmcijppyrax"
+
+[functions.money-coach]
+verify_jwt = true
