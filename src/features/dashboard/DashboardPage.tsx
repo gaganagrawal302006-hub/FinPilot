@@ -35,10 +35,6 @@ export function DashboardPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--hero-muted)]">Money left this month</p>
             {hasIncome ? <p className="mt-3 text-3xl font-bold tracking-tight text-[var(--hero-text)] sm:text-4xl">{formatMoney(moneyLeft)}</p> : <p className="mt-3 text-2xl font-bold text-[var(--hero-text)] sm:text-3xl">Add your income</p>}
             <p className="mt-2 max-w-sm text-xs leading-relaxed text-[var(--hero-muted)] sm:text-sm">{hasIncome ? moneyLeft >= 0 ? "This is what remains from the income and expenses you’ve recorded. It is an estimate, not your bank balance." : "Your recorded spending is higher than the income entered for this month. Check your activity to see why." : "Record money received to see what remains after your expenses. You can still track expenses without adding income."}</p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button variant="primary" size="sm" onClick={() => openQuickAdd("income")}>Add income</Button>
-              <Button variant="secondary" size="sm" onClick={() => openQuickAdd("expense")}>Add expense</Button>
-            </div>
           </div>
           <div className="pointer-events-none absolute right-0 bottom-2 flex h-[150px] w-[150px] items-center justify-center rounded-full bg-[var(--hero-glow)] sm:right-4 sm:bottom-[-28px] sm:h-[220px] sm:w-[220px]">
             <PiggyBank className="h-[104px] w-[104px] text-[var(--hero-pig)] drop-shadow-xl sm:h-[160px] sm:w-[160px]" strokeWidth={1.15}/>
