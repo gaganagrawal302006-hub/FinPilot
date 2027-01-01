@@ -21,5 +21,8 @@ export const APP_NAV_ITEMS: readonly NavItemConfig[] = [
 
 export function findNavMeta(pathname: string): NavItemConfig {
   if (pathname.startsWith("/app/transactions/")) return APP_NAV_ITEMS[1];
-  return APP_NAV_ITEMS.find((item) => item.path === pathname) ?? APP_NAV_ITEMS[0];
+  return APP_NAV_ITEMS.find((item) => item.path === pathname) ?? {
+    path: "/app/overview", label: "Home", shortLabel: "Home", icon: Home,
+    group: "primary", showMonthSelector: true,
+  };
 }
