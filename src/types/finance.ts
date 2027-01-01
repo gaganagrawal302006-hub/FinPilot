@@ -27,6 +27,7 @@ export type ExpenseCategory =
   | "Health"
   | "Education"
   | "Entertainment"
+  | "Movies & events"
   | "Subscriptions"
   | "Personal care"
   | "Housing"
