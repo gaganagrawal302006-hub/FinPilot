@@ -17,6 +17,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Field, SelectField } from "../../components/ui/Field";
 import { StatusBadge } from "../../components/ui/StatusBadge";
+import { ProgressBar } from "../../components/ui/ProgressBar";
 import {
   evaluateCsvWithMapping,
   parseBankStatementCsv,
@@ -86,6 +87,10 @@ export function DocumentsPage() {
   const [receiptError, setReceiptError] = useState<string>("");
   const [billScans, setBillScans] = useState<BillDocumentScan[]>([]);
   const [isScanningBills, setIsScanningBills] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState(0);
+  const [pdfProgressLabel, setPdfProgressLabel] = useState("");
+  const [isAddingBill, setIsAddingBill] = useState(false);
+  const [addingBillDocumentId, setAddingBillDocumentId] = useState<string | null>(null);
 
   const csvInputRef = useRef<HTMLInputElement>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
@@ -282,7 +287,14 @@ export function DocumentsPage() {
         if (!isPdf) continue;
 
         try {
-          const extracted = await extractPdfText(file);
+          setPdfProgress(0);
+          setPdfProgressLabel(`Preparing ${file.name}…`);
+          const extracted = await extractPdfText(file, (progressValue, pageNumber, totalPages) => {
+            setPdfProgress(progressValue);
+            setPdfProgressLabel(pageNumber === 0
+              ? `Preparing ${file.name}…`
+              : `Reading page ${pageNumber} of ${totalPages} in ${file.name}`);
+          });
           const details = parseBillDetailsFromText(extracted.text);
           setBillScans((current) => [
             ...current.filter((scan) => scan.documentId !== preview.id),
@@ -299,6 +311,7 @@ export function DocumentsPage() {
         } catch (error) {
           const message = error instanceof Error ? error.message : "FinPilot couldn't read this PDF on your device.";
           setReceiptError((current) => current ? `${current} ${message}` : message);
+          pushToast({ tone: "error", title: "Could not read PDF", description: message });
         }
       }
 
@@ -311,18 +324,23 @@ export function DocumentsPage() {
       });
     } finally {
       setIsScanningBills(false);
+      setPdfProgress(0);
+      setPdfProgressLabel("");
     }
   };
 
-  const addExtractedBill = (scan: BillDocumentScan) => {
+  const addExtractedBill = async (scan: BillDocumentScan) => {
     const { details } = scan;
-    if (scan.savedToBills || details.totalDueMinor === null || details.dueDate === null) return;
+    if (scan.savedToBills || isAddingBill || details.totalDueMinor === null || details.dueDate === null) return;
+    setIsAddingBill(true);
+    setAddingBillDocumentId(scan.documentId);
 
     const billName = details.merchant?.trim()
       || scan.fileName.replace(new RegExp("\\.pdf$", "i"), "").trim()
       || "Uploaded bill";
 
-    addCommitment({
+    try {
+      await addCommitment({
       name: billName,
       kind: "bill",
       category: receiptCategory as Commitment["category"],
@@ -349,6 +367,16 @@ export function DocumentsPage() {
       title: "Bill added to Bills",
       description: `${billName} · ${formatMoney(details.totalDueMinor)} due ${formatDisplayDate(details.dueDate, preferences.dateFormat)}.`,
     });
+    } catch (cause) {
+      pushToast({
+        tone: "error",
+        title: "Bill not added",
+        description: cause instanceof Error ? cause.message : "FinPilot could not save this bill.",
+      });
+    } finally {
+      setIsAddingBill(false);
+      setAddingBillDocumentId(null);
+    }
   };
 
   return (
@@ -894,8 +922,8 @@ export function DocumentsPage() {
                     >
                       Back to preview
                     </Button>
-                    <Button variant="primary" disabled={isImporting} onClick={() => void handleConfirmImport()}>
-                      {isImporting ? "Saving transactions…" : "Save transactions"}
+                    <Button variant="primary" loading={isImporting} loadingLabel="Saving transactions…" onClick={() => void handleConfirmImport()}>
+                      Save transactions
                     </Button>
                   </div>
                 </>
@@ -914,8 +942,7 @@ export function DocumentsPage() {
                 Select a bill or receipt for preview
               </h3>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Attaching receipts is always optional. Secure cloud storage and
-                text extraction will be connected in a later backend milestone.
+                Receipts are optional. PDF text is read on this device; selected files remain temporary previews unless attached to an expense.
               </p>
             </div>
 
@@ -981,10 +1008,10 @@ export function DocumentsPage() {
             </div>
 
             {isScanningBills && (
-              <p role="status" className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]" />
-                Reading your PDF on this device…
-              </p>
+              <div role="status" className="space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                <p className="text-xs font-medium text-[var(--text-primary)]">{pdfProgressLabel || "Preparing your PDF…"}</p>
+                <ProgressBar value={pdfProgress} label="PDF text reading progress"/>
+              </div>
             )}
             {receiptError && (
               <p role="alert" className="text-xs text-[var(--danger)]">
@@ -1112,7 +1139,14 @@ export function DocumentsPage() {
                     )}
 
                     {scan.hasSelectableText && !scan.savedToBills && scan.details.totalDueMinor !== null && scan.details.dueDate !== null && (
-                      <Button size="sm" variant="primary" onClick={() => addExtractedBill(scan)}>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={isAddingBill && addingBillDocumentId === scan.documentId}
+                        loadingLabel="Saving bill…"
+                        disabled={isAddingBill}
+                        onClick={() => void addExtractedBill(scan)}
+                      >
                         Add this bill to Bills
                       </Button>
                     )}
