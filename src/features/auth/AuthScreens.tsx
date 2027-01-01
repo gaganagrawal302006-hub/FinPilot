@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ArrowRight, Moon, Sun } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
-import { supabase } from "../../lib/supabase";
+import { supabase, supabaseConfigured } from "../../lib/supabase";
 import { BrandMark } from "../../components/ui/BrandMark";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -20,7 +20,7 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (user) navigate("/app/overview", { replace: true });
+  if (user) return <Navigate to="/app/overview" replace />;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault(); setError(""); setMessage("");
@@ -59,13 +59,14 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{subtitle}</p>
           </div>
+          {!supabaseConfigured && <p role="alert" className="rounded-lg bg-[var(--warning-soft)] px-3 py-2 text-sm text-[var(--warning)]">Add your Supabase URL and publishable key to .env.local, then restart the app to enable account access.</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && <Field label="Your name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />}
             <Field label="Email address" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
             {mode !== "forgot" && <Field label="Password" type="password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} />}
             {error && <p role="alert" className="rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">{error}</p>}
             {message && <p role="status" className="rounded-lg bg-[var(--success-soft)] px-3 py-2 text-sm text-[var(--success)]">{message}</p>}
-            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy || !supabaseConfigured}>
               {busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
               {!busy && <ArrowRight size={17}/>}
             </Button>
