@@ -46,8 +46,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><UserRound size={17}/></div>
             <div className="min-w-0"><p className="truncate text-xs font-semibold">{preferences.profileName || "Your account"}</p><p className="truncate text-[11px] text-[var(--text-muted)]">{user?.email}</p></div>
           </div>
-          <Link to="/app/settings" className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"><Settings size={15}/> Settings</Link>
-          <button type="button" onClick={handleSignOut} disabled={signingOut} className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] disabled:opacity-50"><LogOut size={15}/>{signingOut ? "Signing out…" : "Sign out"}</button>
         </div>
       </aside>
 
