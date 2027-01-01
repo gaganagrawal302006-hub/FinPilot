@@ -2,36 +2,44 @@
 
 **Understand your money. Plan it better. Save smarter.**
 
-FinPilot is a personal finance companion for recording everyday spending and income, keeping track of bills, building savings goals, and understanding changes in spending through an AI money guide.
+FinPilot is a personal finance companion for recording everyday spending and income, keeping track of bills, building savings goals, and understanding changes in spending through a private, local-first money agent.
 
 ## Current product
 
-- Public landing page with Home, Features, How it works and Privacy navigation.
-- Supabase email/password authentication.
-- Personal finance records stored in Supabase PostgreSQL with row-level security.
-- Quick expense and income entry. Cash purchases can be recorded without a receipt, merchant name or note.
-- Private receipt storage in Supabase Storage; receipts remain optional.
-- Bills and subscriptions, spending limits and savings goals.
-- CSV statement import. Files are parsed in the browser; confirmed transactions are saved to the signed-in user's account.
-- AI money guide backed by a protected Supabase Edge Function and OpenAI Responses API.
-- Responsive Home, Activity, Bills, Savings and AI guide navigation.
-- Light and dark themes.
+- Public landing page and focused signed-in navigation: Home, Activity, Bills, Savings and AI money guide.
+- Supabase email/password authentication and per-user PostgreSQL records.
+- Quick expense and income entry. Cash purchases do not require a receipt, merchant name or note.
+- Private receipt storage; receipts are optional.
+- Bills, subscriptions, spending limits and savings goals.
+- CSV statement import, parsed in the browser.
+- FinPilot Money Agent: deterministic financial tools plus an optional Qwen 2.5 0.5B model running locally in the browser.
+- Dark and light themes.
+
+## AI architecture: zero inference API cost
+
+- No OpenAI, Gemini, Groq or other hosted model API is called by the application.
+- FinPilot calculates all amounts, comparisons and budget states using local TypeScript functions.
+- The optional Qwen 2.5 0.5B model runs in the browser with Transformers.js and WebGPU.
+- Model weights are downloaded from Hugging Face on first use and cached in the browser; this is a model download, not a paid inference API.
+- User questions and finance summaries are not sent to an inference provider.
+- Devices without WebGPU still get deterministic local answers and verified figures.
 
 ## Stack
 
 - React 19, TypeScript, Vite, React Router
 - Tailwind CSS 4 and Lucide icons
-- Supabase Auth, PostgreSQL, RLS, private Storage and Edge Functions
-- OpenAI Responses API (`gpt-6-luna`) for AI insights
+- Supabase Auth, PostgreSQL, RLS and private Storage
+- Transformers.js, ONNX Runtime and WebGPU for optional browser-local inference
+- Qwen 2.5 0.5B Instruct, 4-bit model
 - Zod validation
 - Vercel for frontend hosting
 
 ## Local setup
 
-See [Supabase and AI setup](docs/SUPABASE_SETUP.md).
+See [Supabase setup](docs/SUPABASE_SETUP.md).
 
 ```powershell
-Copy-Item .env.example .env.local
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
 npm install
 npm run dev
 ```
@@ -46,20 +54,20 @@ npm run build
 
 ## Data and security
 
-- The Supabase publishable key is intended for browser use; database tables enforce per-user RLS.
-- Never expose the Supabase service-role key or `OPENAI_API_KEY` in frontend code.
-- The AI Edge Function verifies the signed-in user, queries only that user's records, and has per-user request limits.
-- The AI receives aggregated finance data, not transaction descriptions, merchant names, receipt files or bank credentials.
-- OpenAI API usage is billed separately from ChatGPT. Configure a usage budget before enabling the AI service.
+- The Supabase publishable key is intended for browser use; finance tables enforce per-user RLS.
+- Never expose the Supabase service-role key in frontend code.
+- AI inference runs on the user's device; no financial prompts are sent to OpenAI, Gemini or Groq.
+- The only model-related network transfer is the public model download from Hugging Face; inference occurs locally.
 - FinPilot does not connect to banks or request bank passwords, OTPs, UPI PINs or card CVVs.
 
 ## Current limitations
 
+- Local language model requires WebGPU and a first-time model download. Device memory and browser support vary.
+- If the local model cannot run, deterministic analysis remains available.
 - No automatic bank connection or live bank sync.
-- PDF files are not automatically parsed; CSV import is supported.
+- CSV import is supported; PDF text extraction is not yet implemented.
 - Payment reconciliation is not yet a persistent end-to-end workflow.
-- AI insights require the `OPENAI_API_KEY` Supabase Edge Function secret.
-- Remaining money is an estimate based on recorded income minus recorded expenses, not a bank balance.
+- Remaining money is an estimate from recorded income minus recorded expenses, not a bank balance.
 
 ## Branch workflow
 
