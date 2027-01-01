@@ -36,7 +36,7 @@ FinPilot is a personal finance companion for recording everyday spending and inc
 
 ## Local setup
 
-See [Supabase setup](docs/SUPABASE_SETUP.md).
+See [Supabase setup](docs/SUPABASE_SETUP.md) and the [Money Agent workflow](docs/MONEY_AGENT_WORKFLOW.md).
 
 ```powershell
 if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
