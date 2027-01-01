@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   selectMoneyAgentTool,
+  buildMoneyAgentSnapshot,
 } from "../src/lib/money-agent.ts";
 
 test("routes subscription discovery questions to the recurring detector", () => {
