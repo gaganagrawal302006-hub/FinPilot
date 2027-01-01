@@ -2,62 +2,69 @@
 
 **Understand your money. Plan it better. Save smarter.**
 
-FinPilot is an AI-powered personal finance decision-support application for understanding everyday spending, tracking recurring commitments, reconciling bills against payment evidence, and preparing practical monthly plans.
+FinPilot is a personal finance companion for recording everyday spending and income, keeping track of bills, building savings goals, and understanding changes in spending through an AI money guide.
 
-## Product focus
+## Current product
 
-The signature workflow is **Expected → Billed → Paid → Reconciled → Action**.
+- Public landing page with Home, Features, How it works and Privacy navigation.
+- Supabase email/password authentication.
+- Personal finance records stored in Supabase PostgreSQL with row-level security.
+- Quick expense and income entry. Cash purchases can be recorded without a receipt, merchant name or note.
+- Private receipt storage in Supabase Storage; receipts remain optional.
+- Bills and subscriptions, spending limits and savings goals.
+- CSV statement import. Files are parsed in the browser; confirmed transactions are saved to the signed-in user's account.
+- AI money guide backed by a protected Supabase Edge Function and OpenAI Responses API.
+- Responsive Home, Activity, Bills, Savings and AI guide navigation.
+- Light and dark themes.
 
-FinPilot connects financial records that users normally inspect separately and explains meaningful differences with evidence. It is designed for everyday budgeting and financial awareness, not investment advice.
+## Stack
 
-## Current status
-
-This repository is being initialized. The first implementation milestone is repository and application scaffolding, followed by the reviewed database schema and shared frontend/backend contracts.
-
-See:
-- [Product blueprint](docs/PRODUCT_BLUEPRINT.md)
-- [Build plan](docs/BUILD_PLAN.md)
-- [Team handoff workflow](docs/TEAM_HANDOFF.md)
-- [AI agent rules](docs/AI_AGENT_RULES.md)
-- [Supabase setup](supabase/README.md)
-
-## Planned stack
-
-- React + TypeScript + Vite
-- Tailwind CSS and accessible UI primitives
-- Motion for React for purposeful transitions
-- Supabase Auth, PostgreSQL, private Storage and Edge Functions
-- Zod for validation
-- PDF.js and PapaParse for document ingestion
-- Gemini through a server-side adapter, with a non-AI fallback
+- React 19, TypeScript, Vite, React Router
+- Tailwind CSS 4 and Lucide icons
+- Supabase Auth, PostgreSQL, RLS, private Storage and Edge Functions
+- OpenAI Responses API (`gpt-6-luna`) for AI insights
+- Zod validation
 - Vercel for frontend hosting
-
-The final dependency versions and package manager will be selected during the bootstrap milestone and recorded in the lockfile.
-
-## Development workflow
-
-This team works **sequentially, not concurrently**. Only one developer edits the shared `development` branch at a time. The other developer reviews the pushed changes, makes agreed corrections, pushes them, and hands the turn back.
-
-- `main`: stable, reviewed milestones.
-- `development`: shared active integration branch, with one active writer at a time.
-
-Read [TEAM_HANDOFF.md](docs/TEAM_HANDOFF.md) before making changes.
 
 ## Local setup
 
-Package manager: **npm** (used as the single package manager with `package-lock.json`; Bun was not available in the bootstrap environment).
+See [Supabase and AI setup](docs/SUPABASE_SETUP.md).
 
-```bash
+```powershell
+Copy-Item .env.example .env.local
 npm install
 npm run dev
 ```
 
-Verification scripts:
+Quality checks:
 
-```bash
+```powershell
 npm run typecheck
 npm run lint
 npm run build
 ```
 
-Never commit real environment files, API keys, bank data, personal statements, or service-role credentials. Use synthetic financial records for development and demos.
+## Data and security
+
+- The Supabase publishable key is intended for browser use; database tables enforce per-user RLS.
+- Never expose the Supabase service-role key or `OPENAI_API_KEY` in frontend code.
+- The AI Edge Function verifies the signed-in user, queries only that user's records, and has per-user request limits.
+- The AI receives aggregated finance data, not transaction descriptions, merchant names, receipt files or bank credentials.
+- OpenAI API usage is billed separately from ChatGPT. Configure a usage budget before enabling the AI service.
+- FinPilot does not connect to banks or request bank passwords, OTPs, UPI PINs or card CVVs.
+
+## Current limitations
+
+- No automatic bank connection or live bank sync.
+- PDF files are not automatically parsed; CSV import is supported.
+- Payment reconciliation is not yet a persistent end-to-end workflow.
+- AI insights require the `OPENAI_API_KEY` Supabase Edge Function secret.
+- Remaining money is an estimate based on recorded income minus recorded expenses, not a bank balance.
+
+## Branch workflow
+
+- `main`: stable branch.
+- `development`: shared integration branch.
+- `gagan/frontend`: current frontend and backend integration work.
+
+Do not merge or deploy without an explicit review and approval.
