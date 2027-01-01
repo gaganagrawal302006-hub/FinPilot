@@ -53,7 +53,7 @@ function normaliseText(value: string): string {
     .trim();
 }
 
-const EXPENSE_INTENT = /\b(spent|spend|expense|expenses|paid|pay|bought|purchase|purchased|debited|debit|kharch|kharcha|kharch kiya|kharida|kharide|diye|de diye|lag gaye|cost me)\b|(?:खर्च|खर्चा|खरीदा|खरीदी|खरीदे|भुगतान|चुकाया|पैसे दिए|खाया|पीया|पिया|पी) /i;
+const EXPENSE_INTENT = /\b(spent|spend|expense|expenses|paid|pay|bought|purchase|purchased|debited|debit|kharch|kharcha|kharch kiya|kharida|kharide|diye|de diye|lag gaye|cost me)\b|(?:खर्च|खर्चा|खरीदा|खरीदी|खरीदे|भुगतान|चुकाया|पैसे दिए|खाया|पीया|पिया|पी)/i;
 const INCOME_INTENT = /\b(income|received|receive|got|earned|salary|stipend|allowance|credited|credit|refund|gift|kamaya|kamaye|mila|mili|aaye|aayi|paise mile|paisa aaya)\b|(?:कमाई|कमाया|कमाए|मिला|मिली|आया|आई|आयी|सैलरी|वेतन|जमा हुए|क्रेडिट हुआ)/i;
 const QUESTION_OR_INTENTION = /\b(how much|how many|should i|should we|can i|could i|would i|what if|planning to|plan to|want to|need to|budget for|can afford|afford|compare|forecast|predict|will i|kitna kharch|kitne paise)\b|(?:कितना खर्च|कितने पैसे|क्या मुझे|कैसे बचाऊँ|कितना बचा)/i;
 const PAYMENT_METHODS: Array<[RegExp, PaymentMethod]> = [
