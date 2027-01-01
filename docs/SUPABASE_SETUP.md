@@ -42,13 +42,13 @@ The deployed `money-coach` Edge Function reads only the signed-in user's own fin
 4. Add the secret named `OPENAI_API_KEY` with your key as its value.
 5. Do not paste the key into ChatGPT, source files, `.env.local`, GitHub, or browser code.
 
-The function uses `gpt-6-luna` with `store: false` and a short output limit to keep usage low. OpenAI API billing is separate from a ChatGPT subscription. Check current model prices and usage limits before enabling it for other people.
+The function uses `gpt-6-luna` with `store: false` and a short output limit to keep usage low. Each account is limited to 3 requests per minute and 20 requests per 24 hours. OpenAI API billing is separate from a ChatGPT subscription. Check current model prices and usage limits before enabling it for other people.
 
 ### What the AI receives
 
 The function queries the current user's own rows and sends OpenAI a compact summary containing monthly income/expense totals, category totals compared with the previous month, active bill names/amounts/due dates, spending limits and savings-goal progress. It does not send transaction descriptions, merchant names, receipt files, account credentials, UPI PINs, or bank passwords.
 
-The model is instructed not to invent reasons or future price movements. It may compare categories such as Movies or Groceries only when those categories exist in the user's records. Forecasts are labelled estimates and require at least two comparable months. AI output is explanatory, not financial advice.
+The model is instructed to treat all record values as data, not instructions, and not to invent reasons or future price movements. It may compare categories such as Movies or Groceries only when those categories exist in the user's records. Forecasts are labelled estimates and require at least two comparable months. AI output is explanatory, not financial advice.
 
 ## Security notes
 
