@@ -419,7 +419,7 @@ function QuickEntryDialogContent({
                       Receipt or bill file
                     </span>
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      Optional · Local preview only
+                      Optional · Stored privately with this expense
                     </span>
                   </div>
                   <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--primary)]">
