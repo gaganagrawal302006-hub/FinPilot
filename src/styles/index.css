@@ -708,5 +708,7 @@
     animation: none !important; transition: none !important;
   }
   .fp-pip-mascot-art { transform: none !important; }
-  .fp-pip-note-stack, .fp-pip-ledger { opacity: .75; }
+  .fp-pip-note-stack, .fp-pip-ledger { opacity: 0; }
+  .fp-pip-mascot-stage[data-action="counting"] .fp-pip-note-stack,
+  .fp-pip-mascot-stage[data-action="reviewing"] .fp-pip-ledger { opacity: 1; }
 }
