@@ -72,8 +72,8 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
             {mode !== "forgot" && <Field label={mode === "reset" ? "New password" : "Password"} type="password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} />}
             {error && <p role="alert" className="rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">{error}</p>}
             {message && <p role="status" className="rounded-lg bg-[var(--success-soft)] px-3 py-2 text-sm text-[var(--success)]">{message}</p>}
-            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy || !supabaseConfigured}>
-              {busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : "Update password"}
+            <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} loadingLabel="Please wait…" disabled={!supabaseConfigured}>
+              {mode === "login" ? "Sign in" : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : "Update password"}
               {!busy && <ArrowRight size={17}/>}
             </Button>
           </form>

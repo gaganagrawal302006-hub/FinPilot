@@ -270,7 +270,7 @@ export function InsightsPage() {
           <div className="mb-3 flex flex-wrap gap-2">{SUGGESTIONS.map((item) => <button key={item} type="button" disabled={loading} onClick={() => void ask(item)} className="rounded-full border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-1.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text-primary)] disabled:opacity-50">{item}</button>)}</div>
           <form onSubmit={(event) => { event.preventDefault(); void ask(question); }} className="flex items-center gap-2">
             <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about spending, bills or savings…" aria-label="Ask FinPilot Money Agent" className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3.5 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--primary)]"/>
-            <Button type="submit" variant="primary" magnetic disabled={loading || !question.trim()} aria-label="Send question"><Send size={16}/></Button>
+            <Button type="submit" variant="primary" magnetic loading={loading} loadingLabel="Thinking…" disabled={!question.trim()} aria-label="Send question"><Send size={16}/></Button>
           </form>
         </div>
       </Card>
