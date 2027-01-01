@@ -94,6 +94,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const message=event.data;
    if(message.type==="progress"){setModelStatusText(message.status);if(typeof message.progress==="number")setModelProgress(Math.max(0,Math.min(100,message.progress)));}
    else if(message.type==="ready"){setModelStatus("ready");setModelProgress(100);setModelStatusText("Ready. Your questions and finance summary stay on this device.");}
+   else if(message.type==="answer"){pendingAnswerRef.current?.resolve(message.text);pendingAnswerRef.current=null;}
    else{setModelError(message.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(new Error(message.message));pendingAnswerRef.current=null;}
   };
   worker.onerror=event=>{const error=new Error(event.message||"The on-device model failed to load.");setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(error);pendingAnswerRef.current=null;};
@@ -107,7 +108,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const ask=async(value:string)=>{
   const prompt=value.trim();if(!prompt||!snapshot||loading)return;
   const version=++requestVersionRef.current;const tool=selectMoneyAgentTool(prompt);
-  setMessages(previous=>[...previous,{id:crypto.randomUUID(),role:"user",text:prompt}].slice(-7));
+  const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
+  setMessages(previous=>[...previous,userMessage].slice(-7));
   setQuestion("");setLoading(true);triggerMascotAction(getMascotActionForTool(tool));
   const next=[tool,...recentTopics.filter(topic=>topic!==tool)].slice(0,5);setRecentTopics(next);
   try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Do not store question text or records. */}
@@ -118,7 +120,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     catch(cause){const reason=cause instanceof Error?cause.message:"The local model is unavailable.";setModelError(reason);setModelStatus("error");setModelStatusText("The model stopped. This answer uses the verified calculation fallback.");}
    }
    if(version!==requestVersionRef.current)return;
-   setMessages(previous=>[...previous,{id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:moneyAgentToolLabel(tool)}].slice(-7));
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:moneyAgentToolLabel(tool)};
+   setMessages(previous=>[...previous,assistantMessage].slice(-7));
    triggerMascotAction("celebrating");actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);
   }finally{if(version===requestVersionRef.current)setLoading(false);}
  };
