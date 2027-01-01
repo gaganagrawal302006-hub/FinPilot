@@ -24,6 +24,9 @@ import {
   type CsvParseResult,
 } from "../../lib/csvParser";
 import { formatDisplayDate, getTodayIsoDate } from "../../lib/dates";
+import { parseBillDetailsFromText, type ParsedBillDetails } from "../../lib/pdfDocumentParser";
+import { extractPdfText } from "../../lib/pdfTextExtractor";
+import type { Commitment } from "../../types/finance";
 import {
   formatFileSize,
   formatMoney,
@@ -33,6 +36,16 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../../lib/validation";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB local preview safety limit
 
+interface BillDocumentScan {
+  documentId: string;
+  fileName: string;
+  details: ParsedBillDetails;
+  pageCount: number;
+  pagesWithText: number;
+  hasSelectableText: boolean;
+  savedToBills: boolean;
+}
+
 export function DocumentsPage() {
   const {
     transactions,
@@ -41,6 +54,7 @@ export function DocumentsPage() {
     removeTransactionsByIds,
     addDocumentPreview,
     removeDocumentPreview,
+    addCommitment,
     preferences,
     setActiveMonth,
   } = useFinPilot();
@@ -70,6 +84,8 @@ export function DocumentsPage() {
   const [receiptDate, setReceiptDate] = useState<string>(getTodayIsoDate());
   const [relatedTxId, setRelatedTxId] = useState<string>("");
   const [receiptError, setReceiptError] = useState<string>("");
+  const [billScans, setBillScans] = useState<BillDocumentScan[]>([]);
+  const [isScanningBills, setIsScanningBills] = useState(false);
 
   const csvInputRef = useRef<HTMLInputElement>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
@@ -232,33 +248,106 @@ export function DocumentsPage() {
     }
   };
 
-  const handleReceiptFiles = (files: FileList | null) => {
+  const handleReceiptFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setReceiptError("");
-    for (const file of Array.from(files)) {
-      if (file.size > MAX_FILE_BYTES) {
-        setReceiptError(
-          `${file.name} exceeds 5 MB. Choose a smaller file for local preview.`
-        );
-        continue;
+
+    const selectedFiles = Array.from(files);
+    const pdfFiles = selectedFiles.filter((file) =>
+      file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+    );
+    setIsScanningBills(pdfFiles.length > 0);
+
+    try {
+      for (const file of selectedFiles) {
+        if (file.size > MAX_FILE_BYTES) {
+          setReceiptError(`${file.name} exceeds 5 MB. Choose a smaller file for local preview.`);
+          continue;
+        }
+
+        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+        const preview = addDocumentPreview({
+          name: file.name,
+          fileType: file.type || "application/octet-stream",
+          sizeBytes: file.size,
+          kind: "bill_or_receipt",
+          selectedDate: receiptDate,
+          category: receiptCategory,
+          relatedTransactionId: relatedTxId || undefined,
+          previewNote: isPdf
+            ? "PDF selected for private, on-device bill reading."
+            : "Selected locally for preview. Image text reading is not enabled.",
+        });
+
+        if (!isPdf) continue;
+
+        try {
+          const extracted = await extractPdfText(file);
+          const details = parseBillDetailsFromText(extracted.text);
+          setBillScans((current) => [
+            ...current.filter((scan) => scan.documentId !== preview.id),
+            {
+              documentId: preview.id,
+              fileName: file.name,
+              details,
+              pageCount: extracted.pageCount,
+              pagesWithText: extracted.pagesWithText,
+              hasSelectableText: extracted.hasText,
+              savedToBills: false,
+            },
+          ]);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "FinPilot couldn't read this PDF on your device.";
+          setReceiptError((current) => current ? `${current} ${message}` : message);
+        }
       }
-      addDocumentPreview({
-        name: file.name,
-        fileType: file.type || "application/octet-stream",
-        sizeBytes: file.size,
-        kind: "bill_or_receipt",
-        selectedDate: receiptDate,
-        category: receiptCategory,
-        relatedTransactionId: relatedTxId || undefined,
-        previewNote:
-          "Selected locally for preview — storage and extraction not connected yet.",
+
+      pushToast({
+        tone: "info",
+        title: "Files ready to review",
+        description: pdfFiles.length > 0
+          ? "Bill text was checked on this device. Review the details before adding anything to Bills."
+          : "Files are available as local previews. They have not been uploaded.",
       });
+    } finally {
+      setIsScanningBills(false);
     }
+  };
+
+  const addExtractedBill = (scan: BillDocumentScan) => {
+    const { details } = scan;
+    if (scan.savedToBills || details.totalDueMinor === null || details.dueDate === null) return;
+
+    const billName = details.merchant?.trim()
+      || scan.fileName.replace(/\\.pdf$/i, "").trim()
+      || "Uploaded bill";
+
+    addCommitment({
+      name: billName,
+      kind: "bill",
+      category: receiptCategory as Commitment["category"],
+      expectedAmountMinor: details.totalDueMinor,
+      amountMode: "fixed",
+      frequency: "custom",
+      customFrequencyLabel: "One-time bill",
+      nextDueDate: details.dueDate,
+      status: "active",
+      merchant: details.merchant ?? undefined,
+      note: [
+        "Added from a PDF after user review.",
+        details.invoiceNumber ? `Invoice reference: ${details.invoiceNumber}` : undefined,
+        details.invoiceDate ? `Invoice date: ${details.invoiceDate}` : undefined,
+        "Original PDF remains on this device only and is not stored in FinPilot.",
+      ].filter(Boolean).join(" · "),
+    });
+
+    setBillScans((current) => current.map((item) =>
+      item.documentId === scan.documentId ? { ...item, savedToBills: true } : item
+    ));
     pushToast({
-      tone: "info",
-      title: "File added for local preview",
-      description:
-        "This file stays in browser memory only and is not uploaded to a server.",
+      tone: "success",
+      title: "Bill added to Bills",
+      description: `${billName} · ${formatMoney(details.totalDueMinor)} due ${formatDisplayDate(details.dueDate, preferences.dateFormat)}.`,
     });
   };
 
@@ -282,10 +371,10 @@ export function DocumentsPage() {
       <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--text-primary)]">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
         <span>
-          <strong>Private statement handling:</strong> CSV files are parsed in
-          your browser. Only rows you confirm are saved to your signed-in
-          account; the original statement file is not uploaded. PDF extraction
-          and permanent bill/receipt storage are not connected yet.
+          <strong>Private document handling:</strong> CSV statements and bill
+          PDF text are read in your browser. Only transaction rows or bill
+          details you confirm are saved to your account. The original files are
+          not uploaded or kept permanently.
         </span>
       </div>
 
@@ -868,7 +957,7 @@ export function DocumentsPage() {
                 Choose one or more receipt or bill files
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Accepted: PDF, PNG, JPG, WEBP · Max 5 MB · Local preview only
+                Accepted: PDF, PNG, JPG, WEBP · Max 5 MB · PDF bill text is read on this device
               </p>
               <Button
                 variant="primary"
@@ -885,12 +974,18 @@ export function DocumentsPage() {
                 accept=".pdf,.png,.jpg,.jpeg,.webp"
                 className="sr-only"
                 onChange={(e) => {
-                  handleReceiptFiles(e.target.files);
+                  void handleReceiptFiles(e.target.files);
                   e.target.value = "";
                 }}
               />
             </div>
 
+            {isScanningBills && (
+              <p role="status" className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]" />
+                Reading your PDF on this device…
+              </p>
+            )}
             {receiptError && (
               <p role="alert" className="text-xs text-[var(--danger)]">
                 {receiptError}
@@ -951,6 +1046,7 @@ export function DocumentsPage() {
                         size="sm"
                         onClick={() => {
                           removeDocumentPreview(doc.id);
+                          setBillScans((current) => current.filter((scan) => scan.documentId !== doc.id));
                           pushToast({
                             tone: "info",
                             title: "Preview removed",
@@ -966,12 +1062,75 @@ export function DocumentsPage() {
               </ul>
             )}
 
+            {billScans.length > 0 && (
+              <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-[var(--primary)]" />
+                  <h4 className="text-xs font-semibold text-[var(--text-primary)]">Bill details found in your PDFs</h4>
+                </div>
+                {billScans.map((scan) => (
+                  <div key={scan.documentId} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="min-w-0 truncate text-xs font-semibold text-[var(--text-primary)]">
+                        {scan.details.merchant || scan.fileName}
+                      </p>
+                      {scan.savedToBills
+                        ? <StatusBadge tone="emerald">Added to Bills</StatusBadge>
+                        : scan.details.totalDueMinor !== null
+                          ? <StatusBadge tone="info">Ready to check</StatusBadge>
+                          : <StatusBadge tone="neutral">Needs a quick check</StatusBadge>}
+                    </div>
+
+                    {!scan.hasSelectableText ? (
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        This PDF has no selectable text. It may be a scanned image. FinPilot won't guess the amount; enter the bill details manually.
+                      </p>
+                    ) : (
+                      <div className="grid gap-2 text-xs sm:grid-cols-2">
+                        <div>
+                          <p className="text-[10px] text-[var(--text-muted)]">Amount due</p>
+                          <p className="font-semibold tabular-nums text-[var(--text-primary)]">
+                            {scan.details.totalDueMinor === null ? "No clearly labelled amount found" : formatMoney(scan.details.totalDueMinor)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-[var(--text-muted)]">Due date</p>
+                          <p className="font-semibold text-[var(--text-primary)]">
+                            {scan.details.dueDate
+                              ? formatDisplayDate(scan.details.dueDate, preferences.dateFormat)
+                              : "Not found"}
+                          </p>
+                        </div>
+                        {scan.details.invoiceNumber && (
+                          <p className="text-[10px] text-[var(--text-muted)]">Reference: {scan.details.invoiceNumber}</p>
+                        )}
+                        {scan.details.invoiceDate && (
+                          <p className="text-[10px] text-[var(--text-muted)]">Invoice date: {formatDisplayDate(scan.details.invoiceDate, preferences.dateFormat)}</p>
+                        )}
+                        <p className="text-[10px] text-[var(--text-muted)]">{scan.pagesWithText} of {scan.pageCount} pages contain selectable text.</p>
+                      </div>
+                    )}
+
+                    {scan.hasSelectableText && !scan.savedToBills && scan.details.totalDueMinor !== null && scan.details.dueDate !== null && (
+                      <Button size="sm" variant="primary" onClick={() => addExtractedBill(scan)}>
+                        Add this bill to Bills
+                      </Button>
+                    )}
+                    {scan.savedToBills && (
+                      <p className="text-[11px] text-[var(--success)]">This one-time bill is now in your Bills list.</p>
+                    )}
+                    {!scan.savedToBills && scan.hasSelectableText && (scan.details.totalDueMinor === null || scan.details.dueDate === null) && (
+                      <p className="text-[10px] text-[var(--text-muted)]">Check the original bill and add any missing details manually. Nothing was added yet.</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5 text-[11px] text-[var(--text-secondary)]">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--info)]" />
               <span>
-                Files are processed in your browser. Only confirmed transactions are saved to your account.
-                Permanent storage and automatic bill scanning will be enabled
-                when the backend is connected.
+                PDF text is read on this device; the PDF and extracted text are not sent to a server or AI service. Image-only PDFs and photos are not read automatically yet. Check the amount and date before adding a bill. The original file remains a temporary preview, not a permanent attachment. You can still record an expense without a receipt.
               </span>
             </div>
           </Card>

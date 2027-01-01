@@ -93,6 +93,6 @@ export function parseBillDetailsFromText(rawText: string): ParsedBillDetails {
     invoiceDate,
     dueDate,
     totalDueMinor,
-    confidence: totalDueMinor === null ? "insufficient_data" : dueDate === null ? "medium" : "high",
+    confidence: totalDueMinor === null ? "insufficient_data" : "high",
   };
 }

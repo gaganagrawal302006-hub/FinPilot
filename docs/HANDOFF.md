@@ -69,6 +69,13 @@ npm run build
 - Forecast estimates use up to six previous calendar months and need at least three months containing recorded expenses. They are estimates, not guarantees.
 - The Insights screen uses everyday labels, icons, an original inline forecast illustration, subtle transitions and optional magnetic movement on primary buttons. Reduced-motion preferences are respected.
 
+## PDF bill review (2027-01-01)
+
+- PDF.js reads selectable text from uploaded bill PDFs in the browser; the document itself is not uploaded for extraction.
+- The bill parser accepts clearly labelled payable amounts, validates invoice/due dates and ignores unlabelled currency values.
+- Extracted details appear as a review draft. FinPilot creates a one-time bill only after the user clicks “Add this bill to Bills”.
+- Scanned PDFs and images are not OCR-processed; users can enter bill details manually.
+
 ## Remaining verification
 
 - Run typecheck, ESLint and production build on the local Windows checkout.
@@ -85,5 +92,6 @@ npm run build
 - Local language-model inference requires WebGPU, browser-compatible hardware and a first-time model download. It is optional.
 - A small local model can be less capable than a large hosted model; verified deterministic answers remain available.
 - No automatic bank connections or live statement sync.
-- PDF text extraction is not implemented; CSV import is supported.
+- Text-based bill PDFs are read locally and displayed as review drafts; a one-time bill is saved only after user confirmation. Image-only PDFs and photos are not read automatically, and original files remain temporary browser previews.
+- PDF bank-statement transaction extraction is not implemented; CSV statement import is supported.
 - Payment reconciliation is not yet a persistent end-to-end workflow.
