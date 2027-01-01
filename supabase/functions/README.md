@@ -1,10 +1,8 @@
 # Supabase Edge Functions
 
-Planned functions:
-- analyze-document
-- confirm-document-import
-- reconcile-commitments
-- finance-assistant
-- monthly-summary
+FinPilot's money agent runs locally in the browser and does not use an AI inference Edge Function.
 
-Use authenticated requests, validate inputs with Zod, keep provider secrets server-side and scope data to the requesting user. Financial calculations must be deterministic and independently testable.
+- The legacy `money-coach` endpoint is retired and returns HTTP 410.
+- Do not add OpenAI, Gemini, Groq or other paid/hosted inference calls.
+- Financial arithmetic and comparisons must remain deterministic and independently testable.
+- Any future Edge Function must validate authentication, scope records to the requesting user and keep privileged keys server-side.
