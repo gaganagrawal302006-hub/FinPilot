@@ -10,6 +10,24 @@ type WorkerResponse =
  | {type:"ready"} | {type:"answer";text:string} | {type:"error";message:string};
 const RECENT_TOPICS_KEY="finpilot_ask_ai_recent_topics_v1";
 const TOOL_KEYS:MoneyAgentTool[]=["recurring_detector","anomaly_monitor","category_comparison","bill_tracker","budget_monitor","savings_planner","spending_forecast","monthly_overview"];
+
+export function parseRecentPipTopics(raw: string | null): MoneyAgentTool[] {
+ try {
+  const parsed: unknown = raw ? JSON.parse(raw) : [];
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((value): value is MoneyAgentTool => TOOL_KEYS.includes(value as MoneyAgentTool)).slice(0,5);
+ } catch {
+  return [];
+ }
+}
+
+function loadRecentPipTopics(): MoneyAgentTool[] {
+ try {
+  return parseRecentPipTopics(window.localStorage.getItem(RECENT_TOPICS_KEY));
+ } catch {
+  return [];
+ }
+}
 const SUGGESTIONS:PipSuggestion[]=[
  {tool:"spending_forecast",text:"What could next month cost?"},
  {tool:"bill_tracker",text:"Which bills are coming up?"},
@@ -50,7 +68,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const isPersonal=Boolean(user&&dataReady);
  const [question,setQuestion]=useState("");
  const [messages,setMessages]=useState<PipMessage[]>([WELCOME]);
- const [recentTopics,setRecentTopics]=useState<MoneyAgentTool[]>([]);
+ const [recentTopics,setRecentTopics]=useState<MoneyAgentTool[]>(loadRecentPipTopics);
  const [loading,setLoading]=useState(false);
  const [mascotAction,setMascotAction]=useState<MascotAction>("idle");
  const [motionKey,setMotionKey]=useState(0);
@@ -69,11 +87,6 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   setMascotAction(action);setMotionKey(value=>value+1);
  },[]);
 
- useEffect(()=>{
-  try{const stored=window.localStorage.getItem(RECENT_TOPICS_KEY);const parsed:unknown=stored?JSON.parse(stored):[];
-   if(Array.isArray(parsed))setRecentTopics(parsed.filter((value):value is MoneyAgentTool=>TOOL_KEYS.includes(value as MoneyAgentTool)).slice(0,5));
-  }catch{/* Suggestions still work if browser storage is blocked. */}
- },[]);
  useEffect(()=>{
   const identity=user?.id??null;
   if(identityRef.current===undefined){identityRef.current=identity;return;}
