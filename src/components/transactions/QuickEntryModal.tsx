@@ -69,6 +69,7 @@ function QuickEntryDialogContent({
   const [merchant, setMerchant] = useState("");
   const [note, setNote] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -86,7 +87,10 @@ function QuickEntryDialogContent({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
+    setIsSaving(true);
     setErrors({});
+    try {
 
     if (tab === "expense") {
       const parsed = manualExpenseSchema.safeParse({
@@ -206,6 +210,9 @@ function QuickEntryDialogContent({
       title: `Money received saved: ${formatMoney(amountMinor)}`,
       description: `${fallbackDescription} recorded separately from expenses.`,
     });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -458,8 +465,8 @@ function QuickEntryDialogContent({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" size="lg">
-            {tab === "expense" ? "Save expense" : "Save money received"}
+          <Button type="submit" variant="primary" size="lg" disabled={isSaving}>
+            {isSaving ? "Saving…" : tab === "expense" ? "Save expense" : "Save money received"}
           </Button>
         </div>
       </form>
