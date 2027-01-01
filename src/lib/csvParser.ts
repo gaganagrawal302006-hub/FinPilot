@@ -1,7 +1,7 @@
 import { parseRupeesToPaise } from "./formatters";
 import type { PaymentMethod, Transaction, TransactionType } from "../types/finance";
 
-export type CategoryConfidence = "high" | "medium" | "low";
+export type CategoryConfidence = "high" | "medium" | "low" | "user_confirmed";
 
 export interface CsvColumnMapping {
   dateIndex: number | null;
@@ -144,7 +144,7 @@ function stripBankNarrative(description: string): string {
 function findMerchant(description: string): string | undefined {
   const normalized = description.toLowerCase();
   const match = MERCHANTS.find((merchant) =>
-    merchant.aliases.some((alias) => new RegExp(`(^|[^a-z0-9])${alias.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}([^a-z0-9]|$)`, "i").test(normalized)),
+    merchant.aliases.some((alias) => normalized.includes(alias)),
   );
   if (match) return match.name;
 
