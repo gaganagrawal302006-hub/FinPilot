@@ -227,12 +227,11 @@ export function parseConversationalTransaction(
   const income = INCOME_INTENT.test(text);
   const hintedType = intentHint === "record_expense" ? "expense" : intentHint === "record_income" ? "income" : undefined;
   const isQuestionOrPlan = QUESTION_OR_INTENTION.test(text);
-  const explicitIntent = isQuestionOrPlan || intentHint === "question" || intentHint === "other"
-    ? false
-    : hintedType !== undefined
-      ? true
-      : expense !== income;
-  const isPendingReply = Boolean(pending && intentHint !== "question" && !QUESTION_OR_INTENTION.test(text));
+  const hasExplicitTransactionVerb = expense !== income;
+  const explicitIntent = !isQuestionOrPlan && (
+    hasExplicitTransactionVerb || (!pending && hintedType !== undefined && intentHint !== "question" && intentHint !== "other")
+  );
+  const isPendingReply = Boolean(pending && intentHint !== "question" && !isQuestionOrPlan && !hasExplicitTransactionVerb);
 
   if (explicitIntent || isPendingReply) {
     const rupeeAmounts = text.match(/₹\s*[\d,]+(?:\.\d{1,2})?/g) ?? [];
@@ -271,9 +270,12 @@ export function parseConversationalTransaction(
   } else if (isPendingReply && pending) {
     const amountMinor = extractAmount(text);
     const acknowledgement = /^(thanks|thank you|thx|ok|okay|yes|no|cool|done|got it|alright|धन्यवाद|ठीक है|हाँ|नहीं)$/i.test(text);
-    if (acknowledgement) return needsDetails(pending, language);
+    const unrelatedSentence = /^(?:i|we|you|he|she|they|it)\\s+(?:like|love|think|feel|am|are|was|were|have|has|want|need|can|could|should|will|would|watched|listened|saw|read|went|know|remember|agree|understand)\\b/i.test(text)
+      || /^(?:मैं|हम|आप|तुम|मुझे)\\s+(?:पसंद|लगता|लगती|सोच|देख|सुना|समझ)/u.test(text);
+    if (acknowledgement || unrelatedSentence) return needsDetails(pending, language);
     const purpose = extractPurpose(text, pending.type);
-    const description = purpose.description ?? (!pending.description && !amountMinor ? cleanDescription(text) : undefined);
+    const candidateDescription = purpose.description ?? (!pending.description && !amountMinor ? cleanDescription(text) : undefined);
+    const description = candidateDescription && candidateDescription.split(/\\s+/).length <= 8 ? candidateDescription : undefined;
     draft = {
       ...pending,
       ...(amountMinor ? { amountMinor } : {}),
