@@ -226,7 +226,7 @@ export function parseConversationalTransaction(
   const expense = EXPENSE_INTENT.test(text);
   const income = INCOME_INTENT.test(text);
   const hintedType = intentHint === "record_expense" ? "expense" : intentHint === "record_income" ? "income" : undefined;
-  const isQuestionOrPlan = QUESTION_OR_INTENTION.test(text) || /[?؟]\\s*$/.test(text);
+  const isQuestionOrPlan = QUESTION_OR_INTENTION.test(text) || /[?؟]\s*$/.test(text);
   const hasExplicitTransactionVerb = expense !== income;
   const explicitIntent = !isQuestionOrPlan && (
     hasExplicitTransactionVerb || (!pending && hintedType !== undefined && intentHint !== "question" && intentHint !== "other")
