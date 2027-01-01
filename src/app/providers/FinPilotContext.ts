@@ -55,11 +55,11 @@ export interface FinPilotContextValue {
 
   addTransaction: (tx: Omit<Transaction, "id">) => Transaction;
   uploadReceipt: (file: File) => Promise<string>;
-  addTransactionsBatch: (txs: Omit<Transaction, "id">[]) => Transaction[];
+  addTransactionsBatch: (txs: Omit<Transaction, "id">[]) => Promise<Transaction[]>;
   updateTransaction: (id: string, patch: Partial<Transaction>) => void;
   deleteTransaction: (id: string) => Transaction | null;
   restoreTransaction: (tx: Transaction) => void;
-  removeTransactionsByIds: (ids: string[]) => void;
+  removeTransactionsByIds: (ids: string[]) => Promise<void>;
 
   addCommitment: (item: Omit<Commitment, "id" | "history">) => Commitment;
   updateCommitment: (id: string, patch: Partial<Commitment>) => void;

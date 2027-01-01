@@ -24,7 +24,9 @@
 - Supabase email/password signup, sign-in, sign-out and password reset.
 - Transactions, commitments, budgets and savings goals persist to Supabase.
 - Optional receipt uploads use private Storage; if upload fails, the expense can still be saved without a receipt.
-- CSV rows are parsed in the browser and confirmed transactions are saved to the user's own database records.
+- CSV files are parsed in the browser; the original statement is not uploaded. Confirmed transaction rows are inserted into Supabase and the import UI waits for the database response before reporting success.
+- CSV category suggestions include confidence levels and can be corrected in the review table. Unknown payment methods stay as `other` instead of being assumed to be bank transfers.
+- The CSV import preview shows all parsed rows, possible duplicates are warnings by default (not silently skipped), and undo removes only the records created by that import after the database confirms deletion.
 - No financial records are stored in localStorage.
 
 ## Zero-API FinPilot Money Agent
@@ -52,6 +54,12 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+## CSV import foundation (2027-01-01)
+
+- Added automated CSV parser tests and a GitHub Actions quality workflow.
+- The first test run confirmed four regressions in the previous parser: impossible dates were accepted, unknown payment types were assumed to be bank transfers, merchant/category confidence was unavailable, and reference-number variants were not flagged as possible duplicates.
+- The CI install currently uses `npm install` because the checked-in npm lockfile was out of sync with `package.json`; this should be repaired before relying on `npm ci` in deployments.
 
 ## Remaining verification
 

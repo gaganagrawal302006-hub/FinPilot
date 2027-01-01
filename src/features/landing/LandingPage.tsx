@@ -18,7 +18,6 @@ import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { BrandMark } from "../../components/ui/BrandMark";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { ProgressBar } from "../../components/ui/ProgressBar";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 
 const FEATURE_CARDS = [

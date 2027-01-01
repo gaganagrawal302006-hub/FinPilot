@@ -1,6 +1,8 @@
 import { parseRupeesToPaise } from "./formatters";
 import type { PaymentMethod, Transaction, TransactionType } from "../types/finance";
 
+export type CategoryConfidence = "high" | "medium" | "low";
+
 export interface CsvColumnMapping {
   dateIndex: number | null;
   descriptionIndex: number | null;
@@ -13,9 +15,11 @@ export interface ParsedCsvRow {
   rowNumber: number;
   date: string;
   description: string;
+  merchant?: string;
   amountMinor: number;
   type: TransactionType;
   category: string;
+  categoryConfidence: CategoryConfidence;
   paymentMethod: PaymentMethod;
   possibleDuplicate: boolean;
   needsReview: boolean;
@@ -33,118 +37,211 @@ export interface CsvParseResult {
   unsupportedCount: number;
 }
 
-/** Splits CSV text into rows while respecting quoted fields and commas inside quotes. */
+/** Splits CSV text into rows while respecting quoted fields and escaped quotes. */
 export function parseCsvMatrix(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
   let inQuotes = false;
+  const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
 
-  const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  for (let i = 0; i < normalized.length; i++) {
-    const ch = normalized[i]!;
-    const next = normalized[i + 1];
+  for (let index = 0; index < normalized.length; index += 1) {
+    const character = normalized[index]!;
+    const next = normalized[index + 1];
 
     if (inQuotes) {
-      if (ch === '"' && next === '"') {
+      if (character === '"' && next === '"') {
         cell += '"';
-        i++;
-      } else if (ch === '"') {
+        index += 1;
+      } else if (character === '"') {
         inQuotes = false;
       } else {
-        cell += ch;
+        cell += character;
       }
       continue;
     }
 
-    if (ch === '"') {
+    if (character === '"') {
       inQuotes = true;
-    } else if (ch === ",") {
+    } else if (character === ",") {
       row.push(cell.trim());
       cell = "";
-    } else if (ch === "\n") {
+    } else if (character === "\n") {
       row.push(cell.trim());
-      if (row.some((c) => c.length > 0)) {
-        rows.push(row);
-      }
+      if (row.some((value) => value.length > 0)) rows.push(row);
       row = [];
       cell = "";
     } else {
-      cell += ch;
+      cell += character;
     }
   }
 
   row.push(cell.trim());
-  if (row.some((c) => c.length > 0)) {
-    rows.push(row);
-  }
+  if (row.some((value) => value.length > 0)) rows.push(row);
   return rows;
 }
 
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
 function normalizeDateToIso(raw: string): string | null {
-  const s = raw.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-
-  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (dmy) {
-    const d = Number.parseInt(dmy[1]!, 10);
-    const m = Number.parseInt(dmy[2]!, 10);
-    const y = Number.parseInt(dmy[3]!, 10);
-    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    }
+  const value = raw.trim();
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]);
+    const day = Number(iso[3]);
+    return isValidCalendarDate(year, month, day) ? value : null;
   }
-  return null;
+
+  const dmy = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (!dmy) return null;
+  const day = Number(dmy[1]);
+  const month = Number(dmy[2]);
+  const year = Number(dmy[3]);
+  if (!isValidCalendarDate(year, month, day)) return null;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-function inferCategory(desc: string, type: TransactionType): string {
+const MERCHANTS: Array<{ name: string; aliases: string[]; category: string }> = [
+  { name: "Swiggy", aliases: ["swiggy"], category: "Food and drinks" },
+  { name: "Zomato", aliases: ["zomato"], category: "Food and drinks" },
+  { name: "Zepto", aliases: ["zepto"], category: "Groceries" },
+  { name: "Blinkit", aliases: ["blinkit"], category: "Groceries" },
+  { name: "BigBasket", aliases: ["bigbasket", "bbnow"], category: "Groceries" },
+  { name: "DMart", aliases: ["dmart", "d mart"], category: "Groceries" },
+  { name: "JioMart", aliases: ["jiomart"], category: "Groceries" },
+  { name: "Uber", aliases: ["uber"], category: "Transport" },
+  { name: "Ola", aliases: ["ola"], category: "Transport" },
+  { name: "Rapido", aliases: ["rapido"], category: "Transport" },
+  { name: "Netflix", aliases: ["netflix"], category: "Subscriptions" },
+  { name: "Spotify", aliases: ["spotify"], category: "Subscriptions" },
+  { name: "YouTube", aliases: ["youtube premium", "youtube"], category: "Subscriptions" },
+  { name: "Amazon", aliases: ["amazon", "amzn"], category: "Shopping" },
+  { name: "Flipkart", aliases: ["flipkart"], category: "Shopping" },
+  { name: "Myntra", aliases: ["myntra"], category: "Shopping" },
+  { name: "Airtel", aliases: ["airtel"], category: "Bills and utilities" },
+  { name: "Jio", aliases: ["jio"], category: "Bills and utilities" },
+  { name: "Google", aliases: ["google one", "google storage"], category: "Subscriptions" },
+];
+
+function stripBankNarrative(description: string): string {
+  return description
+    .replace(/^\s*(?:UPI|IMPS|NEFT|RTGS|POS|CARD|ACH|NACH|ECS|ATM)[\s:/_-]+/i, "")
+    .replace(/\b(?:REF|REFERENCE|TXN|TRANSACTION|UTR|RRN|TRACE|ID)[\s:#/_-]*[A-Z0-9-]{5,}\b/gi, "")
+    .replace(/\b\d{8,}\b/g, "")
+    .replace(/[|*_]+/g, " ")
+    .replace(/[-_/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findMerchant(description: string): string | undefined {
+  const normalized = description.toLowerCase();
+  const match = MERCHANTS.find((merchant) =>
+    merchant.aliases.some((alias) => new RegExp(`(^|[^a-z0-9])${alias.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}([^a-z0-9]|$)`, "i").test(normalized)),
+  );
+  if (match) return match.name;
+
+  const cleaned = stripBankNarrative(description);
+  if (!cleaned || /^(?:payment|purchase|transfer|debit|credit|pos|upi)$/i.test(cleaned)) return undefined;
+  return cleaned.slice(0, 80);
+}
+
+function categorise(description: string, type: TransactionType): {
+  category: string;
+  confidence: CategoryConfidence;
+  merchant?: string;
+} {
+  const merchant = findMerchant(description);
   if (type === "income") {
-    if (/salary|payroll|stipend/i.test(desc)) return "Salary";
-    if (/refund/i.test(desc)) return "Refund";
-    return "Other income";
+    if (/salary|payroll|wage|stipend/i.test(description)) return { category: "Salary", confidence: "high", merchant };
+    if (/freelance|contract payment/i.test(description)) return { category: "Freelance", confidence: "high", merchant };
+    if (/refund|reversal/i.test(description)) return { category: "Refund", confidence: "high", merchant };
+    if (/interest|dividend/i.test(description)) return { category: "Other income", confidence: "medium", merchant };
+    return { category: "Other income", confidence: "low", merchant };
   }
-  if (/tea|coffee|snack|restaurant|swiggy|zomato|cafe/i.test(desc))
-    return "Food and drinks";
-  if (/grocery|kirana|mart|bigbasket|vegetable|milk/i.test(desc))
-    return "Groceries";
-  if (/uber|ola|auto|metro|petrol|fuel|bus|train/i.test(desc))
-    return "Transport";
-  if (/internet|fibernet|electric|bescom|water|recharge|bill/i.test(desc))
-    return "Bills and utilities";
-  if (/rent|maintenance/i.test(desc)) return "Housing";
-  if (/netflix|spotify|stream|subscription/i.test(desc))
-    return "Subscriptions";
-  return "Other";
+
+  const knownMerchant = MERCHANTS.find((item) =>
+    item.aliases.some((alias) => description.toLowerCase().includes(alias)),
+  );
+  if (knownMerchant) return { category: knownMerchant.category, confidence: "high", merchant: knownMerchant.name };
+
+  const rules: Array<{ pattern: RegExp; category: string }> = [
+    { pattern: /tea|coffee|snack|restaurant|cafe|food court|dining|bakery|pizza|domino|mcdonald|kfc|starbucks/i, category: "Food and drinks" },
+    { pattern: /grocery|kirana|supermarket|vegetable|dairy|milk|provision store/i, category: "Groceries" },
+    { pattern: /uber|ola|rapido|auto|metro|petrol|fuel|bus|train|railway|parking|toll/i, category: "Transport" },
+    { pattern: /electric|electricity|water bill|gas bill|broadband|internet|mobile recharge|postpaid|prepaid|utility/i, category: "Bills and utilities" },
+    { pattern: /rent|house rent|maintenance|society charges/i, category: "Housing" },
+    { pattern: /subscription|ott|streaming|membership|cloud storage/i, category: "Subscriptions" },
+    { pattern: /pharmacy|medical|hospital|clinic|diagnostic|medicine/i, category: "Health" },
+    { pattern: /school|college|university|tuition|course fee|exam fee|books/i, category: "Education" },
+    { pattern: /movie|cinema|theatre|concert|event ticket|game/i, category: "Entertainment" },
+    { pattern: /shopping|clothing|apparel|footwear|electronics|retail/i, category: "Shopping" },
+    { pattern: /salon|barber|personal care|cosmetic/i, category: "Personal care" },
+    { pattern: /household|furniture|home decor|cleaning/i, category: "Household" },
+  ];
+  const rule = rules.find((item) => item.pattern.test(description));
+  if (rule) return { category: rule.category, confidence: "medium", merchant };
+  return { category: "Other", confidence: "low", merchant };
 }
 
-function inferPaymentMethod(desc: string): PaymentMethod {
-  if (/upi/i.test(desc)) return "upi";
-  if (/card|visa|mastercard|pos/i.test(desc)) return "card";
-  if (/neft|imps|rtgs|transfer|ach/i.test(desc)) return "bank_transfer";
-  if (/cash|atm/i.test(desc)) return "cash";
-  return "bank_transfer";
+function inferPaymentMethod(description: string): PaymentMethod {
+  if (/\bupi\b|gpay|google pay|phonepe|paytm|bhim/i.test(description)) return "upi";
+  if (/\b(?:card|visa|mastercard|rupay|pos)\b/i.test(description)) return "card";
+  if (/\b(?:neft|imps|rtgs|bank transfer|ach|wire transfer)\b/i.test(description)) return "bank_transfer";
+  if (/\b(?:cash|atm withdrawal)\b/i.test(description)) return "cash";
+  return "other";
+}
+
+function canonicalDescription(description: string, merchant?: string): string {
+  const value = (merchant ?? stripBankNarrative(description)).toLowerCase();
+  return value.replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function duplicateSignature(
+  date: string,
+  amountMinor: number,
+  type: TransactionType,
+  description: string,
+  merchant?: string,
+): string {
+  return `${date}|${type}|${amountMinor}|${canonicalDescription(description, merchant)}`;
+}
+
+function parseAmountCell(raw: string): { amountMinor: number | null; type?: TransactionType } {
+  const value = raw.trim();
+  if (!value) return { amountMinor: null };
+  const isParenthesised = /^\(.*\)$/.test(value);
+  const hasNegativeSign = /^-/.test(value) || isParenthesised || /\b(?:DR|DEBIT)\s*$/i.test(value);
+  const hasPositiveSign = /^\+/.test(value) || /\b(?:CR|CREDIT)\s*$/i.test(value);
+  const cleaned = value
+    .replace(/^\+|-|\(|\)/g, "")
+    .replace(/\b(?:DR|DEBIT|CR|CREDIT)\s*$/i, "")
+    .trim();
+  const amountMinor = parseRupeesToPaise(cleaned);
+  if (amountMinor === null) return { amountMinor: null };
+  return { amountMinor, type: hasNegativeSign ? "expense" : hasPositiveSign ? "income" : undefined };
 }
 
 export function detectColumns(headers: string[]): CsvColumnMapping {
-  const lower = headers.map((h) => h.toLowerCase());
+  const lower = headers.map((header) => header.replace(/^\uFEFF/, "").trim().toLowerCase());
   const findIdx = (patterns: RegExp[]) => {
-    const idx = lower.findIndex((h) => patterns.some((p) => p.test(h)));
-    return idx >= 0 ? idx : null;
+    const index = lower.findIndex((header) => patterns.some((pattern) => pattern.test(header)));
+    return index >= 0 ? index : null;
   };
 
   return {
-    dateIndex: findIdx([/^date$/, /txn\s*date/, /transaction\s*date/, /value\s*date/]),
-    descriptionIndex: findIdx([
-      /description/,
-      /narration/,
-      /particular/,
-      /remark/,
-      /merchant/,
-      /detail/,
-    ]),
-    debitIndex: findIdx([/debit/, /withdrawal/, /dr\b/, /spent/]),
-    creditIndex: findIdx([/credit/, /deposit/, /cr\b/, /received/]),
-    amountIndex: findIdx([/^amount$/, /txn\s*amount/, /value/]),
+    dateIndex: findIdx([/^date$/, /txn\s*date/, /transaction\s*date/, /value\s*date/, /posting\s*date/]),
+    descriptionIndex: findIdx([/description/, /narration/, /particular/, /remark/, /merchant/, /detail/, /transaction\s*info/]),
+    debitIndex: findIdx([/debit/, /withdrawal/, /dr\b/, /spent/, /paid\s*out/]),
+    creditIndex: findIdx([/credit/, /deposit/, /cr\b/, /received/, /paid\s*in/]),
+    amountIndex: findIdx([/^amount$/, /txn\s*amount/, /transaction\s*amount/, /value/]),
   };
 }
 
@@ -153,109 +250,89 @@ export function evaluateCsvWithMapping(
   dataRows: string[][],
   mapping: CsvColumnMapping,
   existingTransactions: readonly Transaction[],
-  autoDetected: boolean
+  autoDetected: boolean,
 ): CsvParseResult {
-  const hasAmountSource =
-    mapping.amountIndex !== null ||
-    mapping.debitIndex !== null ||
-    mapping.creditIndex !== null;
-
+  const hasAmountSource = mapping.amountIndex !== null
+    || mapping.debitIndex !== null
+    || mapping.creditIndex !== null;
   if (mapping.dateIndex === null || !hasAmountSource) {
     return {
-      ok: true,
-      headers,
-      rawRows: dataRows,
-      mapping,
-      autoDetected: false,
-      rows: [],
-      unsupportedCount: 0,
+      ok: true, headers, rawRows: dataRows, mapping, autoDetected: false,
+      rows: [], unsupportedCount: 0,
     };
   }
 
   const parsedRows: ParsedCsvRow[] = [];
   let unsupportedCount = 0;
-
-  const existingSignatures = new Set(
-    existingTransactions.map(
-      (tx) =>
-        `${tx.date}|${tx.amountMinor}|${tx.description.trim().toLowerCase()}`
-    )
-  );
+  const existingSignatures = new Set(existingTransactions.map((transaction) => {
+    const merchant = transaction.merchant;
+    return duplicateSignature(transaction.date, transaction.amountMinor, transaction.type, transaction.description, merchant);
+  }));
   const seenInCsv = new Set<string>();
 
-  dataRows.forEach((cols, idx) => {
-    const rowNumber = idx + 2;
-    const rawDate = cols[mapping.dateIndex!] ?? "";
-    const isoDate = normalizeDateToIso(rawDate);
-    const rawDesc =
-      mapping.descriptionIndex !== null
-        ? cols[mapping.descriptionIndex] ?? ""
-        : "Imported bank entry";
-    const description = rawDesc.trim() || "Imported bank entry";
+  dataRows.forEach((columns, index) => {
+    const rowNumber = index + 2;
+    const date = normalizeDateToIso(columns[mapping.dateIndex!] ?? "");
+    const rawDescription = mapping.descriptionIndex !== null
+      ? columns[mapping.descriptionIndex] ?? ""
+      : "Imported bank entry";
+    const description = rawDescription.trim() || "Imported bank entry";
 
     let amountMinor: number | null = null;
     let type: TransactionType = "expense";
 
     if (mapping.debitIndex !== null || mapping.creditIndex !== null) {
-      const debitVal =
-        mapping.debitIndex !== null ? cols[mapping.debitIndex] ?? "" : "";
-      const creditVal =
-        mapping.creditIndex !== null ? cols[mapping.creditIndex] ?? "" : "";
-      const debitMinor = debitVal ? parseRupeesToPaise(debitVal) : null;
-      const creditMinor = creditVal ? parseRupeesToPaise(creditVal) : null;
-      if (debitMinor && !creditMinor) {
-        amountMinor = debitMinor;
+      const debitCell = mapping.debitIndex !== null ? columns[mapping.debitIndex] ?? "" : "";
+      const creditCell = mapping.creditIndex !== null ? columns[mapping.creditIndex] ?? "" : "";
+      const debit = parseAmountCell(debitCell);
+      const credit = parseAmountCell(creditCell);
+      if (debitCell.trim() && creditCell.trim()) {
+        unsupportedCount += 1;
+        return;
+      }
+      if (debit.amountMinor !== null) {
+        amountMinor = debit.amountMinor;
         type = "expense";
-      } else if (creditMinor && !debitMinor) {
-        amountMinor = creditMinor;
+      } else if (credit.amountMinor !== null) {
+        amountMinor = credit.amountMinor;
         type = "income";
       }
     }
 
     if (amountMinor === null && mapping.amountIndex !== null) {
-      const rawAmt = (cols[mapping.amountIndex] ?? "").trim();
-      if (rawAmt.startsWith("-")) {
-        amountMinor = parseRupeesToPaise(rawAmt.slice(1));
-        type = "expense";
-      } else if (rawAmt.startsWith("+")) {
-        amountMinor = parseRupeesToPaise(rawAmt.slice(1));
-        type = "income";
-      } else {
-        amountMinor = parseRupeesToPaise(rawAmt);
-        type = /salary|credit|refund|deposit/i.test(description)
-          ? "income"
-          : "expense";
-      }
+      const parsedAmount = parseAmountCell(columns[mapping.amountIndex] ?? "");
+      amountMinor = parsedAmount.amountMinor;
+      type = parsedAmount.type ?? (/salary|payroll|refund|deposit|credit|received/i.test(description) ? "income" : "expense");
     }
 
-    if (!isoDate || amountMinor === null) {
+    if (!date || amountMinor === null) {
       unsupportedCount += 1;
       return;
     }
 
-    const sig = `${isoDate}|${amountMinor}|${description.toLowerCase()}`;
-    const possibleDuplicate =
-      existingSignatures.has(sig) || seenInCsv.has(sig);
-    seenInCsv.add(sig);
+    const classification = categorise(description, type);
+    const signature = duplicateSignature(date, amountMinor, type, description, classification.merchant);
+    const possibleDuplicate = existingSignatures.has(signature) || seenInCsv.has(signature);
+    seenInCsv.add(signature);
 
-    const category = inferCategory(description, type);
-    const needsReview = category === "Other" || possibleDuplicate;
-
+    const needsReview = classification.confidence === "low" || possibleDuplicate;
     parsedRows.push({
       rowNumber,
-      date: isoDate,
+      date,
       description,
+      merchant: classification.merchant,
       amountMinor,
       type,
-      category,
+      category: classification.category,
+      categoryConfidence: classification.confidence,
       paymentMethod: inferPaymentMethod(description),
       possibleDuplicate,
       needsReview,
       issue: possibleDuplicate
-        ? "Looks similar to an existing entry"
-        : category === "Other"
-        ? "Category needs a quick check"
-        : undefined,
+        ? "Possible repeated transaction; check before importing"
+        : classification.confidence === "low"
+          ? "Category needs your review"
+          : undefined,
     });
   });
 
@@ -272,26 +349,16 @@ export function evaluateCsvWithMapping(
 
 export function parseBankStatementCsv(
   text: string,
-  existingTransactions: readonly Transaction[]
+  existingTransactions: readonly Transaction[],
 ): CsvParseResult {
   const matrix = parseCsvMatrix(text);
   if (matrix.length < 2) {
     return {
       ok: false,
-      errorMessage:
-        "This file looks empty or does not have a header row and transaction rows. Please pick a standard CSV bank statement.",
-      headers: [],
-      rawRows: [],
-      mapping: {
-        dateIndex: null,
-        descriptionIndex: null,
-        debitIndex: null,
-        creditIndex: null,
-        amountIndex: null,
-      },
-      autoDetected: false,
-      rows: [],
-      unsupportedCount: 0,
+      errorMessage: "This file looks empty or does not have a header row and transaction rows. Please pick a standard CSV bank statement.",
+      headers: [], rawRows: [],
+      mapping: { dateIndex: null, descriptionIndex: null, debitIndex: null, creditIndex: null, amountIndex: null },
+      autoDetected: false, rows: [], unsupportedCount: 0,
     };
   }
 
@@ -300,35 +367,15 @@ export function parseBankStatementCsv(
   if (headers.length < 2) {
     return {
       ok: false,
-      errorMessage:
-        "We couldn't find comma-separated columns in this file. Check that it is saved as a standard .csv file.",
-      headers,
-      rawRows: dataRows,
-      mapping: {
-        dateIndex: null,
-        descriptionIndex: null,
-        debitIndex: null,
-        creditIndex: null,
-        amountIndex: null,
-      },
-      autoDetected: false,
-      rows: [],
-      unsupportedCount: 0,
+      errorMessage: "We couldn't find comma-separated columns in this file. Check that it is saved as a standard .csv file.",
+      headers, rawRows: dataRows,
+      mapping: { dateIndex: null, descriptionIndex: null, debitIndex: null, creditIndex: null, amountIndex: null },
+      autoDetected: false, rows: [], unsupportedCount: 0,
     };
   }
 
   const mapping = detectColumns(headers);
-  const hasAmount =
-    mapping.amountIndex !== null ||
-    mapping.debitIndex !== null ||
-    mapping.creditIndex !== null;
+  const hasAmount = mapping.amountIndex !== null || mapping.debitIndex !== null || mapping.creditIndex !== null;
   const autoDetected = mapping.dateIndex !== null && hasAmount;
-
-  return evaluateCsvWithMapping(
-    headers,
-    dataRows,
-    mapping,
-    existingTransactions,
-    autoDetected
-  );
+  return evaluateCsvWithMapping(headers, dataRows, mapping, existingTransactions, autoDetected);
 }

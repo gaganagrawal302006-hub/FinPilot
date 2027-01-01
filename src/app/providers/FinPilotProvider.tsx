@@ -262,27 +262,41 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     return path;
   }, [user]);
 
-  const addTransactionsBatch = useCallback((items: Omit<Transaction, "id">[]) => {
+  const addTransactionsBatch = useCallback(async (items: Omit<Transaction, "id">[]) => {
     if (!user) throw new Error("Sign in to import transactions.");
+    if (items.length === 0) return [];
+
     const created = items.map((item) => ({ ...item, id: makeId() }));
-    setTransactions((prev) => [...created, ...prev]);
+    const { data, error } = await supabase
+      .from("transactions")
+      .insert(created.map((tx) => transactionRow(tx, user.id)))
+      .select();
+
+    if (error) {
+      setDataError(error.message);
+      throw error;
+    }
+    if (!data || data.length !== created.length) {
+      const persistenceError = new Error("FinPilot could not confirm that every imported transaction was saved.");
+      setDataError(persistenceError.message);
+      throw persistenceError;
+    }
+
+    const saved = data.map(mapTransaction);
+    setTransactions((prev) => [...saved, ...prev]);
     setIsEmptyFreshMode(false);
-    void supabase.from("transactions").insert(created.map((tx) => transactionRow(tx, user.id))).select()
-      .then(({ data, error }) => {
-        if (error) { setDataError(error.message); const ids = new Set(created.map((tx) => tx.id)); setTransactions((prev) => prev.filter((tx) => !ids.has(tx.id))); }
-        else if (data) { const ids = new Set(created.map((tx) => tx.id)); const saved = data.map(mapTransaction); setTransactions((prev) => [...prev.filter((tx) => !ids.has(tx.id)), ...saved]); }
-      });
-    return created;
+    setDataError("");
+    return saved;
   }, [user]);
 
   const updateTransaction = useCallback((id: string, patch: Partial<Transaction>) => {
     setTransactions((prev) => prev.map((tx) => tx.id === id ? { ...tx, ...patch } : tx));
-    void supabase.from("transactions").update(transactionPatch(patch)).eq("id", id).then(({ error }) => { if (error) setDataError(error.message); });
+    void supabase.from("transactions").update(transactionPatch(patch)).eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
   }, []);
   const deleteTransaction = useCallback((id: string) => {
     const removed = transactions.find((tx) => tx.id === id) ?? null;
     setTransactions((prev) => prev.filter((tx) => tx.id !== id));
-    void supabase.from("transactions").delete().eq("id", id).then(({ error }) => {
+    void supabase.from("transactions").delete().eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => {
       if (error) {
         setDataError(error.message);
         if (removed) setTransactions((prev) => [removed, ...prev]);
@@ -297,10 +311,24 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     setTransactions((prev) => [tx, ...prev]);
     void supabase.from("transactions").insert(transactionRow(tx, user.id)).then(({ error }) => { if (error) setDataError(error.message); });
   }, [user]);
-  const removeTransactionsByIds = useCallback((ids: string[]) => {
-    const set = new Set(ids); setTransactions((prev) => prev.filter((tx) => !set.has(tx.id)));
-    void supabase.from("transactions").delete().in("id", ids).then(({ error }) => { if (error) setDataError(error.message); });
-  }, []);
+  const removeTransactionsByIds = useCallback(async (ids: string[]) => {
+    if (!user) throw new Error("Sign in to remove imported transactions.");
+    if (ids.length === 0) return;
+
+    const { error } = await supabase
+      .from("transactions")
+      .delete()
+      .in("id", ids)
+      .eq("user_id", user.id);
+    if (error) {
+      setDataError(error.message);
+      throw error;
+    }
+
+    const removedIds = new Set(ids);
+    setTransactions((prev) => prev.filter((tx) => !removedIds.has(tx.id)));
+    setDataError("");
+  }, [user]);
 
   const addCommitment = useCallback((item: Omit<Commitment, "id" | "history">) => {
     if (!user) throw new Error("Sign in to save a bill.");
@@ -314,11 +342,11 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   }, [user]);
   const updateCommitment = useCallback((id: string, patch: Partial<Commitment>) => {
     setCommitments((prev) => prev.map((x) => x.id === id ? { ...x, ...patch } : x));
-    void supabase.from("commitments").update(commitmentPatch(patch)).eq("id", id).then(({ error }) => { if (error) setDataError(error.message); });
+    void supabase.from("commitments").update(commitmentPatch(patch)).eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
   }, []);
   const setCommitmentStatus = useCallback((id: string, status: CommitmentStatus) => {
     setCommitments((prev) => prev.map((x) => x.id === id ? { ...x, status } : x));
-    void supabase.from("commitments").update({ status }).eq("id", id).then(({ error }) => { if (error) setDataError(error.message); });
+    void supabase.from("commitments").update({ status }).eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
   }, []);
 
   const updateReconciliationItem = useCallback((id: string, patch: Partial<ReconciliationItem>) => setReconciliationItems((prev) => prev.map((x) => x.id === id ? { ...x, ...patch } : x)), []);
@@ -335,7 +363,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   }, [activeMonth, budgets, user]);
   const removeBudget = useCallback((id: string) => {
     setBudgets((prev) => prev.filter((b) => b.id !== id));
-    void supabase.from("budgets").delete().eq("id", id).then(({ error }) => { if (error) setDataError(error.message); });
+    void supabase.from("budgets").delete().eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
   }, []);
 
   const addGoal = useCallback((goal: Omit<SavingsGoal, "id">) => {
@@ -350,7 +378,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   }, [user]);
   const updateGoal = useCallback((id: string, patch: Partial<SavingsGoal>) => {
     setGoals((prev) => prev.map((x) => x.id === id ? { ...x, ...patch } : x));
-    void supabase.from("savings_goals").update(goalPatch(patch)).eq("id", id).then(({ error }) => { if (error) setDataError(error.message); });
+    void supabase.from("savings_goals").update(goalPatch(patch)).eq("id", id as `${string}-${string}-${string}-${string}-${string}`).then(({ error }) => { if (error) setDataError(error.message); });
   }, []);
 
   const addDocumentPreview = useCallback((doc: Omit<DocumentAttachment, "id">) => {

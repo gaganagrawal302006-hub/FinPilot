@@ -5,7 +5,6 @@ import { SpendingTrendChart } from "../../components/charts/SpendingTrendChart";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ProgressBar } from "../../components/ui/ProgressBar";
-import { StatusBadge } from "../../components/ui/StatusBadge";
 import {
   calculateCategoryBreakdown,
   calculateMonthlySummary,
