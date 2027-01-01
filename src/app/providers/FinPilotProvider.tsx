@@ -10,6 +10,57 @@ import type {
 } from "../../types/finance";
 import { FinPilotContext, type QuickAddState } from "./FinPilotContext";
 
+type TransactionDatabaseRow = {
+  id: string;
+  type: Transaction["type"];
+  amount_minor: number | string;
+  description: string;
+  merchant: string | null;
+  category: string;
+  transaction_date: string;
+  payment_method: Transaction["paymentMethod"];
+  source: Transaction["source"];
+  verification_status: Transaction["verificationStatus"];
+  has_receipt: boolean;
+  receipt_file_name: string | null;
+  receipt_path: string | null;
+  note: string | null;
+  possible_duplicate: boolean;
+};
+
+type CommitmentDatabaseRow = {
+  id: string;
+  name: string;
+  kind: Commitment["kind"];
+  category: Commitment["category"];
+  expected_amount_minor: number | string;
+  amount_mode: Commitment["amountMode"];
+  frequency: Commitment["frequency"];
+  custom_frequency_label: string | null;
+  next_due_date: string;
+  status: CommitmentStatus;
+  merchant: string | null;
+  note: string | null;
+  history: unknown;
+};
+
+type BudgetDatabaseRow = {
+  id: string;
+  category: string;
+  limit_minor: number | string;
+  month_key: string;
+};
+
+type GoalDatabaseRow = {
+  id: string;
+  name: string;
+  target_minor: number | string;
+  current_minor: number | string;
+  target_date: string;
+  status: SavingsGoal["status"];
+  note: string | null;
+};
+
 const UI_PREFS_STORAGE_KEY = "finpilot_ui_prefs_v2";
 const DEFAULT_PREFERENCES: AppPreferences = {
   theme: "dark", sidebarCollapsed: false, currency: "INR", locale: "en-IN",
@@ -25,7 +76,7 @@ function loadUiPreferences(): AppPreferences {
   } catch { return DEFAULT_PREFERENCES; }
 }
 
-function mapTransaction(row: any): Transaction {
+function mapTransaction(row: TransactionDatabaseRow): Transaction {
   return {
     id: row.id, type: row.type, amountMinor: Number(row.amount_minor), currency: "INR",
     description: row.description, merchant: row.merchant ?? undefined, category: row.category,
@@ -54,16 +105,16 @@ function transactionPatch(patch: Partial<Transaction>) {
     ["verificationStatus","verification_status"],["hasReceipt","has_receipt"],
     ["receiptFileName","receipt_file_name"],["receiptPath","receipt_path"],["note","note"],["possibleDuplicate","possible_duplicate"],
   ];
-  for (const [key, column] of fields) if (key in patch) row[column] = (patch as any)[key] ?? null;
+  for (const [key, column] of fields) if (key in patch) row[column] = patch[key] ?? null;
   return row;
 }
-function mapCommitment(row: any): Commitment {
+function mapCommitment(row: CommitmentDatabaseRow): Commitment {
   return {
     id: row.id, name: row.name, kind: row.kind, category: row.category,
     expectedAmountMinor: Number(row.expected_amount_minor), amountMode: row.amount_mode,
     frequency: row.frequency, customFrequencyLabel: row.custom_frequency_label ?? undefined,
     nextDueDate: row.next_due_date, status: row.status, merchant: row.merchant ?? undefined,
-    note: row.note ?? undefined, history: Array.isArray(row.history) ? row.history : [],
+    note: row.note ?? undefined, history: Array.isArray(row.history) ? row.history as Commitment["history"] : [],
   };
 }
 function commitmentRow(item: Commitment, userId: string) {
@@ -85,10 +136,10 @@ function commitmentPatch(patch: Partial<Commitment>) {
   for (const [key, value] of Object.entries(patch)) if (map[key]) row[map[key]] = value ?? null;
   return row;
 }
-function mapBudget(row: any): Budget {
+function mapBudget(row: BudgetDatabaseRow): Budget {
   return { id: row.id, category: row.category, limitMinor: Number(row.limit_minor), monthKey: row.month_key };
 }
-function mapGoal(row: any): SavingsGoal {
+function mapGoal(row: GoalDatabaseRow): SavingsGoal {
   return {
     id: row.id, name: row.name, targetMinor: Number(row.target_minor),
     currentMinor: Number(row.current_minor), targetDate: row.target_date,
@@ -116,9 +167,9 @@ const makeId = () => crypto.randomUUID();
 export function FinPilotProvider({ children }: { children: ReactNode }) {
   const currentMonth = useMemo(() => getCurrentMonthKey(), []);
   const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [dataReady, setDataReady] = useState(false);
-  const [dataError, setDataError] = useState("");
+  const [authReady, setAuthReady] = useState(!supabaseConfigured);
+  const [dataReady, setDataReady] = useState(!supabaseConfigured);
+  const [dataError, setDataError] = useState(() => supabaseConfigured ? "" : "Connect FinPilot to Supabase by adding your publishable key to .env.local.");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [commitments, setCommitments] = useState<Commitment[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
@@ -160,11 +211,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!supabaseConfigured) {
-      setDataError("Connect FinPilot to Supabase by adding your publishable key to .env.local.");
-      setAuthReady(true);
-      return;
-    }
+    if (!supabaseConfigured) return;
     let active = true;
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
@@ -203,12 +250,11 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     } catch { /* Browser privacy mode may block preferences storage. */ }
   }, [preferences]);
 
-  useEffect(() => {
-    setPreferences((prev) => ({
-      ...prev, profileName: String(user?.user_metadata?.full_name ?? ""),
-      profileEmail: user?.email ?? "",
-    }));
-  }, [user]);
+  const effectivePreferences = useMemo(() => ({
+    ...preferences,
+    profileName: String(user?.user_metadata?.full_name ?? ""),
+    profileEmail: user?.email ?? "",
+  }), [preferences, user]);
 
   const availableMonths = useMemo(() => {
     const months = new Set([currentMonth, shiftMonthKey(currentMonth, -1), shiftMonthKey(currentMonth, -2)]);
@@ -403,7 +449,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
       transactions, commitments, reconciliationItems, budgets, goals, documents, notifications, isEmptyFreshMode,
       activeMonth, setActiveMonth, availableMonths, globalSearch, setGlobalSearch,
       quickAdd, openQuickAdd, closeQuickAdd, onboardingOpen, setOnboardingOpen,
-      preferences, updatePreferences, toggleTheme, addTransaction, addTransactionsBatch,
+      preferences: effectivePreferences, updatePreferences, toggleTheme, addTransaction, addTransactionsBatch,
       updateTransaction, deleteTransaction, restoreTransaction, removeTransactionsByIds, uploadReceipt,
       addCommitment, updateCommitment, setCommitmentStatus, updateReconciliationItem,
       resolveReconciliationStatus, upsertBudget, removeBudget, addGoal, updateGoal,

@@ -46,23 +46,21 @@ export function InsightsPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
-  const [modelStatus, setModelStatus] = useState<ModelStatus>("checking");
+  const supportsWebGpu = typeof navigator !== "undefined"
+    && Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
+  const [modelStatus, setModelStatus] = useState<ModelStatus>(supportsWebGpu ? "available" : "unsupported");
   const [modelProgress, setModelProgress] = useState(0);
-  const [modelStatusText, setModelStatusText] = useState("Checking this browser…");
+  const [modelStatusText, setModelStatusText] = useState(
+    supportsWebGpu
+      ? "Your browser can run the free on-device model."
+      : "WebGPU is not available here. Private money insights still work without the language model.",
+  );
   const [modelError, setModelError] = useState("");
   const workerRef = useRef<Worker | null>(null);
   const pendingAnswerRef = useRef<{ resolve: (value: string) => void; reject: (reason: Error) => void } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const webGpu = (navigator as Navigator & { gpu?: unknown }).gpu;
-    if (webGpu) {
-      setModelStatus("available");
-      setModelStatusText("Your browser can run the free on-device model.");
-    } else {
-      setModelStatus("unsupported");
-      setModelStatusText("WebGPU is not available here. Private money insights still work without the language model.");
-    }
     return () => {
       workerRef.current?.terminate();
       workerRef.current = null;
