@@ -21,6 +21,7 @@ export function InsightsPage() {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [aiConnected, setAiConnected] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const ask = async (text: string) => {
@@ -38,7 +39,9 @@ export function InsightsPage() {
       if (data?.error) throw new Error(data.error);
       if (!data?.answer) throw new Error("FinPilot couldn't prepare an answer. Please try again.");
       setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: data.answer }]);
+      setAiConnected(true);
     } catch (cause) {
+      setAiConnected(false);
       setError(cause instanceof Error ? cause.message : "The money guide is unavailable right now.");
     } finally { setLoading(false); }
   };
@@ -54,7 +57,7 @@ export function InsightsPage() {
   return <div className="mx-auto max-w-4xl space-y-5">
     <section className="space-y-1"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]"><Sparkles size={19}/></span><h2 className="text-2xl font-bold tracking-tight">Your AI money guide</h2></div><p className="text-sm text-[var(--text-secondary)]">Understand what changed, what may be coming next and what you can do about it. Based on your records for {formatMonthLabel(activeMonth)}.</p></section>
     <Card padding="none" className="overflow-hidden">
-      <div className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><Bot size={19}/></span><div><p className="text-sm font-semibold">FinPilot</p><p className="text-[11px] text-[var(--text-muted)]">AI-powered explanations from your saved records</p></div><span className="ml-auto rounded-full bg-[var(--success-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--success)]">Connected</span></div>
+      <div className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><Bot size={19}/></span><div><p className="text-sm font-semibold">FinPilot</p><p className="text-[11px] text-[var(--text-muted)]">AI-powered explanations from your saved records</p></div><span className={`ml-auto rounded-full px-2.5 py-1 text-[10px] font-semibold ${aiConnected ? "bg-[var(--success-soft)] text-[var(--success)]" : "bg-[var(--warning-soft)] text-[var(--warning)]"}`}>{aiConnected ? "AI ready" : "Setup needed"}</span></div>
       <div ref={scrollRef} className="max-h-[min(60vh,620px)] min-h-[300px] space-y-4 overflow-y-auto p-4 sm:p-5">
         {messages.length === 0 && !loading && <p className="py-12 text-center text-sm text-[var(--text-muted)]">Preparing your money review…</p>}
         {messages.map((message) => <div key={message.id} className={`flex gap-2.5 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
@@ -74,6 +77,6 @@ export function InsightsPage() {
         </form>
       </div>
     </Card>
-    <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">FinPilot sends a summary of your recorded income, expenses, bills, budgets and savings goals to Gemini to prepare answers. It does not send bank credentials. AI explanations can be wrong; check important amounts against your original records.</p>
+    <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">FinPilot sends a summary of your recorded income, expenses, bills, budgets and savings goals to OpenAI to prepare answers. It does not send bank credentials. AI explanations can be wrong; check important amounts against your original records.</p>
   </div>;
 }
