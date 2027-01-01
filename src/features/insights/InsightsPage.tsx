@@ -181,7 +181,7 @@ export function InsightsPage() {
 
       <Card className="space-y-3 border-[var(--success)]/25 bg-[var(--success-soft)]">
         <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-[var(--success)]"/><p className="text-sm font-semibold">No paid AI API. No token charges.</p></div>
-        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">FinPilot calculates your actual financial figures locally. The optional language model downloads once and runs on your device. Your question and finance summary are not sent to OpenAI, Gemini, Groq or another inference API.</p>
+        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">FinPilot calculates your financial figures locally. The optional language model downloads on first use and runs on your device; the browser caches its files for reuse. Your question and finance summary are not sent to OpenAI, Gemini, Groq or another inference API.</p>
       </Card>
 
       <Card className="space-y-3">
@@ -198,7 +198,7 @@ export function InsightsPage() {
         {modelStatus === "loading" && <ProgressBar value={modelProgress} label="Model download progress"/>}
         {modelError && <p role="status" className="text-xs text-[var(--warning)]">{modelError}</p>}
         {canDownload && <Button size="sm" variant="primary" onClick={startModel}><Download size={15}/> {modelStatus === "error" ? "Try downloading again" : "Download free AI model"}</Button>}
-        {modelStatus === "loading" && <p className="text-[11px] text-[var(--text-muted)]">First download may take a few minutes depending on your connection. The browser caches model files for later use.</p>}
+        {modelStatus === "loading" && <p className="text-[11px] text-[var(--text-muted)]">The first download uses your internet data. The browser caches model files for later use; clearing site data may require downloading them again.</p>}
       </Card>
 
       <Card padding="none" className="overflow-hidden">
@@ -240,7 +240,7 @@ export function InsightsPage() {
         <ul className="space-y-2">{verifiedFacts.slice(0, 7).map((fact, index) => <li key={index} className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]"><span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]"/>{fact}</li>)}</ul>
       </Card>
 
-      <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--text-muted)]"><WifiOff size={14} className="mt-0.5 shrink-0"/> The model files are downloaded from Hugging Face and cached in your browser. Your questions and finance records stay in this browser for AI processing. Supabase still stores and syncs your account records. AI explanations can be wrong; use the verified figures above for exact amounts.</p>
+      <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--text-muted)]"><WifiOff size={14} className="mt-0.5 shrink-0"/> The model files are downloaded from Hugging Face and cached in your browser. This uses internet data and your device's compute, but no paid inference API. Your questions and finance records stay in this browser for AI processing. Supabase still stores and syncs your account records. AI explanations can be wrong; use the verified figures above for exact amounts.</p>
     </div>
   );
 }
