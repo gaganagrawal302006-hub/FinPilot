@@ -57,7 +57,6 @@ export async function extractPdfText(file: File): Promise<ExtractedPdfText> {
 
   const loadingTask = pdfjsLib.getDocument({
     data: bytes,
-    isEvalSupported: false,
     useSystemFonts: true,
     stopAtErrors: true,
   });
