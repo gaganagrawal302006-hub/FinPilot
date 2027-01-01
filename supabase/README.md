@@ -1,12 +1,13 @@
-# FinPilot Supabase
+# Supabase
 
-Dedicated project:
-- Project ref: jmpegqihlrmcijppyrax
-- URL: https://jmpegqihlrmcijppyrax.supabase.co
-- Region: ap-south-1 (Mumbai)
+The FinPilot Supabase project is configured and the migrations are applied.
 
-Do not create another project or modify SemShare, PixErase, OmniPilot or any unrelated project.
+- Project ref: `jmpegqihlrmcijppyrax`
+- Region: `ap-south-1`
+- `finpilot_core_user_data`: profiles, transactions, commitments, budgets, savings goals, private receipt bucket and per-user RLS.
+- `finpilot_ai_usage_limits`: private AI request usage counters.
+- `money-coach` Edge Function: active, JWT verification enabled, OpenAI-backed.
 
-Keep ordered SQL migrations under supabase/migrations. Review migrations before applying. Enable and test RLS on every user-owned table. Keep Storage private with owner-only policies. Never put service-role keys or database passwords in browser variables. Do not commit .env files or real financial documents.
+See [../docs/SUPABASE_SETUP.md](../docs/SUPABASE_SETUP.md) for local setup, Auth URL configuration and the required `OPENAI_API_KEY` secret.
 
-The schema has not been applied yet. Use synthetic data during development and public demos.
+Never commit service-role keys or AI API keys. Never remove or reset existing user data to apply frontend changes.
