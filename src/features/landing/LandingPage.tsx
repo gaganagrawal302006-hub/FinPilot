@@ -66,7 +66,7 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: "01",
     title: "Record spending",
-    detail: "Add cash or UPI expenses in seconds, or preview a CSV statement.",
+    detail: "Add cash or UPI expenses in seconds, or import a CSV statement.",
   },
   {
     step: "02",
@@ -118,6 +118,7 @@ export function LandingPage() {
             aria-label="Landing navigation"
             className="hidden items-center gap-6 text-sm font-medium text-[var(--text-secondary)] md:flex"
           >
+            <a href="#home" className="transition-colors hover:text-[var(--text-primary)]">Home</a>
             <a
               href="#features"
               className="transition-colors hover:text-[var(--text-primary)]"
@@ -162,7 +163,7 @@ export function LandingPage() {
               Sign in
             </Link>
             <Link
-              to="/app/overview"
+              to="/signup"
               className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-contrast)] transition-colors hover:bg-[var(--primary-hover)]"
             >
               Get started
@@ -202,6 +203,7 @@ export function LandingPage() {
         {mobileMenuOpen && (
           <div className="border-t border-[var(--border)] bg-[var(--surface)] px-4 py-4 md:hidden">
             <div className="flex flex-col gap-3 text-sm font-medium">
+              <a href="#home" onClick={() => setMobileMenuOpen(false)} className="py-1 text-[var(--text-secondary)]">Home</a>
               <a
                 href="#features"
                 onClick={() => setMobileMenuOpen(false)}
@@ -231,7 +233,7 @@ export function LandingPage() {
                 Sign in
               </Link>
               <Link
-                to="/app/overview"
+                to="/signup"
                 onClick={() => setMobileMenuOpen(false)}
                 className="mt-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-[11px] bg-[var(--primary)] px-4 font-semibold text-[var(--primary-contrast)]"
               >
@@ -245,12 +247,12 @@ export function LandingPage() {
 
       <main>
         {/* Hero */}
-        <section className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 lg:pt-18 lg:pb-20">
+        <section id="home" className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 lg:pt-18 lg:pb-20">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-6">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone="emerald">Simple everyday budgeting</StatusBadge>
-                <StatusBadge tone="amber">Interactive Demo Preview</StatusBadge>
+                
               </div>
 
               <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
@@ -271,7 +273,7 @@ export function LandingPage() {
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
-                  to="/app/overview"
+                  to="/signup"
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-contrast)] shadow-sm transition-colors hover:bg-[var(--primary-hover)]"
                 >
                   Get started
@@ -286,94 +288,15 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Live Component Preview Card */}
-            <div className="lg:col-span-6">
-              <Card
-                padding="lg"
-                className="relative overflow-hidden border-[var(--border-strong)] bg-[var(--surface-raised)] shadow-[var(--shadow-lg)]"
-              >
-                <div className="flex items-center justify-between border-b border-[var(--border)] pb-3.5">
-                  <div>
-                    <p className="text-xs font-medium text-[var(--text-muted)]">
-                      Sample monthly snapshot
-                    </p>
-                    <p className="text-base font-semibold text-[var(--text-primary)]">
-                      Expected → Billed → Paid → Reconciled
-                    </p>
-                  </div>
-                  <StatusBadge tone="amber">Demo preview</StatusBadge>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      Spent this month
-                    </p>
-                    <p className="mt-1 text-xl font-semibold text-[var(--text-primary)] tabular-nums">
-                      ₹12,862
-                    </p>
-                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                      Includes ₹135 in cash entries
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      Left in budget
-                    </p>
-                    <p className="mt-1 text-xl font-semibold text-[var(--success)] tabular-nums">
-                      ₹3,338
-                    </p>
-                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                      Budget limit minus expenses
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--text-primary)]">
-                      Home broadband internet
-                    </span>
-                    <StatusBadge tone="amber">₹100 higher than expected</StatusBadge>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2 text-xs">
-                    <div>
-                      <span className="block text-[11px] text-[var(--text-secondary)]">
-                        Expected
-                      </span>
-                      <span className="font-semibold tabular-nums">₹999</span>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] text-[var(--text-secondary)]">
-                        Billed
-                      </span>
-                      <span className="font-semibold tabular-nums">₹1,099</span>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] text-[var(--text-secondary)]">
-                        Paid
-                      </span>
-                      <span className="font-semibold tabular-nums">₹1,099</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[var(--text-secondary)]">
-                      Groceries budget
-                    </span>
-                    <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                      ₹1,060 / ₹2,000
-                    </span>
-                  </div>
-                  <ProgressBar value={53} tone="primary" label="Groceries sample progress" />
-                  <div className="flex items-center justify-between pt-1 text-[11px] text-[var(--text-muted)]">
-                    <span>Tea stall · ₹20 · Cash (Manual entry)</span>
-                    <span>Auto ride · ₹80 · Cash</span>
-                  </div>
-                </div>
-              </Card>
+            <div className="relative flex min-h-[340px] flex-col items-center justify-center overflow-hidden rounded-[28px] border border-[var(--hero-border)] bg-[var(--hero-bg)] p-8 text-center lg:col-span-6">
+              <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-[var(--hero-glow)] blur-2xl"/>
+              <div className="absolute -bottom-16 -left-10 h-64 w-64 rounded-full bg-[var(--hero-glow)] blur-2xl"/>
+              <div className="relative grid h-56 w-56 place-items-center rounded-full bg-[var(--hero-glow)]">
+                <PiggyBank className="h-40 w-40 text-[var(--hero-pig)]" strokeWidth={1.1}/>
+                <span className="absolute right-7 top-8 h-3 w-3 rounded-full bg-[var(--hero-spark)] shadow-[0_0_22px_var(--hero-spark)]"/>
+              </div>
+              <h2 className="relative mt-5 text-xl font-semibold text-[var(--hero-text)]">A clearer picture of your money</h2>
+              <p className="relative mt-2 max-w-sm text-sm leading-relaxed text-[var(--hero-muted)]">Track what comes in, what goes out and what you want to save—without connecting your bank account.</p>
             </div>
           </div>
         </section>
@@ -490,7 +413,7 @@ export function LandingPage() {
                 </div>
                 <Link to="/app/transactions" className="block pt-1">
                   <Button variant="primary" className="w-full">
-                    Try recording an expense in the demo
+                    Start tracking your everyday spending
                   </Button>
                 </Link>
               </div>
@@ -545,8 +468,8 @@ export function LandingPage() {
                   Built on trust and clarity
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                  FinPilot is currently in its frontend demo milestone using
-                  synthetic sample records in browser memory.
+                  Your financial records are saved to your private FinPilot account.
+                  Access is protected by account-level database permissions.
                 </p>
               </div>
 
@@ -580,7 +503,7 @@ export function LandingPage() {
               <span className="text-sm font-semibold text-[var(--text-primary)]">
                 FinPilot
               </span>
-              <StatusBadge tone="amber">Frontend Demo</StatusBadge>
+              
             </div>
             <p className="mt-2 max-w-md text-xs text-[var(--text-secondary)]">
               Understand your money. Plan it better. Save smarter. Everyday
@@ -589,7 +512,7 @@ export function LandingPage() {
           </div>
 
           <div className="flex flex-wrap gap-4 text-xs font-medium text-[var(--text-secondary)]">
-            <Link to="/app/overview" className="hover:text-[var(--text-primary)]">
+            <Link to="/signup" className="hover:text-[var(--text-primary)]">
               Get started
             </Link>
             <Link to="/app/transactions" className="hover:text-[var(--text-primary)]">
@@ -599,7 +522,7 @@ export function LandingPage() {
               Help centre
             </Link>
             <Link to="/login" className="hover:text-[var(--text-primary)]">
-              Sign in preview
+              Sign in
             </Link>
           </div>
         </div>
