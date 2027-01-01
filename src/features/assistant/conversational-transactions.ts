@@ -56,7 +56,7 @@ function normaliseText(value: string): string {
 
 const EXPENSE_INTENT = /\b(spent|spend|expense|expenses|paid|pay|bought|purchase|purchased|debited|debit|kharch|kharcha|kharch kiya|kharida|kharide|diye|de diye|lag gaye|cost me)\b|(?:खर्च|खर्चा|खरीदा|खरीदी|खरीदे|भुगतान|चुकाया|पैसे दिए|खाया|पीया|पिया|पी)/i;
 const INCOME_INTENT = /\b(income|received|receive|got|earned|salary|stipend|allowance|credited|credit|refund|gift|kamaya|kamaye|mila|mili|aaye|aayi|paise mile|paisa aaya)\b|(?:कमाई|कमाया|कमाए|मिला|मिली|आया|आई|आयी|सैलरी|वेतन|जमा हुए|क्रेडिट हुआ)/i;
-const QUESTION_OR_INTENTION = /\b(how much|how many|should i|should we|can i|could i|would i|what if|planning to|plan to|want to|need to|budget for|can afford|afford|compare|forecast|predict|will i|kitna kharch|kitne paise)\b|(?:कितना खर्च|कितने पैसे|क्या मुझे|कैसे बचाऊँ|कितना बचा)/i;
+const QUESTION_OR_INTENTION = /\b(how much|how many|should i|should we|can i|could i|would i|what if|planning to|plan to|want to|need to|going to|will|tomorrow|next week|next month|later today|intend to|budget for|can afford|afford|compare|forecast|predict|will i|kitna kharch|kitne paise)\b|(?:कितना खर्च|कितने पैसे|क्या मुझे|कैसे बचाऊँ|कितना बचा|करूँगा|करूंगा|करेंगे|करूँगी|दूँगा|दूँगी|करना है|आने वाले)/i;
 const PAYMENT_METHODS: Array<[RegExp, PaymentMethod]> = [
   [/\b(upi|gpay|google pay|phonepe|paytm)\b|यूपीआई/i, "upi"],
   [/\b(cash|cash mein|cash me|nakad)\b|नकद|कैश/i, "cash"],
@@ -226,11 +226,12 @@ export function parseConversationalTransaction(
   const expense = EXPENSE_INTENT.test(text);
   const income = INCOME_INTENT.test(text);
   const hintedType = intentHint === "record_expense" ? "expense" : intentHint === "record_income" ? "income" : undefined;
-  const explicitIntent = intentHint === "question" || intentHint === "other"
+  const isQuestionOrPlan = QUESTION_OR_INTENTION.test(text);
+  const explicitIntent = isQuestionOrPlan || intentHint === "question" || intentHint === "other"
     ? false
     : hintedType !== undefined
       ? true
-      : expense !== income && !QUESTION_OR_INTENTION.test(text);
+      : expense !== income;
   const isPendingReply = Boolean(pending && intentHint !== "question" && !QUESTION_OR_INTENTION.test(text));
 
   if (explicitIntent || isPendingReply) {
