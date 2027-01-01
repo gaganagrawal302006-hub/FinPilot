@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { User } from "@supabase/supabase-js";
 import type {
   AppNotification,
   AppPreferences,
@@ -20,6 +21,13 @@ export interface QuickAddState {
 }
 
 export interface FinPilotContextValue {
+  user: User | null;
+  authReady: boolean;
+  dataReady: boolean;
+  dataError: string;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (name: string, email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
   transactions: Transaction[];
   commitments: Commitment[];
   reconciliationItems: ReconciliationItem[];
