@@ -31,17 +31,12 @@ function normalizeDate(raw: string | undefined): string | null {
 
   if (year < 1900 || year > 2200) return null;
   const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year
-    || date.getUTCMonth() !== month - 1
-    || date.getUTCDate() !== day
-  ) return null;
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
   return String(year) + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
 }
 
 function labelledDate(text: string, label: RegExp): string | null {
-  const match = text.match(label);
-  return normalizeDate(match?.[1]);
+  return normalizeDate(text.match(label)?.[1]);
 }
 
 function labelledAmount(text: string): number | null {
@@ -59,9 +54,9 @@ function labelledAmount(text: string): number | null {
   const lines = text.split(/\n+/);
   for (const pattern of patterns) {
     for (const line of lines) {
-      const match = line.match(pattern);
-      if (!match?.[1]) continue;
-      const amount = parseRupeesToPaise(match[1]);
+      const value = line.match(pattern)?.[1];
+      if (!value) continue;
+      const amount = parseRupeesToPaise(value);
       if (amount !== null && amount > 0) return amount;
     }
   }
@@ -74,19 +69,13 @@ function extractInvoiceNumber(text: string): string | null {
 }
 
 function extractMerchant(text: string): string | null {
-  return text.split(/\n+/)
-    .map((line) => line.trim())
-    .find((line) =>
-      line.length >= 2
-      && line.length <= 80
-      && !/^(invoice|bill|tax invoice|receipt|statement|date|due date|amount due|total due)/i.test(line),
-    ) ?? null;
+  return text.split(/\n+/).map((line) => line.trim()).find((line) =>
+    line.length >= 2
+    && line.length <= 80
+    && !/^(invoice|bill|tax invoice|receipt|statement|date|due date|amount due|total due)/i.test(line),
+  ) ?? null;
 }
 
-/**
- * Extracts only explicitly labelled bill fields from selectable PDF text.
- * It returns suggestions for user review; it never creates a bill itself.
- */
 export function parseBillDetailsFromText(rawText: string): ParsedBillDetails {
   const text = rawText.replace(/\r/g, "\n").replace(/[ \t]+/g, " ");
   const totalDueMinor = labelledAmount(text);
@@ -104,8 +93,6 @@ export function parseBillDetailsFromText(rawText: string): ParsedBillDetails {
     invoiceDate,
     dueDate,
     totalDueMinor,
-    confidence: totalDueMinor === null
-      ? "insufficient_data"
-      : dueDate === null ? "medium" : "high",
+    confidence: totalDueMinor === null ? "insufficient_data" : dueDate === null ? "medium" : "high",
   };
 }

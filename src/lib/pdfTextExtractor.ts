@@ -19,15 +19,12 @@ interface PositionedTextItem {
 function isPositionedTextItem(value: unknown): value is PositionedTextItem {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
-  return typeof item.str === "string"
-    && Array.isArray(item.transform)
-    && typeof item.width === "number";
+  return typeof item.str === "string" && Array.isArray(item.transform) && typeof item.width === "number";
 }
 
 function arrangePageText(items: unknown[]): string {
   const positioned = items.filter(isPositionedTextItem);
   const lines: Array<{ y: number; items: PositionedTextItem[] }> = [];
-
   for (const item of positioned) {
     const y = item.transform[5] ?? 0;
     let line = lines.find((candidate) => Math.abs(candidate.y - y) <= 2.5);
@@ -40,12 +37,11 @@ function arrangePageText(items: unknown[]): string {
 
   return lines
     .sort((a, b) => b.y - a.y)
-    .map((line) =>
-      line.items
-        .sort((a, b) => (a.transform[4] ?? 0) - (b.transform[4] ?? 0))
-        .map((item) => item.str.trim())
-        .filter(Boolean)
-        .join(" "),
+    .map((line) => line.items
+      .sort((a, b) => (a.transform[4] ?? 0) - (b.transform[4] ?? 0))
+      .map((item) => item.str.trim())
+      .filter(Boolean)
+      .join(" "),
     )
     .filter(Boolean)
     .join("\n");
@@ -68,9 +64,7 @@ export async function extractPdfText(file: File): Promise<ExtractedPdfText> {
 
   try {
     const document = await loadingTask.promise;
-    if (document.numPages > 100) {
-      throw new Error("This PDF has more than 100 pages. Split it into smaller files and try again.");
-    }
+    if (document.numPages > 100) throw new Error("This PDF has more than 100 pages. Split it into smaller files and try again.");
 
     const pages: string[] = [];
     let pagesWithText = 0;
@@ -89,12 +83,7 @@ export async function extractPdfText(file: File): Promise<ExtractedPdfText> {
       .join("\n\n")
       .slice(0, 500_000);
 
-    return {
-      pageCount: document.numPages,
-      pagesWithText,
-      text,
-      hasText: text.trim().length > 0,
-    };
+    return { pageCount: document.numPages, pagesWithText, text, hasText: text.trim().length > 0 };
   } finally {
     await loadingTask.destroy();
   }
