@@ -3,8 +3,8 @@ import test from "node:test";
 import {
   getMascotActionForTool,
   shouldShowPipCompanion,
-  parseRecentPipTopics,
 } from "../src/features/assistant/mascot-behavior.ts";
+import { parseRecentPipTopics } from "../src/features/assistant/recent-topics.ts";
 
 test("Pip counts money for spending, bill, budget and forecast questions", () => {
   for (const tool of ["monthly_overview", "category_comparison", "bill_tracker", "budget_monitor", "spending_forecast"]) {
