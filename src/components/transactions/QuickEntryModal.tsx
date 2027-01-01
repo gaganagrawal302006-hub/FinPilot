@@ -148,18 +148,6 @@ function QuickEntryDialogContent({
         note: parsed.data.note,
       });
 
-      if (receiptFile) {
-        addDocumentPreview({
-          name: receiptFile.name,
-          fileType: receiptFile.type || "application/octet-stream",
-          sizeBytes: receiptFile.size,
-          kind: "bill_or_receipt",
-          selectedDate: parsed.data.date,
-          category: parsed.data.category,
-          relatedTransactionId: created.id,
-          previewNote: "Selected locally for preview (not uploaded to server)",
-        });
-      }
 
       setActiveMonth(parsed.data.date.slice(0, 7));
       onClose();
