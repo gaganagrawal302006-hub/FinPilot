@@ -120,7 +120,7 @@ export function InsightsPage() {
       return;
     }
     pendingAnswerRef.current = { resolve, reject };
-    workerRef.current.postMessage({ type: "generate", question, prompt });
+    workerRef.current.postMessage({ type: "generate", prompt });
   });
 
   const ask = async (text: string) => {
