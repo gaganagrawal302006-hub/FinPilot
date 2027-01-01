@@ -53,7 +53,7 @@ function QuickEntryDialogContent({
   presetCategory?: string;
   onClose: () => void;
 }) {
-  const { addTransaction, setActiveMonth, addDocumentPreview } = useFinPilot();
+  const { addTransaction, setActiveMonth, uploadReceipt } = useFinPilot();
   const { pushToast } = useToast();
 
   const [tab, setTab] = useState<TransactionType>(defaultTab);
@@ -84,7 +84,7 @@ function QuickEntryDialogContent({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
 
@@ -123,6 +123,14 @@ function QuickEntryDialogContent({
         })`;
 
       const hasReceipt = Boolean(receiptFile);
+      let receiptPath: string | undefined;
+      if (receiptFile) {
+        try { receiptPath = await uploadReceipt(receiptFile); }
+        catch (cause) {
+          setErrors({ form: cause instanceof Error ? cause.message : "Receipt upload failed. You can remove the receipt and save the expense without it." });
+          return;
+        }
+      }
       const created = addTransaction({
         type: "expense",
         amountMinor,
@@ -136,6 +144,7 @@ function QuickEntryDialogContent({
         verificationStatus: hasReceipt ? "receipt_supported" : "user_entered",
         hasReceipt,
         receiptFileName: receiptFile?.name,
+        receiptPath,
         note: parsed.data.note,
       });
 
