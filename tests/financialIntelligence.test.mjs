@@ -4,6 +4,7 @@ import {
   detectRecurringPayments,
   detectSpendingAnomalies,
   forecastNextMonthExpenses,
+  projectSavingsGoals,
 } from "../src/lib/financial-intelligence.ts";
 
 function transaction(
@@ -148,4 +149,72 @@ test("does not produce an expense forecast from fewer than three months of recor
   assert.equal(forecast.baseForecastMinor, null);
   assert.equal(forecast.totalForecastMinor, null);
   assert.equal(forecast.confidence, "insufficient_data");
+});
+
+function goal(overrides = {}) {
+  return {
+    id: "goal-emergency",
+    name: "Emergency fund",
+    targetMinor: 3000000,
+    currentMinor: 1000000,
+    targetDate: "2027-03-31",
+    status: "active",
+    ...overrides,
+  };
+}
+
+function incomeTransaction(id, date, amountRupees) {
+  return {
+    ...transaction(id, date, amountRupees, "Salary", "Employer"),
+    type: "income",
+    category: "Salary",
+  };
+}
+
+test("projects a savings goal when recorded monthly surplus supports the required pace", () => {
+  const history = [];
+  for (const month of ["2026-10", "2026-11", "2026-12"]) {
+    history.push(incomeTransaction(`income-${month}`, `${month}-01`, 20000));
+    history.push(transaction(`spend-${month}`, `${month}-10`, 10000));
+  }
+
+  const [projection] = projectSavingsGoals([goal()], history, "2027-01");
+
+  assert.equal(projection.monthsRemaining, 3);
+  assert.equal(projection.remainingMinor, 2000000);
+  assert.equal(projection.requiredMonthlySavingMinor, 666667);
+  assert.equal(projection.averageMonthlySurplusMinor, 1000000);
+  assert.equal(projection.status, "on_track");
+});
+
+test("marks a savings goal at risk when required monthly saving exceeds recorded surplus", () => {
+  const history = [];
+  for (const month of ["2026-10", "2026-11", "2026-12"]) {
+    history.push(incomeTransaction(`income-${month}`, `${month}-01`, 20000));
+    history.push(transaction(`spend-${month}`, `${month}-10`, 10000));
+  }
+
+  const [projection] = projectSavingsGoals(
+    [goal({ targetMinor: 10000000, currentMinor: 0, targetDate: "2027-02-28" })],
+    history,
+    "2027-01",
+  );
+
+  assert.equal(projection.requiredMonthlySavingMinor, 5000000);
+  assert.equal(projection.status, "at_risk");
+});
+
+test("does not claim goal feasibility when fewer than three complete months are available", () => {
+  const history = [
+    incomeTransaction("income-nov", "2026-11-01", 20000),
+    transaction("spend-nov", "2026-11-10", 10000),
+    incomeTransaction("income-dec", "2026-12-01", 20000),
+    transaction("spend-dec", "2026-12-10", 10000),
+  ];
+
+  const [projection] = projectSavingsGoals([goal()], history, "2027-01");
+
+  assert.equal(projection.monthsObserved, 2);
+  assert.equal(projection.averageMonthlySurplusMinor, null);
+  assert.equal(projection.status, "insufficient_data");
 });
