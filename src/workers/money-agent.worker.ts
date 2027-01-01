@@ -1,6 +1,6 @@
 type WorkerRequest =
   | { type: "initialize" }
-  | { type: "generate"; question: string; prompt: string };
+  | { type: "generate"; prompt: string };
 
 type WorkerResponse =
   | { type: "progress"; status: string; progress?: number; file?: string }
