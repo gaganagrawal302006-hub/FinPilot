@@ -41,3 +41,8 @@ test("does not mistake common English words such as 'to' and 'me' for Hindi", ()
   assert.equal(detectPipLanguage("I want to add an expense to my budget"), "en");
   assert.equal(detectPipLanguage("Can you help me track my monthly spending?"), "en");
 });
+
+test("keeps ordinary Indian-English money wording in English", () => {
+  assert.equal(detectPipLanguage("I spent 45 rupees on tea"), "en");
+  assert.equal(detectPipLanguage("The monthly budget is looking good"), "en");
+});

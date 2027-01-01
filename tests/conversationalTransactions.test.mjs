@@ -156,3 +156,14 @@ test("does not record planned income as money already received", () => {
     "not-transaction",
   );
 });
+
+test("does not save questions about a completed transaction even with a model write hint", () => {
+  assert.equal(
+    parseConversationalTransaction("What did I spend ₹500 on tea?", null, "2027-01-01", "record_expense").kind,
+    "not-transaction",
+  );
+  assert.equal(
+    parseConversationalTransaction("Did I spend ₹500 on groceries?", null, "2027-01-01", "record_expense").kind,
+    "not-transaction",
+  );
+});
