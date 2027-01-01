@@ -56,3 +56,33 @@ test("flags possible duplicates without removing either transaction", () => {
   assert.equal(result.rows[0]?.possibleDuplicate, false);
   assert.equal(result.rows[1]?.possibleDuplicate, true);
 });
+
+
+test("treats a zero debit column as empty when the credit column has income", () => {
+  const result = parseBankStatementCsv(
+    "Date,Description,Debit,Credit\n2027-01-01,UPI-Refund-ACME,0.00,1500.00",
+    [],
+  );
+
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0]?.type, "income");
+  assert.equal(result.rows[0]?.amountMinor, 150000);
+});
+
+test("reads signed single-amount columns and keeps quoted commas in descriptions", () => {
+  const result = parseBankStatementCsv(
+    [
+      "\uFEFFDate,Description,Amount",
+      '2027-01-01,"Cafe, UPI purchase",35.00 DR',
+      "2027-01-02,Salary credited,1500.00 CR",
+    ].join("\n"),
+    [],
+  );
+
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.rows[0]?.description, "Cafe, UPI purchase");
+  assert.equal(result.rows[0]?.type, "expense");
+  assert.equal(result.rows[0]?.amountMinor, 3500);
+  assert.equal(result.rows[1]?.type, "income");
+  assert.equal(result.rows[1]?.amountMinor, 150000);
+});
