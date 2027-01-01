@@ -167,3 +167,32 @@ test("does not save questions about a completed transaction even with a model wr
     "not-transaction",
   );
 });
+
+
+test("does not treat an unrelated sentence as a missing transaction purpose", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  const result = parseConversationalTransaction("I like this song", pending, "2027-01-01");
+  assert.equal(result.kind, "needs-details");
+  if (result.kind === "needs-details") {
+    assert.equal(result.draft.amountMinor, 12000);
+    assert.equal(result.draft.description, undefined);
+    assert.equal(result.missing, "description");
+  }
+});
+
+test("does not treat a locally classified other message as a transaction detail", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  const result = parseConversationalTransaction("I like this song", pending, "2027-01-01", "other");
+  assert.equal(result.kind, "needs-details");
+  if (result.kind === "needs-details") assert.equal(result.draft.description, undefined);
+});
+
+test("still accepts a short purpose reply without the optional AI model", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  const result = parseConversationalTransaction("tea at Sharma Store", pending, "2027-01-01");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.description, "tea");
+    assert.equal(result.transaction.merchant, "Sharma Store");
+  }
+});
