@@ -45,6 +45,19 @@ Read [TEAM_HANDOFF.md](docs/TEAM_HANDOFF.md) before making changes.
 
 ## Local setup
 
-The setup commands will be finalized when the initial Vite application scaffold and package manager are committed.
+Package manager: **npm** (used as the single package manager with `package-lock.json`; Bun was not available in the bootstrap environment).
+
+```bash
+npm install
+npm run dev
+```
+
+Verification scripts:
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
 
 Never commit real environment files, API keys, bank data, personal statements, or service-role credentials. Use synthetic financial records for development and demos.
