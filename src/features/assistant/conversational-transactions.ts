@@ -21,6 +21,7 @@ type ParsedTransaction = Omit<Transaction, "id">;
 export type ConversationalTransactionResult =
   | { kind: "not-transaction" }
   | { kind: "cancelled" }
+  | { kind: "needs-clarification"; question: string }
   | {
       kind: "needs-details";
       draft: ConversationalTransactionDraft;
@@ -222,6 +223,10 @@ export function parseConversationalTransaction(
   }
 
   const language = detectPipLanguage(input);
+  const moneyValues = text.match(/(?:₹|rs\\.?|inr)\\s*[\\d,]+(?:\\.\\d{1,2})?|[\\d,]+(?:\\.\\d{1,2})?\\s*(?:k|thousand|lakh|lac|lakhs|lacs|rupees?|rupaye|रुपये|रुपए)\\b/gi) ?? [];
+  if (moneyValues.length > 1) {
+    return { kind: "needs-clarification", question: language === "hi" ? "मुझे एक से अधिक राशियाँ मिली हैं। कृपया एक बार में एक ही आय या खर्च बताएं, ताकि गलत एंट्री सेव न हो।" : "I found more than one amount. Please tell me one income or expense at a time so I do not save the wrong entry." };
+  }
   const expense = EXPENSE_INTENT.test(text);
   const income = INCOME_INTENT.test(text);
   const hintedType = intentHint === "record_expense" ? "expense" : intentHint === "record_income" ? "income" : undefined;
@@ -248,7 +253,7 @@ export function parseConversationalTransaction(
       ...(purpose.merchant ? { merchant: purpose.merchant } : {}),
       ...(purpose.note ? { note: purpose.note } : {}),
     };
-  } else if (pending && intentHint !== "question") {
+  } else if (pending && intentHint !== "question" && !QUESTION_OR_INTENTION.test(text)) {
     const amountMinor = extractAmount(text);
     const purpose = extractPurpose(text, pending.type);
     const description = purpose.description ?? (!pending.description && !amountMinor ? cleanDescription(text) : undefined);

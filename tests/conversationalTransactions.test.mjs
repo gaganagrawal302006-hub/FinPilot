@@ -92,3 +92,14 @@ test("cancels an incomplete transaction when the user says cancel", () => {
   const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
   assert.equal(parseConversationalTransaction("cancel", pending, "2027-01-01").kind, "cancelled");
 });
+
+test("does not merge an unrelated finance question into an unfinished transaction", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  assert.equal(parseConversationalTransaction("How much did I spend on food?", pending, "2027-01-01").kind, "not-transaction");
+});
+
+test("asks for clarification instead of silently taking only the first of multiple amounts", () => {
+  const result = parseConversationalTransaction("I spent ₹500 on food and ₹100 on transport", null, "2027-01-01");
+  assert.equal(result.kind, "needs-clarification");
+  assert.match(result.question, /one.*at a time/i);
+});
