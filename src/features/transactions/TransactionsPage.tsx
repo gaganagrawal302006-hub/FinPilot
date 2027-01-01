@@ -40,12 +40,6 @@ import type {
 
 type SortMode = "newest" | "oldest" | "highest" | "lowest";
 
-const QUICK_EXPENSE_SHORTCUTS = [
-  { label: "+ Food", category: "Food and drinks" },
-  { label: "+ Transport", category: "Transport" },
-  { label: "+ Groceries", category: "Groceries" },
-  { label: "+ Other", category: "Other" },
-];
 
 export function TransactionsPage() {
   const { id: routeTxId } = useParams<{ id?: string }>();
@@ -267,28 +261,6 @@ export function TransactionsPage() {
           </Button>
         </div>
       </section>
-
-      {/* One-tap Quick Expense Shortcuts */}
-      <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">
-            Quick cash entry:
-          </span>
-          {QUICK_EXPENSE_SHORTCUTS.map((shortcut) => (
-            <button
-              key={shortcut.category}
-              type="button"
-              onClick={() => openQuickAdd("expense", shortcut.category)}
-              className="rounded-full border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
-            >
-              {shortcut.label}
-            </button>
-          ))}
-        </div>
-        <span className="text-[11px] text-[var(--text-muted)]">
-          Tap any shortcut to log an amount in seconds
-        </span>
-      </Card>
 
       {/* Summary Strip */}
       <section
