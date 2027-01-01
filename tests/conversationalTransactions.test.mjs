@@ -103,3 +103,24 @@ test("asks for clarification instead of silently taking only the first of multip
   assert.equal(result.kind, "needs-clarification");
   assert.match(result.question, /one.*at a time/i);
 });
+
+test("recalculates the category after Pip asks what an expense was for", () => {
+  const first = parseConversationalTransaction("I spent ₹120", null, "2027-01-01");
+  assert.equal(first.kind, "needs-details");
+  if (first.kind !== "needs-details") return;
+  assert.equal(first.draft.category, "Other");
+  const second = parseConversationalTransaction("tea", first.draft, "2027-01-01");
+  assert.equal(second.kind, "ready");
+  assert.equal(second.transaction.category, "Food and drinks");
+});
+
+test("does not save an acknowledgement as the missing expense purpose", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  const result = parseConversationalTransaction("thanks", pending, "2027-01-01");
+  assert.equal(result.kind, "needs-details");
+  if (result.kind === "needs-details") assert.equal(result.missing, "description");
+});
+
+test("does not confuse a question comparing two possible budgets with a transaction entry", () => {
+  assert.equal(parseConversationalTransaction("Should I spend ₹500 or ₹1000 on groceries?", null, "2027-01-01").kind, "not-transaction");
+});

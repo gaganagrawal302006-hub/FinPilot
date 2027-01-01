@@ -223,12 +223,6 @@ export function parseConversationalTransaction(
   }
 
   const language = detectPipLanguage(input);
-  const rupeeAmounts = text.match(/₹\s*[\d,]+(?:\.\d{1,2})?/g) ?? [];
-  const labelledAmounts = text.match(/(?:rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?|[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs|rupees?|rupaye|रुपये|रुपए)\b/gi) ?? [];
-  const distinctAmountCount = rupeeAmounts.length + labelledAmounts.length;
-  if (distinctAmountCount > 1) {
-    return { kind: "needs-clarification", question: language === "hi" ? "मुझे एक से अधिक राशियाँ मिली हैं। कृपया एक बार में एक ही आय या खर्च बताएं, ताकि गलत एंट्री सेव न हो।" : "I found more than one amount. Please tell me one income or expense at a time so I do not save the wrong entry." };
-  }
   const expense = EXPENSE_INTENT.test(text);
   const income = INCOME_INTENT.test(text);
   const hintedType = intentHint === "record_expense" ? "expense" : intentHint === "record_income" ? "income" : undefined;
@@ -237,6 +231,24 @@ export function parseConversationalTransaction(
     : hintedType !== undefined
       ? true
       : expense !== income && !QUESTION_OR_INTENTION.test(text);
+  const isPendingReply = Boolean(pending && intentHint !== "question" && !QUESTION_OR_INTENTION.test(text));
+
+  if (explicitIntent || isPendingReply) {
+    const rupeeAmounts = text.match(/₹\s*[\d,]+(?:\.\d{1,2})?/g) ?? [];
+    const withoutRupeeAmounts = text.replace(/₹\s*[\d,]+(?:\.\d{1,2})?/g, " ");
+    const labelledAmounts = withoutRupeeAmounts.match(/(?:rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?|[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs|rupees?|rupaye|रुपये|रुपए)\b/gi) ?? [];
+    const dateFreeText = text
+      .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, " ")
+      .replace(/\b\d{1,2}[/-]\d{1,2}[/-]20\d{2}\b/g, " ");
+    const numericValues = dateFreeText.match(/\b\d[\d,]*(?:\.\d{1,2})?\b/g) ?? [];
+    const amountOccurrences = rupeeAmounts.length + labelledAmounts.length;
+    const multipleUnlabelledValues = amountOccurrences === 0
+      && numericValues.length > 1
+      && /\b(?:and|plus|aur)\b|और|तथा/i.test(text);
+    if (amountOccurrences > 1 || multipleUnlabelledValues) {
+      return { kind: "needs-clarification", question: language === "hi" ? "मुझे एक से अधिक राशियाँ मिली हैं। कृपया एक बार में एक ही आय या खर्च बताएं, ताकि गलत एंट्री सेव न हो।" : "I found more than one amount. Please tell me one income or expense at a time so I do not save the wrong entry." };
+    }
+  }
   let draft: ConversationalTransactionDraft;
 
   if (explicitIntent) {
@@ -255,14 +267,17 @@ export function parseConversationalTransaction(
       ...(purpose.merchant ? { merchant: purpose.merchant } : {}),
       ...(purpose.note ? { note: purpose.note } : {}),
     };
-  } else if (pending && intentHint !== "question" && !QUESTION_OR_INTENTION.test(text)) {
+  } else if (isPendingReply && pending) {
     const amountMinor = extractAmount(text);
+    const acknowledgement = /^(thanks|thank you|thx|ok|okay|yes|no|cool|done|got it|alright|धन्यवाद|ठीक है|हाँ|नहीं)$/i.test(text);
+    if (acknowledgement) return needsDetails(pending, language);
     const purpose = extractPurpose(text, pending.type);
     const description = purpose.description ?? (!pending.description && !amountMinor ? cleanDescription(text) : undefined);
     draft = {
       ...pending,
       ...(amountMinor ? { amountMinor } : {}),
       ...(description ? { description } : {}),
+      ...(purpose.description ? { category: getCategory(pending.type, text) } : {}),
       ...(purpose.merchant ? { merchant: purpose.merchant } : {}),
       ...(purpose.note ? { note: purpose.note } : {}),
       ...(/\b(today|aaj|yesterday|kal|day before yesterday)\b|आज|कल|परसों/i.test(text)
