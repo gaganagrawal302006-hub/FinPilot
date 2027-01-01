@@ -52,6 +52,28 @@ test("understands common Hinglish expense phrasing without guessing a payment me
   assert.equal(result.transaction.date, "2027-01-01");
 });
 
+test("handles common typos and imperfect English grammar without changing amount", () => {
+  const result = parseConversationalTransaction("I spnt 45 rupes on cofee", null, "2027-01-01");
+  assert.equal(result.kind, "ready");
+  assert.equal(result.transaction.type, "expense");
+  assert.equal(result.transaction.amountMinor, 4500);
+  assert.equal(result.transaction.category, "Food and drinks");
+});
+
+test("understands Hindi in Devanagari for a stated expense", () => {
+  const result = parseConversationalTransaction("आज मैंने ₹30 की चाय पी", null, "2027-01-01");
+  assert.equal(result.kind, "ready");
+  assert.equal(result.transaction.type, "expense");
+  assert.equal(result.transaction.amountMinor, 3000);
+  assert.equal(result.transaction.category, "Food and drinks");
+});
+
+test("asks for details instead of guessing when a statement is incomplete", () => {
+  const result = parseConversationalTransaction("I got some money yesterday", null, "2027-01-01");
+  assert.equal(result.kind, "needs-details");
+  assert.equal(result.missing, "amount-and-description");
+});
+
 test("uses yesterday as the local previous date", () => {
   const result = parseConversationalTransaction("I received ₹500 as a gift yesterday", null, "2027-01-01");
   assert.equal(result.kind, "ready");
@@ -63,6 +85,7 @@ test("uses yesterday as the local previous date", () => {
 test("does not convert finance questions into transaction writes", () => {
   assert.equal(parseConversationalTransaction("How much did I spend on food?", null, "2027-01-01").kind, "not-transaction");
   assert.equal(parseConversationalTransaction("Should I spend ₹500 on a new shirt?", null, "2027-01-01").kind, "not-transaction");
+  assert.equal(parseConversationalTransaction("मैंने इस महीने कितना खर्च किया?", null, "2027-01-01").kind, "not-transaction");
 });
 
 test("cancels an incomplete transaction when the user says cancel", () => {
