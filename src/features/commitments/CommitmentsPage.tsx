@@ -26,6 +26,7 @@ import {
   parseRupeesToPaise,
 } from "../../lib/formatters";
 import { commitmentSchema, EXPENSE_CATEGORIES } from "../../lib/validation";
+import { detectRecurringPayments } from "../../lib/financial-intelligence";
 import type {
   AmountMode,
   Commitment,
@@ -38,6 +39,7 @@ type TabFilter = "all" | CommitmentKind;
 
 export function CommitmentsPage() {
   const {
+    transactions,
     commitments,
     addCommitment,
     updateCommitment,
@@ -50,6 +52,7 @@ export function CommitmentsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Commitment | null>(null);
   const [historyItem, setHistoryItem] = useState<Commitment | null>(null);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(() => new Set());
 
   // Form fields
   const [name, setName] = useState("");
@@ -75,6 +78,52 @@ export function CommitmentsPage() {
         .reduce((sum, c) => sum + c.expectedAmountMinor, 0),
     [commitments]
   );
+
+  const recurringSuggestions = useMemo(() => {
+    return detectRecurringPayments(transactions).filter((candidate) => {
+      if (dismissedSuggestions.has(candidate.key)) return false;
+      if (!EXPENSE_CATEGORIES.includes(candidate.category as ExpenseCategory)) return false;
+      const candidateName = candidate.merchant.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      return !commitments.some((item) => {
+        if (item.status === "cancelled") return false;
+        return [item.name, item.merchant ?? ""].some((label) => {
+          const existingName = label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          return existingName.length >= 4
+            && (existingName === candidateName
+              || existingName.includes(candidateName)
+              || candidateName.includes(existingName));
+        });
+      });
+    });
+  }, [transactions, commitments, dismissedSuggestions]);
+
+  const addDetectedSuggestion = (candidate: ReturnType<typeof detectRecurringPayments>[number]) => {
+    const validCategory = EXPENSE_CATEGORIES.find((item) => item === candidate.category);
+    if (!validCategory) return;
+
+    addCommitment({
+      name: candidate.merchant,
+      kind: candidate.suggestedKind,
+      category: validCategory,
+      expectedAmountMinor: candidate.expectedAmountMinor,
+      amountMode: candidate.amountMode,
+      frequency: candidate.frequency,
+      nextDueDate: candidate.nextExpectedDate,
+      status: "active",
+      merchant: candidate.merchant,
+      note: `Suggested from ${candidate.occurrences} matching payments in your transaction history. You confirmed this recurring commitment.`,
+    });
+    setDismissedSuggestions((previous) => new Set(previous).add(candidate.key));
+    pushToast({
+      tone: "success",
+      title: "Recurring commitment added",
+      description: `${candidate.merchant} is now in your upcoming commitments. Check its due date and expected amount.`,
+    });
+  };
+
+  const dismissDetectedSuggestion = (key: string) => {
+    setDismissedSuggestions((previous) => new Set(previous).add(key));
+  };
 
   const openAddForm = () => {
     setEditingItem(null);
@@ -240,6 +289,40 @@ export function CommitmentsPage() {
           </strong>
         </p>
       </div>
+
+      {recurringSuggestions.length > 0 && (
+        <Card className="space-y-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Possible recurring payments found</h3>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              FinPilot found similar payments in your history. These are suggestions, not confirmed subscriptions. Review each one before adding it.
+            </p>
+          </div>
+          <div className="divide-y divide-[var(--border)]">
+            {recurringSuggestions.slice(0, 5).map((candidate) => (
+              <div key={candidate.key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{candidate.merchant}</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    {candidate.category} · {COMMITMENT_FREQUENCY_LABELS[candidate.frequency]} · {candidate.occurrences} matching payments
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Around {formatMoney(candidate.expectedAmountMinor)} · next expected {formatDisplayDate(candidate.nextExpectedDate, preferences.dateFormat)} · {candidate.confidence} confidence
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => dismissDetectedSuggestion(candidate.key)}>
+                    Not now
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => addDetectedSuggestion(candidate)}>
+                    Add {candidate.suggestedKind === "subscription" ? "subscription" : "commitment"}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Cards */}
       {filtered.length === 0 ? (
