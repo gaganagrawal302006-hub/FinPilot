@@ -124,3 +124,14 @@ test("does not save an acknowledgement as the missing expense purpose", () => {
 test("does not confuse a question comparing two possible budgets with a transaction entry", () => {
   assert.equal(parseConversationalTransaction("Should I spend ₹500 or ₹1000 on groceries?", null, "2027-01-01").kind, "not-transaction");
 });
+
+test("a model hint cannot turn an advice question into an automatic expense write", () => {
+  assert.equal(
+    parseConversationalTransaction("Should I spend ₹500 on a new shirt?", null, "2027-01-01", "record_expense").kind,
+    "not-transaction",
+  );
+  assert.equal(
+    parseConversationalTransaction("क्या मुझे ₹500 खर्च करना चाहिए?", null, "2027-01-01", "record_expense").kind,
+    "not-transaction",
+  );
+});

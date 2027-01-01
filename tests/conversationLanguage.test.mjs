@@ -36,3 +36,8 @@ test("rejects invalid JSON and unknown model intents without treating them as a 
   assert.equal(validateModelIntent('{"intent":"delete_all","tool":"monthly_overview"}'), null);
   assert.equal(validateModelIntent('{"intent":"record_expense","amount":999999,"tool":"monthly_overview"}'), null);
 });
+
+test("does not mistake common English words such as 'to' and 'me' for Hindi", () => {
+  assert.equal(detectPipLanguage("I want to add an expense to my budget"), "en");
+  assert.equal(detectPipLanguage("Can you help me track my monthly spending?"), "en");
+});
