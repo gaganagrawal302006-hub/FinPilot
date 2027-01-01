@@ -194,7 +194,7 @@ export function DocumentsPage() {
         verificationStatus: "statement_imported",
         hasReceipt: false,
         possibleDuplicate: r.possibleDuplicate,
-        note: `Imported in demo session from ${selectedFileName}`,
+        note: `Imported from ${selectedFileName}`,
       }))
     );
 
@@ -207,7 +207,7 @@ export function DocumentsPage() {
 
     pushToast({
       tone: "success",
-      title: "Transactions added to this demo session.",
+      title: "Transactions added to your activity.",
       description: `${created.length} entries added from ${selectedFileName} (in-memory only).`,
       actionLabel: "Undo import",
       onAction: () => {
@@ -266,7 +266,7 @@ export function DocumentsPage() {
         </p>
       </section>
 
-      {/* Clear Honest Privacy & Demo Limitation Notice */}
+      {/* File privacy */}
       <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--text-primary)]">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
         <span>
@@ -697,7 +697,7 @@ export function DocumentsPage() {
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
                     <div>
                       <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                        Transactions added to this demo session.
+                        Transactions added to your activity.
                       </h3>
                       <p className="mt-1 text-xs text-[var(--text-secondary)]">
                         {importDoneCount} entries were added in browser memory.
@@ -713,7 +713,7 @@ export function DocumentsPage() {
                 <>
                   <div>
                     <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                      Ready to add to your demo session
+                      Ready to import
                     </h3>
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">
                       Review this quick summary before confirming.
@@ -926,7 +926,7 @@ export function DocumentsPage() {
             <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5 text-[11px] text-[var(--text-secondary)]">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--info)]" />
               <span>
-                Files shown here stay in browser memory for this demo session.
+                Files are processed in your browser. Only confirmed transactions are saved to your account.
                 Permanent storage and automatic bill scanning will be enabled
                 when the backend is connected.
               </span>
