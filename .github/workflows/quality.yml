@@ -24,11 +24,11 @@ jobs:
           node-version: 24
       - name: Install dependencies and reconcile the lockfile
         run: npm install --no-audit --no-fund
+      - name: Run CSV import tests
+        run: npx --yes tsx@4.20.6 --test tests/*.test.mjs
       - name: Type-check
         run: npm run typecheck
       - name: Lint
         run: npm run lint
       - name: Build
         run: npm run build
-      - name: Run CSV import tests
-        run: npx --yes tsx@4.20.6 --test tests/*.test.mjs
