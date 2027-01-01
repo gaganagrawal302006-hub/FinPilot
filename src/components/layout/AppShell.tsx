@@ -11,7 +11,7 @@ import { APP_NAV_ITEMS, findNavMeta } from "./nav-config";
 export function AppShell({ children }: { children: ReactNode }) {
   const {
     user, signOut, dataError, preferences, toggleTheme, activeMonth, setActiveMonth,
-    availableMonths, globalSearch, setGlobalSearch, openQuickAdd,
+    availableMonths, globalSearch, setGlobalSearch,
   } = useFinPilot();
   const location = useLocation();
   const navigate = useNavigate();
