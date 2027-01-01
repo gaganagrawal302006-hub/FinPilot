@@ -122,16 +122,15 @@ function QuickEntryDialogContent({
             ?.label ?? "Cash"
         })`;
 
-      const hasReceipt = Boolean(receiptFile);
       let receiptPath: string | undefined;
       if (receiptFile) {
         try { receiptPath = await uploadReceipt(receiptFile); }
-        catch (cause) {
-          setErrors({ form: cause instanceof Error ? cause.message : "Receipt upload failed. You can remove the receipt and save the expense without it." });
-          return;
+        catch {
+          pushToast({ tone: "info", title: "Receipt not uploaded", description: "Your expense can still be saved without a receipt." });
         }
       }
-      const created = addTransaction({
+      const hasReceipt = Boolean(receiptPath);
+      addTransaction({
         type: "expense",
         amountMinor,
         currency: "INR",
@@ -143,7 +142,7 @@ function QuickEntryDialogContent({
         source: hasReceipt ? "receipt" : "manual",
         verificationStatus: hasReceipt ? "receipt_supported" : "user_entered",
         hasReceipt,
-        receiptFileName: receiptFile?.name,
+        receiptFileName: receiptPath ? receiptFile?.name : undefined,
         receiptPath,
         note: parsed.data.note,
       });
