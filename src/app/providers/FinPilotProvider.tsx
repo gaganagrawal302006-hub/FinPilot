@@ -14,7 +14,7 @@ const UI_PREFS_STORAGE_KEY = "finpilot_ui_prefs_v2";
 const DEFAULT_PREFERENCES: AppPreferences = {
   theme: "dark", sidebarCollapsed: false, currency: "INR", locale: "en-IN",
   dateFormat: "dd_mmm_yyyy", notificationsBills: true, notificationsBudgets: true,
-  onboardingCompleted: true, demoBannerDismissed: true, profileName: "", profileEmail: "",
+  onboardingCompleted: true, profileName: "", profileEmail: "",
 };
 
 function loadUiPreferences(): AppPreferences {
@@ -368,7 +368,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
       updateTransaction, deleteTransaction, restoreTransaction, removeTransactionsByIds, uploadReceipt,
       addCommitment, updateCommitment, setCommitmentStatus, updateReconciliationItem,
       resolveReconciliationStatus, upsertBudget, removeBudget, addGoal, updateGoal,
-      addDocumentPreview, removeDocumentPreview, markAllNotificationsRead, resetDemoDataset, clearForFreshStart,
+      addDocumentPreview, removeDocumentPreview, markAllNotificationsRead, clearForFreshStart,
     }}>
       {children}
     </FinPilotContext.Provider>
