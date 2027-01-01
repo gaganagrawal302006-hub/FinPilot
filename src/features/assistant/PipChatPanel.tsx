@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ArrowRight, Bot, Mic, Send, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowRight, Bot, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePipAssistant } from "./PipAssistantContext";
 import { PipMascot } from "./PipMascot";
@@ -7,7 +7,7 @@ import { PipMascot } from "./PipMascot";
 interface PipChatPanelProps { variant?: "home" | "drawer"; onClose?: () => void; }
 
 export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
-  const { messages, question, setQuestion, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, personalLink, modelStatus, modelProgress, modelStatusText, modelError, startLocalModel, mascotAction, motionKey, financialState } = usePipAssistant();
+  const { messages, question, setQuestion, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, personalLink, modelStatus, modelProgress, modelStatusText, modelError, startLocalModel, mascotAction, motionKey, financialState,voiceLanguage,setVoiceLanguage,voiceReplies,setVoiceReplies,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking } = usePipAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   const compact = variant === "drawer";
   useEffect(() => {
@@ -57,8 +57,14 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
           {modelStatus === "loading" ? <span className="text-[11px] text-[var(--text-secondary)]">{modelStatusText} · {modelProgress}%</span> : null}
           {modelError ? <span role="status" className="text-[11px] text-[var(--warning)]">{modelError}</span> : null}
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-soft)] px-2.5 py-2 text-[10px] font-medium text-[var(--text-muted)]"><Mic size={12}/> Voice · English + Hindi · coming soon</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={isListening?stopVoiceInput:startVoiceInput} disabled={!snapshotReady||loading} aria-pressed={isListening} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">{isListening?<MicOff size={14}/>:<Mic size={14}/>} {isListening?"Stop listening":"Speak to Pip"}</button>
+          <select aria-label="Voice input language" value={voiceLanguage} onChange={(event)=>setVoiceLanguage(event.target.value as "en"|"hi")} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-xs text-[var(--text-primary)]"><option value="en">English</option><option value="hi">हिन्दी</option></select>
+          <button type="button" onClick={()=>isSpeaking?stopSpeaking():setVoiceReplies(!voiceReplies)} aria-pressed={voiceReplies} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">{voiceReplies?<Volume2 size={14}/>:<VolumeX size={14}/>} {isSpeaking?"Stop voice":voiceReplies?"Voice replies on":"Voice replies off"}</button>
+        </div>
       </div>
+      {voiceError ? <p role="status" className="mt-2 text-xs text-[var(--warning)]">{voiceError}</p> : null}
+      <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">{voiceDisclosure} Voice transcripts stay in the input until you send them; FinPilot does not store audio.</p>
       {modelStatus === "loading" ? <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: modelProgress + "%" }}/></div> : null}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
         <p className="max-w-lg text-[10px] leading-relaxed text-[var(--text-muted)]">{isPersonal ? "Your answers use your signed-in records. The optional language model runs locally in your browser." : "This public preview uses fictional sample records. Sign in to ask about your own finances. No sample records are saved."}{" "}Only recent topic labels are stored to tune suggestions; question text is not saved.</p>
