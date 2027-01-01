@@ -8,6 +8,8 @@ import {
   type ExpenseForecast,
   type RecurringPaymentCandidate,
   type SpendingAnomaly,
+  projectSavingsGoals,
+  type SavingsGoalProjection,
 } from "./financial-intelligence";
 
 export interface MoneyAgentSnapshot {
@@ -47,6 +49,11 @@ export interface MoneyAgentSnapshot {
     remainingMinor: number;
     targetDate: string;
     progressPercent: number;
+    monthsRemaining: number;
+    requiredMonthlySavingMinor: number;
+    averageMonthlySurplusMinor: number | null;
+    monthsObserved: number;
+    feasibilityStatus: SavingsGoalProjection["status"];
   }>;
   monthlyTrend: Array<{ monthKey: string; spentMinor: number; incomeMinor: number }>;
   nextMonthEstimateMinor: number | null;
@@ -139,14 +146,25 @@ export function buildMoneyAgentSnapshot(
     })
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
-  const activeGoals = goals.filter((goal) => goal.status === "active").map((goal) => ({
-    name: goal.name,
-    savedMinor: goal.currentMinor,
-    targetMinor: goal.targetMinor,
-    remainingMinor: Math.max(0, goal.targetMinor - goal.currentMinor),
-    targetDate: goal.targetDate,
-    progressPercent: goal.targetMinor > 0 ? Math.min(100, Math.round((goal.currentMinor * 100) / goal.targetMinor)) : 0,
-  }));
+  const goalProjections = new Map(
+    projectSavingsGoals(goals, transactions, monthKey).map((projection) => [projection.goalId, projection]),
+  );
+  const activeGoals = goals.filter((goal) => goal.status === "active").map((goal) => {
+    const projection = goalProjections.get(goal.id);
+    return {
+      name: goal.name,
+      savedMinor: goal.currentMinor,
+      targetMinor: goal.targetMinor,
+      remainingMinor: Math.max(0, goal.targetMinor - goal.currentMinor),
+      targetDate: goal.targetDate,
+      progressPercent: goal.targetMinor > 0 ? Math.min(100, Math.round((goal.currentMinor * 100) / goal.targetMinor)) : 0,
+      monthsRemaining: projection?.monthsRemaining ?? 1,
+      requiredMonthlySavingMinor: projection?.requiredMonthlySavingMinor ?? 0,
+      averageMonthlySurplusMinor: projection?.averageMonthlySurplusMinor ?? null,
+      monthsObserved: projection?.monthsObserved ?? 0,
+      feasibilityStatus: projection?.status ?? "insufficient_data",
+    };
+  });
 
   const monthlyTrend = trendMonths.map((key) => ({ monthKey: key, ...totalsFor(transactions, key) }));
   const nextMonthEstimateMinor = expenseForecast.totalForecastMinor;
@@ -205,6 +223,11 @@ export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
 
   snapshot.goals.slice(0, 3).forEach((goal) => {
     facts.push(`${goal.name}: ${formatMoney(goal.savedMinor)} saved out of ${formatMoney(goal.targetMinor)} (${goal.progressPercent}%).`);
+    if (goal.feasibilityStatus === "insufficient_data") {
+      facts.push(`${goal.name}: not enough recorded cash-flow history yet to assess whether the target date is achievable.`);
+    } else {
+      facts.push(`${goal.name}: ${goal.feasibilityStatus.replace("_", " ")}. The target requires around ${formatMoney(goal.requiredMonthlySavingMinor)} per month for ${goal.monthsRemaining} months. Recorded average monthly surplus: ${goal.averageMonthlySurplusMinor === null ? "not available" : formatMoney(goal.averageMonthlySurplusMinor)}. This is a planning estimate, not an affordability guarantee.`);
+    }
   });
 
   snapshot.categories.filter((item) => item.nextMonthEstimateMinor !== null).forEach((item) => {
@@ -311,7 +334,7 @@ export function runMoneyAgentTool(
         : ["No budgets have been set for this month."];
     case "savings_planner":
       return snapshot.goals.length > 0
-        ? snapshot.goals.map((item) => `${item.name}: ${formatMoney(item.savedMinor)} saved of ${formatMoney(item.targetMinor)}, ${formatMoney(item.remainingMinor)} remaining.`)
+        ? snapshot.goals.map((item) => `${item.name}: ${formatMoney(item.savedMinor)} saved of ${formatMoney(item.targetMinor)}, ${formatMoney(item.remainingMinor)} remaining; required pace ${formatMoney(item.requiredMonthlySavingMinor)} per month; recorded surplus ${item.averageMonthlySurplusMinor === null ? "not available" : formatMoney(item.averageMonthlySurplusMinor)}; status ${item.feasibilityStatus}.`)
         : ["No active savings goals have been recorded yet."];
     case "category_comparison":
       return snapshot.categories.length > 0
@@ -413,7 +436,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   if (selectedTool === "savings_planner") {
     if (!snapshot.goals.length) return "You haven't created a savings goal yet. Add a goal and FinPilot will track the amount you've set aside.";
     return "Your savings goals:\n" + snapshot.goals.map((goal) =>
-      `• ${goal.name}: ${formatMoney(goal.savedMinor)} of ${formatMoney(goal.targetMinor)} (${goal.progressPercent}%). ${formatMoney(goal.remainingMinor)} left to reach it.`,
+      `• ${goal.name}: ${formatMoney(goal.savedMinor)} of ${formatMoney(goal.targetMinor)} (${goal.progressPercent}%). ${formatMoney(goal.remainingMinor)} left; target pace ${formatMoney(goal.requiredMonthlySavingMinor)} per month for ${goal.monthsRemaining} months; recorded surplus ${goal.averageMonthlySurplusMinor === null ? "not available" : formatMoney(goal.averageMonthlySurplusMinor)}; status ${goal.feasibilityStatus}.`,
     ).join("\n");
   }
 
