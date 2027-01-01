@@ -33,6 +33,9 @@ export interface MoneyAgentSnapshot {
     limitMinor: number;
     spentMinor: number;
     remainingMinor: number;
+    upcomingCommitmentsMinor: number;
+    committedMinor: number;
+    remainingAfterCommitmentsMinor: number;
   }>;
   bills: Array<{
     name: string;
@@ -121,13 +124,58 @@ export function buildMoneyAgentSnapshot(
   }).sort((a, b) => b.spentMinor - a.spentMinor);
 
   const monthBudgets = budgets.filter((budget) => budget.monthKey === monthKey);
+  const commitmentsDueThisMonth = commitments.filter((item) =>
+    item.status === "active" && item.nextDueDate.startsWith(monthKey),
+  );
+  const normaliseReference = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const commitmentAlreadyPaid = (commitment: Commitment) => {
+    const references = [commitment.name, commitment.merchant ?? ""]
+      .map(normaliseReference)
+      .filter((value) => value.length >= 4);
+    const toleranceMinor = Math.max(2_000, Math.round(commitment.expectedAmountMinor * 0.25));
+    return transactions.some((transaction) => {
+      if (
+        transaction.type !== "expense"
+        || transaction.date.slice(0, 7) !== monthKey
+        || transaction.category !== commitment.category
+        || transaction.possibleDuplicate
+      ) return false;
+      const transactionReferences = [
+        transaction.merchant ?? "",
+        transaction.description,
+      ].map(normaliseReference).filter((value) => value.length >= 4);
+      const identityMatches = references.some((reference) =>
+        transactionReferences.some((transactionReference) =>
+          reference === transactionReference
+          || reference.includes(transactionReference)
+          || transactionReference.includes(reference),
+        ),
+      );
+      return identityMatches
+        && Math.abs(transaction.amountMinor - commitment.expectedAmountMinor) <= toleranceMinor;
+    });
+  };
+  const unpaidCommitments = commitmentsDueThisMonth.filter((item) => !commitmentAlreadyPaid(item));
+  const upcomingByCategory = new Map<string, number>();
+  for (const commitment of unpaidCommitments) {
+    upcomingByCategory.set(
+      commitment.category,
+      (upcomingByCategory.get(commitment.category) ?? 0) + commitment.expectedAmountMinor,
+    );
+  }
+
   const budgetStatuses = monthBudgets.map((budget) => {
     const spentMinor = currentByCategory.get(budget.category) ?? 0;
+    const upcomingCommitmentsMinor = upcomingByCategory.get(budget.category) ?? 0;
+    const committedMinor = spentMinor + upcomingCommitmentsMinor;
     return {
       category: budget.category,
       limitMinor: budget.limitMinor,
       spentMinor,
       remainingMinor: budget.limitMinor - spentMinor,
+      upcomingCommitmentsMinor,
+      committedMinor,
+      remainingAfterCommitmentsMinor: budget.limitMinor - committedMinor,
     };
   });
 
@@ -210,8 +258,11 @@ export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
 
   const budgetOver = snapshot.budgets.filter((item) => item.remainingMinor < 0);
   const budgetClose = snapshot.budgets.filter((item) => item.remainingMinor >= 0 && item.limitMinor > 0 && item.spentMinor / item.limitMinor >= 0.8);
-  budgetOver.forEach((item) => facts.push(`${item.category} is over its spending limit by ${formatMoney(Math.abs(item.remainingMinor))}.`));
-  budgetClose.forEach((item) => facts.push(`${item.category} has used at least 80% of its spending limit; ${formatMoney(item.remainingMinor)} remains.`));
+  budgetOver.forEach((item) => facts.push(`${item.category} is over its spending limit by ${formatMoney(Math.abs(item.remainingMinor))} based on expenses already recorded.`));
+  budgetClose.forEach((item) => facts.push(`${item.category} has used at least 80% of its spending limit; ${formatMoney(item.remainingMinor)} remains before upcoming commitments.`));
+  snapshot.budgets.filter((item) => item.upcomingCommitmentsMinor > 0).forEach((item) => {
+    facts.push(`${item.category} budget: ${formatMoney(item.spentMinor)} already spent plus ${formatMoney(item.upcomingCommitmentsMinor)} in unpaid commitments due this month means ${formatMoney(item.committedMinor)} is committed; ${formatMoney(item.remainingAfterCommitmentsMinor)} remains after those commitments.`);
+  });
 
   snapshot.bills.slice(0, 3).forEach((bill) => {
     facts.push(`${bill.name}: expected ${formatMoney(bill.expectedMinor)}, next due ${bill.dueDate}.`);
@@ -330,7 +381,7 @@ export function runMoneyAgentTool(
         : ["No active bills or commitments have been recorded yet."];
     case "budget_monitor":
       return snapshot.budgets.length > 0
-        ? snapshot.budgets.map((item) => `${item.category}: ${formatMoney(item.spentMinor)} spent of ${formatMoney(item.limitMinor)}, ${formatMoney(Math.abs(item.remainingMinor))} ${item.remainingMinor >= 0 ? "remaining" : "over limit"}.`)
+        ? snapshot.budgets.map((item) => `${item.category}: ${formatMoney(item.spentMinor)} spent + ${formatMoney(item.upcomingCommitmentsMinor)} upcoming commitments = ${formatMoney(item.committedMinor)} committed of ${formatMoney(item.limitMinor)}; ${formatMoney(Math.abs(item.remainingAfterCommitmentsMinor))} ${item.remainingAfterCommitmentsMinor >= 0 ? "remaining after commitments" : "over budget after commitments"}.`)
         : ["No budgets have been set for this month."];
     case "savings_planner":
       return snapshot.goals.length > 0
@@ -428,8 +479,8 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
 
   if (selectedTool === "budget_monitor") {
     if (!snapshot.budgets.length) return "You haven't set any spending limits for this month. Add a limit for a category such as Groceries, Transport or Movies & events to track it here.";
-    return "Your spending limits:\n" + snapshot.budgets.map((item) =>
-      `• ${item.category}: ${formatMoney(item.spentMinor)} spent, ${formatMoney(Math.abs(item.remainingMinor))} ${item.remainingMinor >= 0 ? "left" : "over the limit"}.`,
+    return "Your spending limits, including upcoming commitments:\n" + snapshot.budgets.map((item) =>
+      `• ${item.category}: ${formatMoney(item.spentMinor)} already spent + ${formatMoney(item.upcomingCommitmentsMinor)} unpaid commitments = ${formatMoney(item.committedMinor)} committed of ${formatMoney(item.limitMinor)}. ${formatMoney(Math.abs(item.remainingAfterCommitmentsMinor))} ${item.remainingAfterCommitmentsMinor >= 0 ? "left after commitments" : "over the limit after commitments"}.`,
     ).join("\n");
   }
 
