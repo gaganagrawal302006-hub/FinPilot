@@ -521,3 +521,122 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   if (facts.length === 0) return "Add some income, expenses, bills or savings goals and I can help explain them.";
   return lines.join("\n\n");
 }
+
+export interface MonthlyReview {
+  monthKey: string;
+  title: string;
+  observations: string[];
+  actionItems: string[];
+}
+
+/**
+ * Turns verified calculations into concise observations and next steps.
+ * It describes patterns, never invents their causes or gives investment advice.
+ */
+export function buildMonthlyReview(snapshot: MoneyAgentSnapshot): MonthlyReview {
+  const observations: string[] = [];
+  const actionItems: string[] = [];
+
+  if (snapshot.spentMinor === 0 && snapshot.incomeMinor === 0) {
+    observations.push("No income or expenses have been recorded for this month yet.");
+    actionItems.push("Record a few everyday expenses and any income so FinPilot can build a useful picture.");
+  } else {
+    observations.push(
+      `Recorded income: ${formatMoney(snapshot.incomeMinor)}; recorded expenses: ${formatMoney(snapshot.spentMinor)}. The difference is not a bank balance.`,
+    );
+    const topCategory = snapshot.categories[0];
+    if (topCategory) {
+      observations.push(
+        `${topCategory.name} is the highest recorded spending category at ${formatMoney(topCategory.spentMinor)}.`,
+      );
+    }
+    if (snapshot.previousMonthHasRecords) {
+      const difference = snapshot.spentMinor - snapshot.previousSpentMinor;
+      observations.push(
+        `Total spending is ${formatMoney(Math.abs(difference))} ${difference > 0 ? "higher" : difference < 0 ? "lower" : "unchanged"} than ${snapshot.previousMonthKey}.`,
+      );
+    } else {
+      observations.push("There is not enough previous-month spending history for a fair comparison.");
+    }
+  }
+
+  for (const budget of snapshot.budgets) {
+    if (budget.remainingAfterCommitmentsMinor < 0) {
+      observations.push(
+        `${budget.category} is committed ${formatMoney(Math.abs(budget.remainingAfterCommitmentsMinor))} above its budget after including unpaid upcoming commitments.`,
+      );
+      actionItems.push(
+        `Review ${budget.category}: recorded spending and unpaid commitments exceed its limit by ${formatMoney(Math.abs(budget.remainingAfterCommitmentsMinor))}.`,
+      );
+    } else if (budget.upcomingCommitmentsMinor > 0) {
+      observations.push(
+        `${formatMoney(budget.upcomingCommitmentsMinor)} in unpaid ${budget.category.toLowerCase()} commitments is due this month.`,
+      );
+      actionItems.push(
+        `Keep ${formatMoney(budget.upcomingCommitmentsMinor)} available for upcoming ${budget.category.toLowerCase()} commitments.`,
+      );
+    }
+  }
+
+  for (const anomaly of snapshot.anomalies.slice(0, 3)) {
+    observations.push(
+      `${anomaly.title}: ${formatMoney(anomaly.amountMinor)} versus a historical baseline of ${formatMoney(anomaly.baselineMinor)}. The transaction records do not explain the cause.`,
+    );
+    actionItems.push(
+      `Review the ${anomaly.category.toLowerCase()} entry dated ${anomaly.date ?? "this month"} and confirm it is expected.`,
+    );
+  }
+
+  for (const recurring of snapshot.recurringPayments.slice(0, 3)) {
+    observations.push(
+      `Possible recurring payment: ${recurring.merchant}, around ${formatMoney(recurring.expectedAmountMinor)} ${recurring.frequency}; this has not been confirmed as a subscription or bill.`,
+    );
+    actionItems.push(
+      `Check whether ${recurring.merchant} is a subscription you still use, then confirm or dismiss it in Bills & recurring commitments.`,
+    );
+  }
+
+  for (const bill of snapshot.bills.slice(0, 3)) {
+    observations.push(
+      `${bill.name} is an active recorded commitment of ${formatMoney(bill.expectedMinor)}, next due ${bill.dueDate}.`,
+    );
+  }
+
+  for (const goal of snapshot.goals.slice(0, 3)) {
+    observations.push(
+      `${goal.name}: ${formatMoney(goal.savedMinor)} of ${formatMoney(goal.targetMinor)} saved; ${formatMoney(goal.remainingMinor)} remains.`,
+    );
+    if (goal.feasibilityStatus === "at_risk") {
+      actionItems.push(
+        `${goal.name} may miss its target date at the current recorded pace. The target requires about ${formatMoney(goal.requiredMonthlySavingMinor)} per month; review the deadline or contribution amount.`,
+      );
+    } else if (goal.feasibilityStatus === "insufficient_data") {
+      actionItems.push(
+        `Keep recording income and expenses for ${goal.name}; at least three completed months are needed to compare its saving pace with recorded surplus.`,
+      );
+    }
+  }
+
+  if (snapshot.expenseForecast.totalForecastMinor !== null) {
+    observations.push(
+      `Estimated spending for ${snapshot.expenseForecast.nextMonthKey}: ${formatMoney(snapshot.expenseForecast.totalForecastMinor)}, including ${formatMoney(snapshot.expenseForecast.scheduledCommitmentsMinor)} in known commitments. This is a forecast, not a guarantee.`,
+    );
+  } else {
+    observations.push(
+      `A next-month spending forecast is not ready: ${snapshot.expenseForecast.monthsObserved} months with recorded expenses are available; at least three are required.`,
+    );
+    actionItems.push("Continue recording expenses so FinPilot can build a more reliable spending forecast.");
+  }
+
+  const uniqueActions = [...new Set(actionItems)].slice(0, 7);
+  if (uniqueActions.length === 0) {
+    uniqueActions.push("Keep recording expenses and income, and review your upcoming commitments before making new spending plans.");
+  }
+
+  return {
+    monthKey: snapshot.monthKey,
+    title: `Your ${snapshot.monthKey} money review`,
+    observations: observations.slice(0, 10),
+    actionItems: uniqueActions,
+  };
+}
