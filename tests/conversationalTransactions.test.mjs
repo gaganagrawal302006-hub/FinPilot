@@ -196,3 +196,13 @@ test("still accepts a short purpose reply without the optional AI model", () => 
     assert.equal(result.transaction.merchant, "Sharma Store");
   }
 });
+
+test("keeps pending amount when the local model calls a short purpose reply a new expense", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  const result = parseConversationalTransaction("tea", pending, "2027-01-01", "record_expense");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.amountMinor, 12000);
+    assert.equal(result.transaction.description, "tea");
+  }
+});
