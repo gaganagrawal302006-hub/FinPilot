@@ -54,6 +54,7 @@ export interface FinPilotContextValue {
   toggleTheme: () => void;
 
   addTransaction: (tx: Omit<Transaction, "id">) => Transaction;
+  uploadReceipt: (file: File) => Promise<string>;
   addTransactionsBatch: (txs: Omit<Transaction, "id">[]) => Transaction[];
   updateTransaction: (id: string, patch: Partial<Transaction>) => void;
   deleteTransaction: (id: string) => Transaction | null;
@@ -84,7 +85,6 @@ export interface FinPilotContextValue {
   removeDocumentPreview: (id: string) => void;
 
   markAllNotificationsRead: () => void;
-  resetDemoDataset: () => void;
   clearForFreshStart: () => void;
 }
 
