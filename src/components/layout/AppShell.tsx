@@ -41,7 +41,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     notifications,
     markAllNotificationsRead,
     setOnboardingOpen,
-    resetDemoDataset,
   } = useFinPilot();
 
   const location = useLocation();
@@ -451,7 +450,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         onClick={() => setProfileOpen(false)}
                         className="block rounded-lg px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                       >
-                        Sign in preview
+                        Sign in
                       </Link>
                     </div>
                   </div>
