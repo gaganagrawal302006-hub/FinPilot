@@ -57,6 +57,7 @@ export interface Transaction {
   verificationStatus: VerificationStatus;
   hasReceipt: boolean;
   receiptFileName?: string;
+  receiptPath?: string;
   note?: string;
   possibleDuplicate?: boolean;
 }
@@ -169,7 +170,6 @@ export interface AppPreferences {
   notificationsBills: boolean;
   notificationsBudgets: boolean;
   onboardingCompleted: boolean;
-  demoBannerDismissed: boolean;
   profileName: string;
   profileEmail: string;
 }
