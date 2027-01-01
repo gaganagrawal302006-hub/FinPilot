@@ -70,7 +70,7 @@ export function InsightsPage() {
     {
       id: "msg-welcome",
       sender: "assistant",
-      text: "Hello! I'm the FinPilot Ask FinPilot. Ask a question below and I'll reply using simple numbers from your current demo session",
+      text: "Hi, I'm your FinPilot money guide. I can explain your spending, point out unusual changes, and help you plan for upcoming bills. Ask me a question.",
     },
   ]);
   const [questionInput, setQuestionInput] = useState("");
@@ -87,7 +87,7 @@ export function InsightsPage() {
       }
       return `In ${formatMonthLabel(
         activeMonth
-      )} (demo data), your highest category is ${top.category} at ${formatMoney(
+      )} your highest category is ${top.category} at ${formatMoney(
         top.amountMinor
       )} (${top.sharePercent}% of total spending across ${top.count} ${
         top.count === 1 ? "entry" : "entries"
@@ -258,7 +258,7 @@ export function InsightsPage() {
           )}
         </div>
 
-        {/* Section 2: Assistant Preview */}
+        {/* Section 2: Money guide */}
         <div className="space-y-4 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
