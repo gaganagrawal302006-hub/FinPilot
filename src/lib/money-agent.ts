@@ -404,7 +404,9 @@ export function buildMoneyAgentPrompt(question: string, snapshot: MoneyAgentSnap
   return [
     "You are FinPilot Money Guide, a specialist agent for everyday personal finance in India.",
     "Your role: explain the user's own recorded spending, compare categories, highlight bills and spending limits, and help with savings goals.",
-    "Use plain English and ₹ amounts. Be calm, respectful and practical. Never shame the user.",
+    "Reply in the same language as the question: English, Hindi or natural Hinglish. Use simple, respectful wording and ₹ amounts.",
+    "For general money-education questions, you may give broad and cautious budgeting guidance. Clearly keep it general; never claim it is based on the user’s records or invent personal figures.",
+    "For questions about the user’s own finances, use only the verified facts and structured summary below. Never invent transactions, dates, amounts, causes or financial history.",
     "Only explain facts present in the verified facts and structured summary below. Do not invent transactions, merchants, causes, prices, dates or amounts.",
     "Do not do arithmetic in your response. Reuse only the exact figures supplied below.",
     "Never claim groceries rose because vegetables became expensive. Never predict prices.",
@@ -425,6 +427,19 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   const q = question.toLowerCase();
   const facts = getVerifiedMoneyFacts(snapshot);
   const selectedTool = selectMoneyAgentTool(question);
+
+  if (/\\bwhat is (?:a )?budget\\b|budget meaning|what does budgeting mean/i.test(q)) {
+    return "A budget is a simple plan for the money you expect to receive and spend. It gives each important expense a limit, makes room for bills and savings, and helps you notice when a category is getting close to its limit.";
+  }
+  if (/how can i save more|how do i save more|saving tips|reduce my expenses|cut my spending|control my expenses|spend less|save money consistently/i.test(q)) {
+    return "Try these practical steps: record even small cash purchases, review recurring subscriptions, set a realistic limit for your largest flexible spending category, and plan for bills before making optional purchases. Start with one change you can maintain rather than trying to cut everything at once.";
+  }
+  if (/emergency fund|rainy day fund/i.test(q)) {
+    return "An emergency fund is money kept separate for essential, unexpected costs. Start by choosing a small, repeatable contribution, keep it accessible, and build it gradually. The right target depends on your essential expenses and circumstances, so I won’t guess a personal amount without your records.";
+  }
+  if (/what is a recurring payment|what are recurring payments|subscription meaning/i.test(q)) {
+    return "A recurring payment is a charge that repeats on a regular schedule, such as a monthly subscription, rent or an internet bill. Check the amount, frequency and next due date, and confirm whether you still need it before treating a detected pattern as an active bill.";
+  }
 
   if (selectedTool === "recurring_detector") {
     if (snapshot.recurringPayments.length === 0) {

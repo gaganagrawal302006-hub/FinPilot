@@ -19,6 +19,7 @@ import { BrandMark } from "../../components/ui/BrandMark";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
+import { AskFinny } from "./AskFinny";
 
 const FEATURE_CARDS = [
   {
@@ -287,6 +288,8 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        <AskFinny />
 
         {/* Features */}
         <section

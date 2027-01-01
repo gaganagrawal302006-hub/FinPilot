@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   selectMoneyAgentTool,
   buildMoneyAgentSnapshot,
+  buildFallbackMoneyAnswer,
   buildMonthlyReview,
 } from "../src/lib/money-agent.ts";
 
@@ -147,4 +148,15 @@ test("includes a monthly bill due this month even when its saved due date is in 
 
   assert.equal(snapshot.budgets[0]?.upcomingCommitmentsMinor, 1000000);
   assert.equal(snapshot.budgets[0]?.committedMinor, 1000000);
+});
+
+
+test("answers general budgeting questions without inventing personal financial data", () => {
+  const snapshot = buildMoneyAgentSnapshot([], [], [], [], "2027-01");
+  const budgetAnswer = buildFallbackMoneyAnswer("What is a budget?", snapshot);
+  const savingAnswer = buildFallbackMoneyAnswer("How can I save more consistently?", snapshot);
+
+  assert.match(budgetAnswer, /plan for the money/i);
+  assert.match(savingAnswer, /recurring subscriptions/i);
+  assert.doesNotMatch(savingAnswer, /₹\\s?\\d/);
 });
