@@ -37,8 +37,8 @@
 - shouldShowPipCompanion(pathname: string, authenticated: boolean, enabled: boolean): boolean
 
 - [x] Write behavior tests first and verify they fail against a stub implementation.
-- [ ] Implement the explicit action map and route visibility predicate.
-- [ ] Run npx tsx --test tests/pipMascotBehavior.test.mjs; expected all four tests pass.
+- [x] Implement the explicit action map and route visibility predicate.
+- [x] Run npx tsx --test tests/pipMascotBehavior.test.mjs; expected all four tests pass.
 
 ### Task 2: Shared assistant state
 

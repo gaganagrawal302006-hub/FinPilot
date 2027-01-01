@@ -3,6 +3,7 @@ import { Moon, ShieldCheck, Sun, Trash2 } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { useToast } from "../../components/feedback/ToastContext";
 import { Button } from "../../components/ui/Button";
+import { PipMascot } from "../assistant/PipMascot";
 import { Card } from "../../components/ui/Card";
 
 export function SettingsPage() {
@@ -36,6 +37,20 @@ export function SettingsPage() {
         <button type="button" onClick={() => { updatePreferences({ theme: "light" }); pushToast({ tone: "success", title: "Light appearance enabled" }); }} aria-pressed={preferences.theme === "light"} className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors ${preferences.theme === "light" ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "border-[var(--border)] bg-[var(--surface-soft)]"}`}><Sun size={20}/><span className="text-sm font-semibold">Light</span></button>
         <button type="button" onClick={() => { updatePreferences({ theme: "dark" }); pushToast({ tone: "success", title: "Dark appearance enabled" }); }} aria-pressed={preferences.theme === "dark"} className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors ${preferences.theme === "dark" ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "border-[var(--border)] bg-[var(--surface-soft)]"}`}><Moon size={20}/><span className="text-sm font-semibold">Dark</span></button>
       </div>
+    </Card>
+    <Card className="space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <PipMascot variant="avatar"/>
+          <div className="min-w-0"><h3 className="font-semibold">Pip companion</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Let Pip follow you across dashboard, activity, bills, budgets and other finance pages. The homepage mascot always remains visible.</p></div>
+        </div>
+        <button type="button" role="switch" aria-checked={preferences.showPipOnAppPages} aria-label="Show Pip on other pages"
+          onClick={() => updatePreferences({ showPipOnAppPages: !preferences.showPipOnAppPages })}
+          className={"relative h-7 w-12 shrink-0 rounded-full border transition-colors " + (preferences.showPipOnAppPages ? "border-[var(--primary)] bg-[var(--primary)]" : "border-[var(--border-strong)] bg-[var(--surface-hover)]")}>
+          <span className={"absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform " + (preferences.showPipOnAppPages ? "translate-x-[22px]" : "translate-x-0.5")}/>
+        </button>
+      </div>
+      <p className="text-xs text-[var(--text-muted)]">{preferences.showPipOnAppPages ? "Pip is available on your finance pages." : "Pip is hidden on finance pages; the homepage assistant remains available."}</p>
     </Card>
     <Card className="space-y-3">
       <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-[var(--success)]"/><h3 className="font-semibold">Privacy and security</h3></div>

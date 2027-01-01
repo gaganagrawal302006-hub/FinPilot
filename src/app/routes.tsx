@@ -18,6 +18,9 @@ import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
 import { ReconciliationPage } from "../features/reconciliation/ReconciliationPage";
 import { HelpPage } from "../features/help/HelpPage";
+import { PipAssistantProvider } from "../features/assistant/PipAssistantProvider";
+import { PipCompanion } from "../features/assistant/PipCompanion";
+import { shouldShowPipCompanion } from "../features/assistant/mascot-behavior";
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, authReady, dataReady } = useFinPilot();
@@ -30,9 +33,12 @@ function Protected({ children }: { children: ReactNode }) {
 export function AppRoutes() {
   const location = useLocation();
   const showWelcome = location.pathname === "/" || location.pathname === "/preview";
+  const { user, preferences } = useFinPilot();
+  const showPipCompanion = shouldShowPipCompanion(location.pathname, Boolean(user), preferences.showPipOnAppPages);
 
   return (
-    <>
+    <PipAssistantProvider>
+      <>
       {showWelcome ? <CinematicWelcome /> : null}
       <Routes>
       <Route path="/" element={<LandingPage/>}/>
@@ -57,6 +63,8 @@ export function AppRoutes() {
       <Route path="/app/help" element={<Protected><HelpPage/></Protected>}/>
       <Route path="*" element={<NotFoundScreen/>}/>
       </Routes>
-    </>
+      {showPipCompanion ? <PipCompanion/> : null}
+      </>
+    </PipAssistantProvider>
   );
 }

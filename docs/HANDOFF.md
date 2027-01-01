@@ -84,6 +84,14 @@ npm run build
 - Only recent topic labels are stored locally to personalise follow-up suggestions. Question text and finance records are not stored for this feature.
 - Voice interaction and English/Hindi spoken replies are planned but are not implemented yet.
 
+## Pip mascot and cross-page companion (2027-01-01)
+
+- Pip uses one shared Money Guide provider across the homepage and signed-in app pages; conversation state and the optional local model worker stay mounted as users move between finance routes.
+- The mascot's idle, note-counting, gold-coin toss, ledger-review and answer-celebration motions are driven by the selected deterministic Money Agent tool.
+- A browser preference controls whether the floating Pip companion appears on other app pages. The homepage mascot remains visible when that preference is off.
+- The companion opens the same assistant panel without navigating away. No new hosted AI provider, database migration or conversation-text persistence was added.
+- Reduced-motion preferences disable continuous and action animations.
+
 ## Remaining verification
 
 - Run typecheck, ESLint and production build on the local Windows checkout.

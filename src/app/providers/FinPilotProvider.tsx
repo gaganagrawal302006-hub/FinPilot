@@ -65,7 +65,7 @@ const UI_PREFS_STORAGE_KEY = "finpilot_ui_prefs_v2";
 const DEFAULT_PREFERENCES: AppPreferences = {
   theme: "dark", sidebarCollapsed: false, currency: "INR", locale: "en-IN",
   dateFormat: "dd_mmm_yyyy", notificationsBills: true, notificationsBudgets: true,
-  onboardingCompleted: true, profileName: "", profileEmail: "",
+  onboardingCompleted: true, profileName: "", profileEmail: "", showPipOnAppPages: true,
 };
 
 function loadUiPreferences(): AppPreferences {
@@ -249,6 +249,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
         theme: preferences.theme, sidebarCollapsed: preferences.sidebarCollapsed,
         dateFormat: preferences.dateFormat, notificationsBills: preferences.notificationsBills,
         notificationsBudgets: preferences.notificationsBudgets,
+        showPipOnAppPages: preferences.showPipOnAppPages,
       }));
     } catch { /* Browser privacy mode may block preferences storage. */ }
   }, [preferences]);

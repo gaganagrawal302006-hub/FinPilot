@@ -170,6 +170,7 @@ export interface AppPreferences {
   dateFormat: DateFormatPreference;
   notificationsBills: boolean;
   notificationsBudgets: boolean;
+  showPipOnAppPages: boolean;
   onboardingCompleted: boolean;
   profileName: string;
   profileEmail: string;
