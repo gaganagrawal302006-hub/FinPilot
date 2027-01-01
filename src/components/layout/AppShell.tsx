@@ -12,7 +12,6 @@ import {
   Menu,
   Moon,
   Plus,
-  RotateCcw,
   Search,
   Sun,
   User,
@@ -128,9 +127,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-base font-semibold tracking-tight text-[var(--text-primary)]">
                   FinPilot
-                </span>
-                <span className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-[var(--warning)]">
-                  DEMO
                 </span>
               </div>
             )}
@@ -253,7 +249,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {preferences.profileName}
                 </p>
                 <p className="truncate text-[11px] text-[var(--text-muted)]">
-                  Local browser session
+                  Personal workspace
                 </p>
               </div>
             )}
@@ -263,12 +259,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Persistent Discreet Demo Notice */}
-        <div className="no-print border-b border-[var(--border)] bg-[var(--surface-soft)] px-4 py-1.5 text-center text-[11px] text-[var(--text-secondary)]">
-          <span className="font-semibold text-[var(--warning)]">DEMO MODE</span>{" "}
-          — Sample data only. Changes are not synced to a secure account.
-        </div>
-
         {/* Topbar */}
         <header className="no-print sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm">
           <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
@@ -434,7 +424,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         {preferences.profileName}
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)]">
-                        Synthetic demo session
+                        Personal workspace
                       </p>
                     </div>
                     <div className="mt-1 space-y-0.5">
@@ -448,17 +438,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                       >
                         <Compass className="h-3.5 w-3.5" />
                         Welcome & quick tour
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          resetDemoDataset();
-                          setProfileOpen(false);
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        Reset demo data
                       </button>
                       <Link
                         to="/app/settings"
@@ -583,9 +562,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="space-y-4">
           <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5">
             <span className="text-xs font-medium text-[var(--text-secondary)]">
-              Session status
+              Your workspace
             </span>
-            <StatusBadge tone="amber">Demo mode</StatusBadge>
+            <StatusBadge tone="info">On this device</StatusBadge>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
