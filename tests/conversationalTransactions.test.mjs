@@ -135,3 +135,24 @@ test("a model hint cannot turn an advice question into an automatic expense writ
     "not-transaction",
   );
 });
+
+test("does not record planned future spending as an expense that already happened", () => {
+  assert.equal(
+    parseConversationalTransaction("I will spend ₹500 tomorrow on dinner", null, "2027-01-01").kind,
+    "not-transaction",
+  );
+});
+
+test("does not record a future Hindi expense statement as completed spending", () => {
+  assert.equal(
+    parseConversationalTransaction("कल ₹500 खर्च करूँगा", null, "2027-01-01").kind,
+    "not-transaction",
+  );
+});
+
+test("does not record planned income as money already received", () => {
+  assert.equal(
+    parseConversationalTransaction("I am going to receive ₹20,000 next month", null, "2027-01-01").kind,
+    "not-transaction",
+  );
+});
