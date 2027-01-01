@@ -81,6 +81,7 @@ Deno.serve(async (request: Request) => {
     spendingRecordedRupees: Math.round(spent / 100),
     estimatedDifferenceRupees: Math.round((received - spent) / 100),
     previousMonthSpendingRupees: Math.round(previousSpent / 100),
+    previousMonthHasData: previousSpent > 0,
     categories,
     upcomingBills: (billsResult.data ?? []).map((b) => ({
       name: b.name, expectedRupees: Math.round(Number(b.expected_amount_minor) / 100),
@@ -97,6 +98,7 @@ Deno.serve(async (request: Request) => {
   const prompt = `Review this person's everyday finances for India. Explain in simple, warm language, not accounting jargon. Use ₹ amounts and short bullets.
 Rules:
 - Use only the verified summary. Never invent merchants, reasons, habits, prices, amounts or dates.
+- Compare categories only when previousMonthHasData is true. If it is false, explain that there is not enough previous-month activity for a fair comparison.
 - If spending in a category rose vs last month, name the category and the exact recorded increase. Do not guess why.
 - For the "Movies & events" category, explain movie/event spending plainly. For "Groceries", explain grocery spending; do not claim vegetable prices changed without evidence.
 - Forecast next month only if at least two comparable months are available; label it a rough estimate and state the assumption.
