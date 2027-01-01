@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseConversationalTransaction } from "../src/features/assistant/conversational-transactions.ts";
+
+test("captures a natural-language cashless expense and its category", () => {
+  const result = parseConversationalTransaction("I spent ₹45 on tea via UPI", null, "2027-01-01");
+  assert.equal(result.kind, "ready");
+  assert.equal(result.transaction.type, "expense");
+  assert.equal(result.transaction.amountMinor, 4500);
+  assert.equal(result.transaction.description, "tea");
+  assert.equal(result.transaction.category, "Food and drinks");
+  assert.equal(result.transaction.paymentMethod, "upi");
+  assert.equal(result.transaction.date, "2027-01-01");
+  assert.equal(result.transaction.source, "manual");
+  assert.equal(result.transaction.verificationStatus, "user_entered");
+  assert.equal(result.transaction.hasReceipt, false);
+});
+
+test("asks what an expense was for when the amount is present but purpose is missing", () => {
+  const result = parseConversationalTransaction("I spent ₹120", null, "2027-01-01");
+  assert.equal(result.kind, "needs-details");
+  assert.equal(result.missing, "description");
+  assert.match(result.question, /what.*₹120.*for/i);
+  assert.equal(result.draft.amountMinor, 12000);
+});
+
+test("merges a purpose reply into the pending expense draft", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  const result = parseConversationalTransaction("tea at Sharma Store", pending, "2027-01-01");
+  assert.equal(result.kind, "ready");
+  assert.equal(result.transaction.description, "tea");
+  assert.equal(result.transaction.category, "Food and drinks");
+  assert.equal(result.transaction.merchant, "Sharma Store");
+});
+
+test("asks for an amount when the user reports income without one, then accepts the amount reply", () => {
+  const first = parseConversationalTransaction("My salary came today", null, "2027-01-01");
+  assert.equal(first.kind, "needs-details");
+  assert.equal(first.missing, "amount");
+  const second = parseConversationalTransaction("₹20,000", first.draft, "2027-01-01");
+  assert.equal(second.kind, "ready");
+  assert.equal(second.transaction.type, "income");
+  assert.equal(second.transaction.amountMinor, 2_000_000);
+  assert.equal(second.transaction.category, "Salary");
+});
+
+test("understands common Hinglish expense phrasing without guessing a payment method", () => {
+  const result = parseConversationalTransaction("Aaj ₹60 ka auto kharcha kiya", null, "2027-01-01");
+  assert.equal(result.kind, "ready");
+  assert.equal(result.transaction.category, "Transport");
+  assert.equal(result.transaction.paymentMethod, "other");
+  assert.equal(result.transaction.date, "2027-01-01");
+});
+
+test("uses yesterday as the local previous date", () => {
+  const result = parseConversationalTransaction("I received ₹500 as a gift yesterday", null, "2027-01-01");
+  assert.equal(result.kind, "ready");
+  assert.equal(result.transaction.type, "income");
+  assert.equal(result.transaction.category, "Gift");
+  assert.equal(result.transaction.date, "2026-12-31");
+});
+
+test("does not convert finance questions into transaction writes", () => {
+  assert.equal(parseConversationalTransaction("How much did I spend on food?", null, "2027-01-01").kind, "not-transaction");
+  assert.equal(parseConversationalTransaction("Should I spend ₹500 on a new shirt?", null, "2027-01-01").kind, "not-transaction");
+});
+
+test("cancels an incomplete transaction when the user says cancel", () => {
+  const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
+  assert.equal(parseConversationalTransaction("cancel", pending, "2027-01-01").kind, "cancelled");
+});
