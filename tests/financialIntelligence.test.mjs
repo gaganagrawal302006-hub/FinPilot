@@ -7,12 +7,12 @@ import {
 } from "../src/lib/financial-intelligence.ts";
 
 function transaction(
-  id: string,
-  date: string,
-  amountRupees: number,
+  id,
+  date,
+  amountRupees,
   category = "Groceries",
   merchant = "Local Store",
-): Transaction {
+) {
   return {
     id,
     type: "expense",
@@ -29,7 +29,7 @@ function transaction(
   };
 }
 
-function commitment(overrides: Partial<Commitment> = {}): Commitment {
+function commitment(overrides = {}) {
   return {
     id: "commitment-netflix",
     name: "Netflix",
