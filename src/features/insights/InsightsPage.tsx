@@ -135,6 +135,7 @@ export function InsightsPage() {
       id: crypto.randomUUID(), role: "user", text: prompt, source: "verified-rules",
     }]);
 
+    const selectedTool = moneyAgentToolLabel(selectMoneyAgentTool(prompt));
     const verifiedAnswer = buildFallbackMoneyAnswer(prompt, snapshot);
     try {
       if (modelStatus === "ready") {
@@ -152,7 +153,7 @@ export function InsightsPage() {
       setModelError(reason);
       setModelStatus("error");
       setMessages((previous) => [...previous, {
-        id: crypto.randomUUID(), role: "assistant", text: verifiedAnswer, source: "verified-rules",
+        id: crypto.randomUUID(), role: "assistant", text: verifiedAnswer, source: "verified-rules", tool: selectedTool,
       }]);
     } finally {
       setLoading(false);
