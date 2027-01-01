@@ -50,8 +50,8 @@ const HELP_TOPICS: readonly HelpTopic[] = [
     linkTo: "/app/reconciliation",
   },
   {
-    title: "Which features are demo-only right now",
-    body: "Everything you see uses synthetic sample data stored in browser memory. Real user accounts, cloud receipt storage, automatic PDF scanning, and live AI chat replies will connect in the upcoming backend milestones.",
+    title: "Which features need extra setup",
+    body: "Your account records are stored securely in Supabase. AI insights need an OpenAI API key configured by the FinPilot administrator. Automatic bank connections and invoice scanning are not currently available.",
   },
 ];
 
