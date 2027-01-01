@@ -32,6 +32,8 @@ export function GoalsPage() {
   const [targetDate, setTargetDate] = useState(getTodayIsoDate());
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [pendingGoalActionId, setPendingGoalActionId] = useState<string | null>(null);
 
   const visibleGoals = useMemo(
     () =>
@@ -65,15 +67,12 @@ export function GoalsPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setErrors({});
     const parsed = goalSchema.safeParse({
-      name,
-      targetText,
-      currentText,
-      targetDate,
-      note: note || undefined,
+      name, targetText, currentText, targetDate, note: note || undefined,
     });
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -86,56 +85,67 @@ export function GoalsPage() {
     }
 
     const targetMinor = parseRupeesToPaise(parsed.data.targetText);
-    const currentMinor =
-      parsed.data.currentText === "0" || parsed.data.currentText === "0.00"
-        ? 0
-        : parseRupeesToPaise(parsed.data.currentText);
-
+    const currentMinor = parsed.data.currentText === "0" || parsed.data.currentText === "0.00"
+      ? 0
+      : parseRupeesToPaise(parsed.data.currentText);
     if (targetMinor === null || currentMinor === null) {
       setErrors({ targetText: "Check the amounts you entered." });
       return;
     }
 
-    if (editingGoal) {
-      updateGoal(editingGoal.id, {
-        name: parsed.data.name,
-        targetMinor,
-        currentMinor,
-        targetDate: parsed.data.targetDate,
-        note: parsed.data.note,
-      });
-      pushToast({
-        tone: "success",
-        title: "Savings goal updated",
-        description: `${parsed.data.name} updated in your savings tracker.`,
-      });
-    } else {
-      addGoal({
-        name: parsed.data.name,
-        targetMinor,
-        currentMinor,
-        targetDate: parsed.data.targetDate,
-        status: "active",
-        note: parsed.data.note,
-      });
-      pushToast({
-        tone: "success",
-        title: "Savings goal created",
-        description: `${parsed.data.name} (${formatMoney(targetMinor)}) added.`,
-      });
+    setIsSaving(true);
+    try {
+      if (editingGoal) {
+        await updateGoal(editingGoal.id, {
+          name: parsed.data.name, targetMinor, currentMinor,
+          targetDate: parsed.data.targetDate, note: parsed.data.note,
+        });
+        pushToast({ tone: "success", title: "Savings goal updated", description: `${parsed.data.name} updated in your savings tracker.` });
+      } else {
+        await addGoal({
+          name: parsed.data.name, targetMinor, currentMinor,
+          targetDate: parsed.data.targetDate, status: "active", note: parsed.data.note,
+        });
+        pushToast({ tone: "success", title: "Savings goal created", description: `${parsed.data.name} (${formatMoney(targetMinor)}) added.` });
+      }
+      setModalOpen(false);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "FinPilot could not save this savings goal.";
+      setErrors((current) => ({ ...current, form: message }));
+      pushToast({ tone: "error", title: "Savings goal not saved", description: message });
+    } finally {
+      setIsSaving(false);
     }
-    setModalOpen(false);
   };
 
-  const handleQuickProgress = (g: SavingsGoal, addMinor: number) => {
-    const nextMinor = g.currentMinor + addMinor;
-    updateGoal(g.id, { currentMinor: nextMinor });
-    pushToast({
-      tone: "success",
-      title: `Goal progress updated (+${formatMoney(addMinor)})`,
-      description:
-        "Savings progress updated. No money was moved in any bank account.",
-    });
+  const handleQuickProgress = async (goal: SavingsGoal, addMinor: number) => {
+    if (pendingGoalActionId) return;
+    setPendingGoalActionId(goal.id);
+    try {
+      await updateGoal(goal.id, { currentMinor: goal.currentMinor + addMinor });
+      pushToast({
+        tone: "success",
+        title: `Goal progress updated (+${formatMoney(addMinor)})`,
+        description: "Savings progress updated. No money was moved in any bank account.",
+      });
+    } catch (cause) {
+      pushToast({ tone: "error", title: "Goal progress not updated", description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setPendingGoalActionId(null);
+    }
+  };
+
+  const handleGoalStatus = async (goal: SavingsGoal, nextStatus: SavingsGoal["status"]) => {
+    if (pendingGoalActionId) return;
+    setPendingGoalActionId(goal.id);
+    try {
+      await updateGoal(goal.id, { status: nextStatus });
+      pushToast({ tone: "success", title: nextStatus === "archived" ? `${goal.name} archived` : `${goal.name} restored` });
+    } catch (cause) {
+      pushToast({ tone: "error", title: "Goal not updated", description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setPendingGoalActionId(null);
+    }
   };
 
   return (
@@ -260,7 +270,10 @@ export function GoalsPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => handleQuickProgress(g, 50000)}
+                      loading={pendingGoalActionId === g.id}
+                      loadingLabel="Updating…"
+                      disabled={Boolean(pendingGoalActionId)}
+                      onClick={() => void handleQuickProgress(g, 50000)}
                     >
                       + ₹500
                     </Button>
@@ -273,18 +286,10 @@ export function GoalsPage() {
                     variant="ghost"
                     size="sm"
                     className="ml-auto"
-                    onClick={() => {
-                      const nextStatus =
-                        g.status === "active" ? "archived" : "active";
-                      updateGoal(g.id, { status: nextStatus });
-                      pushToast({
-                        tone: "info",
-                        title:
-                          nextStatus === "archived"
-                            ? `${g.name} archived`
-                            : `${g.name} restored`,
-                      });
-                    }}
+                    loading={pendingGoalActionId === g.id}
+                    loadingLabel="Updating…"
+                    disabled={Boolean(pendingGoalActionId)}
+                    onClick={() => void handleGoalStatus(g, g.status === "active" ? "archived" : "active")}
                   >
                     {g.status === "active" ? (
                       <>
@@ -312,6 +317,7 @@ export function GoalsPage() {
         subtitle="Keep track of what you're putting aside. FinPilot does not move or hold your money."
       >
         <form onSubmit={handleSave} className="space-y-4">
+          {errors.form && <p role="alert" className="rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]">{errors.form}</p>}
           <Field
             label="Goal name"
             placeholder="e.g., Laptop, Emergency savings, Travel"
@@ -352,10 +358,10 @@ export function GoalsPage() {
             onChange={(e) => setNote(e.target.value)}
           />
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
+            <Button variant="ghost" disabled={isSaving} onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" loading={isSaving} loadingLabel="Saving goal…">
               {editingGoal ? "Save goal" : "Create goal"}
             </Button>
           </div>

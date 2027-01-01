@@ -40,6 +40,8 @@ export function BudgetsPage() {
   const [category, setCategory] = useState<string>("Food and drinks");
   const [amountText, setAmountText] = useState("");
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [removingBudgetId, setRemovingBudgetId] = useState<string | null>(null);
 
   const summary = useMemo(
     () =>
@@ -93,28 +95,44 @@ export function BudgetsPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setError("");
     const parsed = budgetSchema.safeParse({ category, amountText });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check your budget limit.");
-      return;
-    }
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check your budget limit."); return; }
     const minor = parseRupeesToPaise(parsed.data.amountText);
-    if (minor === null) {
-      setError("Enter a valid positive amount.");
-      return;
+    if (minor === null) { setError("Enter a valid positive amount."); return; }
+
+    setIsSaving(true);
+    try {
+      await upsertBudget(parsed.data.category, minor, activeMonth);
+      setModalOpen(false);
+      pushToast({
+        tone: "success",
+        title: editingBudget ? "Budget updated" : "Budget added",
+        description: `${parsed.data.category} limit set to ${formatMoney(minor)} for ${formatMonthLabel(activeMonth)}.`,
+      });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "FinPilot could not save this budget.";
+      setError(message);
+      pushToast({ tone: "error", title: "Budget not saved", description: message });
+    } finally {
+      setIsSaving(false);
     }
-    upsertBudget(parsed.data.category, minor, activeMonth);
-    setModalOpen(false);
-    pushToast({
-      tone: "success",
-      title: editingBudget ? "Budget updated" : "Budget added",
-      description: `${parsed.data.category} limit set to ${formatMoney(
-        minor
-      )} for ${formatMonthLabel(activeMonth)}.`,
-    });
+  };
+
+  const handleRemove = async (budget: Budget) => {
+    if (removingBudgetId) return;
+    setRemovingBudgetId(budget.id);
+    try {
+      await removeBudget(budget.id);
+      pushToast({ tone: "success", title: `${budget.category} budget removed` });
+    } catch (cause) {
+      pushToast({ tone: "error", title: "Budget not removed", description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setRemovingBudgetId(null);
+    }
   };
 
   return (
@@ -301,13 +319,10 @@ export function BudgetsPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => {
-                      removeBudget(budget.id);
-                      pushToast({
-                        tone: "info",
-                        title: `${budget.category} budget removed`,
-                      });
-                    }}
+                    loading={removingBudgetId === budget.id}
+                    loadingLabel="Removing…"
+                    disabled={Boolean(removingBudgetId)}
+                    onClick={() => void handleRemove(budget)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Remove
@@ -349,10 +364,10 @@ export function BudgetsPage() {
           />
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
+            <Button variant="ghost" disabled={isSaving} onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" loading={isSaving} loadingLabel="Saving limit…">
               {editingBudget ? "Save limit" : "Add budget"}
             </Button>
           </div>

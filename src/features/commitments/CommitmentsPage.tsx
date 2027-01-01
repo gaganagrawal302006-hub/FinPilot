@@ -53,6 +53,9 @@ export function CommitmentsPage() {
   const [editingItem, setEditingItem] = useState<Commitment | null>(null);
   const [historyItem, setHistoryItem] = useState<Commitment | null>(null);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(() => new Set());
+  const [isSaving, setIsSaving] = useState(false);
+  const [savingSuggestionKey, setSavingSuggestionKey] = useState<string | null>(null);
+  const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
 
   // Form fields
   const [name, setName] = useState("");
@@ -97,32 +100,59 @@ export function CommitmentsPage() {
     });
   }, [transactions, commitments, dismissedSuggestions]);
 
-  const addDetectedSuggestion = (candidate: ReturnType<typeof detectRecurringPayments>[number]) => {
+  const addDetectedSuggestion = async (candidate: ReturnType<typeof detectRecurringPayments>[number]) => {
     const validCategory = EXPENSE_CATEGORIES.find((item) => item === candidate.category);
-    if (!validCategory) return;
-
-    addCommitment({
-      name: candidate.merchant,
-      kind: candidate.suggestedKind,
-      category: validCategory,
-      expectedAmountMinor: candidate.expectedAmountMinor,
-      amountMode: candidate.amountMode,
-      frequency: candidate.frequency,
-      nextDueDate: candidate.nextExpectedDate,
-      status: "active",
-      merchant: candidate.merchant,
-      note: `Suggested from ${candidate.occurrences} matching payments in your transaction history. You confirmed this recurring commitment.`,
-    });
-    setDismissedSuggestions((previous) => new Set(previous).add(candidate.key));
-    pushToast({
-      tone: "success",
-      title: "Recurring commitment added",
-      description: `${candidate.merchant} is now in your upcoming commitments. Check its due date and expected amount.`,
-    });
+    if (!validCategory || savingSuggestionKey) return;
+    setSavingSuggestionKey(candidate.key);
+    try {
+      await addCommitment({
+        name: candidate.merchant,
+        kind: candidate.suggestedKind,
+        category: validCategory,
+        expectedAmountMinor: candidate.expectedAmountMinor,
+        amountMode: candidate.amountMode,
+        frequency: candidate.frequency,
+        nextDueDate: candidate.nextExpectedDate,
+        status: "active",
+        merchant: candidate.merchant,
+        note: `Suggested from ${candidate.occurrences} matching payments in your transaction history. You confirmed this recurring commitment.`,
+      });
+      setDismissedSuggestions((previous) => new Set(previous).add(candidate.key));
+      pushToast({
+        tone: "success",
+        title: "Recurring commitment added",
+        description: `${candidate.merchant} is now in your upcoming commitments. Check its due date and expected amount.`,
+      });
+    } catch (cause) {
+      pushToast({
+        tone: "error",
+        title: "Could not add this commitment",
+        description: cause instanceof Error ? cause.message : "Please try again.",
+      });
+    } finally {
+      setSavingSuggestionKey(null);
+    }
   };
 
   const dismissDetectedSuggestion = (key: string) => {
     setDismissedSuggestions((previous) => new Set(previous).add(key));
+    pushToast({ tone: "info", title: "Suggestion hidden", description: "You can still add this bill manually later." });
+  };
+
+  const handleCommitmentStatus = async (item: Commitment, status: Commitment["status"]) => {
+    if (savingStatusId) return;
+    setSavingStatusId(item.id);
+    try {
+      await setCommitmentStatus(item.id, status);
+      pushToast({
+        tone: status === "cancelled" ? "warning" : "success",
+        title: status === "paused" ? `${item.name} paused` : status === "active" ? `${item.name} resumed` : `${item.name} cancelled`,
+      });
+    } catch (cause) {
+      pushToast({ tone: "error", title: "Bill not updated", description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setSavingStatusId(null);
+    }
   };
 
   const openAddForm = () => {
@@ -157,22 +187,15 @@ export function CommitmentsPage() {
     setFormOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setErrors({});
     const parsed = commitmentSchema.safeParse({
-      name,
-      kind,
-      category,
-      amountText,
-      amountMode,
-      frequency,
+      name, kind, category, amountText, amountMode, frequency,
       customFrequencyLabel: frequency === "custom" ? customFreq : undefined,
-      nextDueDate,
-      merchant: merchant || undefined,
-      note: note || undefined,
+      nextDueDate, merchant: merchant || undefined, note: note || undefined,
     });
-
     if (!parsed.success) {
       const next: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -182,52 +205,49 @@ export function CommitmentsPage() {
       setErrors(next);
       return;
     }
-
     const minor = parseRupeesToPaise(parsed.data.amountText);
-    if (minor === null) {
-      setErrors({ amountText: "Enter a valid positive amount." });
-      return;
-    }
+    if (minor === null) { setErrors({ amountText: "Enter a valid positive amount." }); return; }
 
-    if (editingItem) {
-      updateCommitment(editingItem.id, {
-        name: parsed.data.name,
-        kind: parsed.data.kind,
-        category: parsed.data.category,
-        expectedAmountMinor: minor,
-        amountMode: parsed.data.amountMode,
-        frequency: parsed.data.frequency,
-        customFrequencyLabel: parsed.data.customFrequencyLabel,
-        nextDueDate: parsed.data.nextDueDate,
-        merchant: parsed.data.merchant,
-        note: parsed.data.note,
-      });
-      pushToast({
-        tone: "success",
-        title: "Commitment updated",
-        description: `${parsed.data.name} (${formatMoney(minor)}) saved.`,
-      });
-    } else {
-      addCommitment({
-        name: parsed.data.name,
-        kind: parsed.data.kind,
-        category: parsed.data.category,
-        expectedAmountMinor: minor,
-        amountMode: parsed.data.amountMode,
-        frequency: parsed.data.frequency,
-        customFrequencyLabel: parsed.data.customFrequencyLabel,
-        nextDueDate: parsed.data.nextDueDate,
-        status: "active",
-        merchant: parsed.data.merchant,
-        note: parsed.data.note,
-      });
-      pushToast({
-        tone: "success",
-        title: "Commitment added",
-        description: `${parsed.data.name} added to your recurring schedule.`,
-      });
+    setIsSaving(true);
+    try {
+      if (editingItem) {
+        await updateCommitment(editingItem.id, {
+          name: parsed.data.name,
+          kind: parsed.data.kind,
+          category: parsed.data.category,
+          expectedAmountMinor: minor,
+          amountMode: parsed.data.amountMode,
+          frequency: parsed.data.frequency,
+          customFrequencyLabel: parsed.data.customFrequencyLabel,
+          nextDueDate: parsed.data.nextDueDate,
+          merchant: parsed.data.merchant,
+          note: parsed.data.note,
+        });
+        pushToast({ tone: "success", title: "Commitment updated", description: `${parsed.data.name} (${formatMoney(minor)}) saved.` });
+      } else {
+        await addCommitment({
+          name: parsed.data.name,
+          kind: parsed.data.kind,
+          category: parsed.data.category,
+          expectedAmountMinor: minor,
+          amountMode: parsed.data.amountMode,
+          frequency: parsed.data.frequency,
+          customFrequencyLabel: parsed.data.customFrequencyLabel,
+          nextDueDate: parsed.data.nextDueDate,
+          status: "active",
+          merchant: parsed.data.merchant,
+          note: parsed.data.note,
+        });
+        pushToast({ tone: "success", title: "Commitment added", description: `${parsed.data.name} added to your upcoming bills.` });
+      }
+      setFormOpen(false);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "FinPilot could not save this bill.";
+      setErrors((current) => ({ ...current, form: message }));
+      pushToast({ tone: "error", title: "Bill not saved", description: message });
+    } finally {
+      setIsSaving(false);
     }
-    setFormOpen(false);
   };
 
   return (
@@ -314,7 +334,7 @@ export function CommitmentsPage() {
                   <Button size="sm" variant="ghost" onClick={() => dismissDetectedSuggestion(candidate.key)}>
                     Not now
                   </Button>
-                  <Button size="sm" variant="primary" onClick={() => addDetectedSuggestion(candidate)}>
+                  <Button size="sm" variant="primary" loading={savingSuggestionKey === candidate.key} loadingLabel="Adding…" disabled={Boolean(savingSuggestionKey)} onClick={() => void addDetectedSuggestion(candidate)}>
                     Add {candidate.suggestedKind === "subscription" ? "subscription" : "commitment"}
                   </Button>
                 </div>
@@ -416,13 +436,10 @@ export function CommitmentsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => {
-                        setCommitmentStatus(item.id, "paused");
-                        pushToast({
-                          tone: "info",
-                          title: `${item.name} paused`,
-                        });
-                      }}
+                      loading={savingStatusId === item.id}
+                      loadingLabel="Updating…"
+                      disabled={Boolean(savingStatusId)}
+                      onClick={() => void handleCommitmentStatus(item, "paused")}
                     >
                       <PauseCircle className="h-3.5 w-3.5" />
                       Pause
@@ -433,13 +450,10 @@ export function CommitmentsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => {
-                        setCommitmentStatus(item.id, "active");
-                        pushToast({
-                          tone: "success",
-                          title: `${item.name} resumed`,
-                        });
-                      }}
+                      loading={savingStatusId === item.id}
+                      loadingLabel="Updating…"
+                      disabled={Boolean(savingStatusId)}
+                      onClick={() => void handleCommitmentStatus(item, "active")}
                     >
                       <PlayCircle className="h-3.5 w-3.5" />
                       Resume
@@ -450,13 +464,10 @@ export function CommitmentsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => {
-                        setCommitmentStatus(item.id, "cancelled");
-                        pushToast({
-                          tone: "warning",
-                          title: `${item.name} marked cancelled`,
-                        });
-                      }}
+                      loading={savingStatusId === item.id}
+                      loadingLabel="Updating…"
+                      disabled={Boolean(savingStatusId)}
+                      onClick={() => void handleCommitmentStatus(item, "cancelled")}
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       Cancel
@@ -487,6 +498,7 @@ export function CommitmentsPage() {
         subtitle="Track expected bills or subscriptions without marking them paid prematurely."
       >
         <form onSubmit={handleSave} className="space-y-4">
+          {errors.form && <p role="alert" className="rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]">{errors.form}</p>}
           <Field
             label="Commitment name"
             placeholder="e.g., Home broadband internet, Rent, Mobile recharge"
@@ -589,10 +601,10 @@ export function CommitmentsPage() {
           />
 
           <div className="flex justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setFormOpen(false)}>
+            <Button variant="ghost" disabled={isSaving} onClick={() => setFormOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" loading={isSaving} loadingLabel="Saving bill…">
               {editingItem ? "Save changes" : "Add commitment"}
             </Button>
           </div>
