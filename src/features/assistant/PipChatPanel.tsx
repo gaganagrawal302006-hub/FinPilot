@@ -46,7 +46,7 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
         </div>
       </div>
       <form onSubmit={(event) => { event.preventDefault(); void ask(question); }} className="mt-3 flex items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-2 shadow-sm focus-within:border-[var(--primary)]">
-        <input value={question} onChange={(event) => setQuestion(event.target.value)} disabled={!snapshotReady || loading} maxLength={500} aria-label="Ask Pip a money question" placeholder={snapshotReady ? "Ask about bills, spending or savings…" : "Loading your records…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"/>
+        <input value={question} onChange={(event) => setQuestion(event.target.value)} disabled={!snapshotReady || loading} maxLength={500} aria-label="Ask Pip a money question" placeholder={snapshotReady ? "Ask a question or log income / an expense…" : "Loading your records…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"/>
         <button type="submit" aria-label="Send question to Pip" disabled={!snapshotReady || loading || !question.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-contrast)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"><Send size={16}/></button>
       </form>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

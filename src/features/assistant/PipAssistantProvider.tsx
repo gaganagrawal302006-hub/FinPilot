@@ -52,7 +52,7 @@ const FOLLOW_UPS:Partial<Record<MoneyAgentTool,MoneyAgentTool[]>>={
  spending_forecast:["bill_tracker","budget_monitor","savings_planner"]
 };
 const PROMPT_BY_TOOL=new Map(SUGGESTIONS.map(item=>[item.tool,item.text]));
-const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Pip! Ask about upcoming bills, spending changes, budgets, savings goals or what next month might look like. I'll show what the records support—and tell you when there isn't enough history."};
+const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Pip! You can ask in English or हिन्दी. Tell me about income you received or an expense you made (for example, “I spent ₹45 on tea via UPI”), or ask about bills, budgets, savings and future spending. I'll ask when an important detail is missing."};
 function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
  const ordered=[...(FOLLOW_UPS[topics[0]??"monthly_overview"]??[]),...SUGGESTIONS.map(item=>item.tool)];
  const used=new Set(topics.slice(0,2)); const result:PipSuggestion[]=[];
@@ -110,7 +110,6 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   const voiceWindow=window as PipSpeechWindow;
   const Recognition=voiceWindow.SpeechRecognition??voiceWindow.webkitSpeechRecognition;
   if(!Recognition||typeof Recognition.available!=="function"){
-   setLocalSpeechAvailable(false);
    return undefined;
   }
   let active=true;

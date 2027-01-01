@@ -657,6 +657,7 @@
 .fp-pip-mascot-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .fp-pip-mascot-stage--avatar .fp-pip-mascot-svg { width: 142%; max-width: none; transform: translateY(7%) scale(1.02); }
 .fp-pip-mascot-art { transform-box: fill-box; transform-origin: 50% 54%; animation: fp-pip-idle-float 4.4s ease-in-out infinite; }
+.fp-pip-mascot-stage--avatar .fp-pip-mascot-art { animation: none; }
 .fp-pip-eyes { transform-box: fill-box; transform-origin: center; animation: fp-pip-blink 5.8s ease-in-out infinite; }
 .fp-pip-gold-coin { transform-box: fill-box; transform-origin: center; }
 .fp-pip-note-stack, .fp-pip-ledger { opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; }
