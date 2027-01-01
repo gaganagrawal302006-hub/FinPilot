@@ -76,7 +76,7 @@ export function ReportsPage() {
             <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
               Monthly report — {formatMonthLabel(activeMonth)}
             </h2>
-            <StatusBadge tone="amber">Demo data</StatusBadge>
+            
           </div>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             A calm summary of money received, money spent, cash vs digital
