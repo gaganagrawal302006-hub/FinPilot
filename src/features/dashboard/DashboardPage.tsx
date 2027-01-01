@@ -139,17 +139,12 @@ export function DashboardPage() {
         <EmptyState
           icon={<ReceiptText className="h-5 w-5" />}
           title="Your money overview is ready"
-          description="You can start by adding a small everyday expense (no receipt needed), or load the synthetic demo examples to explore every feature."
+          description="Add your first expense to see where your money is going. You can record cash, UPI or card payments—even without a receipt."
           action={
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button variant="primary" onClick={() => openQuickAdd("expense")}>
-                <Plus className="h-4 w-4" />
-                Add your first expense
-              </Button>
-              <Button variant="secondary" onClick={resetDemoDataset}>
-                Load sample demo data
-              </Button>
-            </div>
+            <Button variant="primary" onClick={() => openQuickAdd("expense")}>
+              <Plus className="h-4 w-4" />
+              Add your first expense
+            </Button>
           }
         />
       ) : (
@@ -282,7 +277,7 @@ export function DashboardPage() {
                         <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                           {insight.title}
                         </h3>
-                        <StatusBadge tone="neutral">Demo insight</StatusBadge>
+                        
                       </div>
                       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                         {insight.whatHappened} {insight.whatToDo}
@@ -317,7 +312,7 @@ export function DashboardPage() {
                     Spending trend
                   </h3>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Comparing recent months from your demo entries
+                    A look at how your spending has changed
                   </p>
                 </div>
                 <Link
@@ -334,7 +329,7 @@ export function DashboardPage() {
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                    Spending breakdown
+                    Where your money goes
                   </h3>
                   <p className="text-xs text-[var(--text-secondary)]">
                     Where your money went in {formatMonthLabel(activeMonth)}
