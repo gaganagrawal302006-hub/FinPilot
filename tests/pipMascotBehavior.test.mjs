@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   getMascotActionForTool,
   shouldShowPipCompanion,
+  parseRecentPipTopics,
 } from "../src/features/assistant/mascot-behavior.ts";
 
 test("Pip counts money for spending, bill, budget and forecast questions", () => {
@@ -29,4 +30,16 @@ test("floating Pip appears only on authenticated app routes when enabled", () =>
   assert.equal(shouldShowPipCompanion("/", true, true), false);
   assert.equal(shouldShowPipCompanion("/preview", true, true), false);
   assert.equal(shouldShowPipCompanion("/login", true, true), false);
+});
+
+test("loads only known recent Money Guide topic labels", () => {
+  assert.deepEqual(
+    parseRecentPipTopics(JSON.stringify(["bill_tracker", "savings_planner", "unknown", 12])),
+    ["bill_tracker", "savings_planner"],
+  );
+});
+
+test("ignores malformed saved topic data", () => {
+  assert.deepEqual(parseRecentPipTopics("{not-json"), []);
+  assert.deepEqual(parseRecentPipTopics(null), []);
 });
