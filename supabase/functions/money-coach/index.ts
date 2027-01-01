@@ -37,6 +37,18 @@ Deno.serve(async (request: Request) => {
   const [year, month] = monthKey.split("-").map(Number);
   const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const minuteStart = new Date(Date.now() - 60_000).toISOString();
+  const dayStart = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const [minuteUsage, dayUsage] = await Promise.all([
+    admin.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", minuteStart),
+    admin.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", dayStart),
+  ]);
+  if (minuteUsage.error || dayUsage.error) return json({ error: "I couldn't check your AI usage limit. Please try again." }, 500);
+  if ((minuteUsage.count ?? 0) >= 3) return json({ error: "You've asked several questions just now. Please wait a minute and try again." }, 429);
+  if ((dayUsage.count ?? 0) >= 20) return json({ error: "You've reached today's AI question limit. You can continue tomorrow." }, 429);
+  const { error: usageLogError } = await admin.from("ai_usage_events").insert({ user_id: userId });
+  if (usageLogError) return json({ error: "I couldn't start your AI review. Please try again." }, 500);
+
   const [txResult, billsResult, budgetResult, goalResult] = await Promise.all([
     admin.from("transactions").select("type,amount_minor,category,transaction_date").eq("user_id", userId).gte("transaction_date", `${Number(monthKey.slice(0,4))-1}-01-01`).lte("transaction_date", monthEnd),
     admin.from("commitments").select("name,kind,expected_amount_minor,next_due_date,status").eq("user_id", userId).eq("status", "active").order("next_due_date").limit(25),
