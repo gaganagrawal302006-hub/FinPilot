@@ -11,6 +11,7 @@ export const EXPENSE_CATEGORIES = [
   "Health",
   "Education",
   "Entertainment",
+  "Movies & events",
   "Subscriptions",
   "Personal care",
   "Housing",
