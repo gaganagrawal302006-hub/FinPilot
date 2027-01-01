@@ -95,7 +95,7 @@ export function ReconciliationPage() {
     pushToast({
       tone: "success",
       title: "Expected amount updated",
-      description: `${title} expected bill updated to ${formatMoney(billedMinor)} in demo mode.`,
+      description: `${title} expected bill updated to ${formatMoney(billedMinor)} in your account.`,
     });
   };
 
@@ -312,7 +312,7 @@ export function ReconciliationPage() {
                   </div>
                 </div>
 
-                {/* Interactive Demo Actions */}
+                {/* Payment review actions */}
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {item.status === "amount_changed" &&
                     item.billedMinor !== null && (
@@ -340,12 +340,12 @@ export function ReconciliationPage() {
                         resolveReconciliationStatus(
                           item.id,
                           "matched",
-                          "Reviewed and accepted in this demo session."
+                          "Reviewed and accepted."
                         );
                         pushToast({
                           tone: "success",
                           title: "Marked as reviewed",
-                          description: `${item.title} updated in demo state.`,
+                          description: `${item.title} updated in your records.`,
                         });
                       }}
                     >
