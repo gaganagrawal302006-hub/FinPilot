@@ -91,7 +91,7 @@ Deno.serve(async (request: Request) => {
 Rules:
 - Use only the verified summary. Never invent merchants, reasons, habits, prices, amounts or dates.
 - If spending in a category rose vs last month, name the category and the exact recorded increase. Do not guess why.
-- Groceries data does not prove vegetable prices changed.
+- For the "Movies & events" category, explain movie/event spending plainly. For "Groceries", explain grocery spending; do not claim vegetable prices changed without evidence.
 - Forecast next month only if at least two comparable months are available; label it a rough estimate and state the assumption.
 - Income minus expenses is only a recorded estimate, not a bank balance.
 - Say when there is not enough data. Give one practical next step. No investment, loan, tax or legal advice.
