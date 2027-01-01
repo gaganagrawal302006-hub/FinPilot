@@ -209,17 +209,6 @@ export function InsightsPage() {
                     <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                       {ins.title}
                     </h4>
-                    <StatusBadge
-                      tone={
-                        ins.tone === "warning"
-                          ? "amber"
-                          : ins.tone === "success"
-                          ? "emerald"
-                          : "info"
-                      }
-                    >
-                      Money insight
-                    </StatusBadge>
                   </div>
 
                   <div className="space-y-2 text-xs leading-relaxed">
@@ -264,15 +253,14 @@ export function InsightsPage() {
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
               Ask FinPilot
             </h3>
-            <StatusBadge tone="amber">Activity-based</StatusBadge>
+            <StatusBadge tone="info">Based on your activity</StatusBadge>
           </div>
 
           <Card padding="none" className="flex flex-col overflow-hidden">
             <div className="flex items-start gap-2 border-b border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-xs text-[var(--text-secondary)]">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--info)]" />
               <span>
-                FinPilot Assistant is a preview. Live AI analysis will be
-                connected later.
+                FinPilot reviews the spending and bills you record, explains patterns and suggests practical next steps. Personalised AI chat is not connected yet.
               </span>
             </div>
 
