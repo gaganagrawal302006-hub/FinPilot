@@ -5,6 +5,7 @@ import {
   detectRecurringPayments,
   detectSpendingAnomalies,
   forecastNextMonthExpenses,
+  getCommitmentsDueInMonth,
   type ExpenseForecast,
   type RecurringPaymentCandidate,
   type SpendingAnomaly,
@@ -124,9 +125,8 @@ export function buildMoneyAgentSnapshot(
   }).sort((a, b) => b.spentMinor - a.spentMinor);
 
   const monthBudgets = budgets.filter((budget) => budget.monthKey === monthKey);
-  const commitmentsDueThisMonth = commitments.filter((item) =>
-    item.status === "active" && item.nextDueDate.startsWith(monthKey),
-  );
+  const commitmentsDueThisMonth = getCommitmentsDueInMonth(commitments, monthKey)
+    .map((item) => item.commitment);
   const normaliseReference = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const commitmentAlreadyPaid = (commitment: Commitment) => {
     const references = [commitment.name, commitment.merchant ?? ""]

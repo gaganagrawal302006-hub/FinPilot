@@ -133,3 +133,18 @@ test("routes everyday upcoming-bill questions to the bill tracker", () => {
   assert.equal(selectMoneyAgentTool("Which bills are coming up?"), "bill_tracker");
   assert.equal(selectMoneyAgentTool("When is my rent due?"), "bill_tracker");
 });
+
+test("includes a monthly bill due this month even when its saved due date is in the prior month", () => {
+  const staleRent = housingCommitment();
+  staleRent.nextDueDate = "2026-12-15";
+  const snapshot = buildMoneyAgentSnapshot(
+    [],
+    [staleRent],
+    [{ id: "housing-budget", category: "Housing", limitMinor: 2000000, monthKey: "2027-01" }],
+    [],
+    "2027-01",
+  );
+
+  assert.equal(snapshot.budgets[0]?.upcomingCommitmentsMinor, 1000000);
+  assert.equal(snapshot.budgets[0]?.committedMinor, 1000000);
+});

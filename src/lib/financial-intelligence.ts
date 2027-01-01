@@ -391,6 +391,23 @@ function matchesCommitment(
 }
 
 /**
+ * Returns active commitments that have an occurrence in the requested month.
+ * The stored nextDueDate is treated as the next scheduled occurrence, so
+ * weekly/monthly/quarterly/yearly commitments roll forward when a date is stale.
+ */
+export function getCommitmentsDueInMonth(
+  commitments: readonly Commitment[],
+  monthKey: string,
+): Array<{ commitment: Commitment; dueDate: string }> {
+  return commitments
+    .filter((item) => item.status === "active")
+    .flatMap((commitment) => {
+      const dueDate = commitmentOccurrenceInMonth(commitment, monthKey);
+      return dueDate ? [{ commitment, dueDate }] : [];
+    });
+}
+
+/**
  * Produces a next-month baseline from the user's preceding six calendar months.
  * Confirmed commitments that match detected transaction patterns are removed
  * from the baseline and added once as scheduled obligations.
