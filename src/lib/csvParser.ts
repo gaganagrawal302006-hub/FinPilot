@@ -214,6 +214,15 @@ function duplicateSignature(
   return `${date}|${type}|${amountMinor}|${canonicalDescription(description, merchant)}`;
 }
 
+function isZeroAmountCell(raw: string): boolean {
+  const cleaned = raw.trim()
+    .replace(/[\s,₹]/g, "")
+    .replace(/^[+-]/, "")
+    .replace(/^\(|\)$/g, "")
+    .replace(/(?:DR|DEBIT|CR|CREDIT)$/i, "");
+  return /^0+(?:\.0{1,2})?$/.test(cleaned);
+}
+
 function parseAmountCell(raw: string): { amountMinor: number | null; type?: TransactionType } {
   const value = raw.trim();
   if (!value) return { amountMinor: null };
@@ -286,7 +295,11 @@ export function evaluateCsvWithMapping(
       const creditCell = mapping.creditIndex !== null ? columns[mapping.creditIndex] ?? "" : "";
       const debit = parseAmountCell(debitCell);
       const credit = parseAmountCell(creditCell);
-      if (debitCell.trim() && creditCell.trim()) {
+      const debitHasAmount = debit.amountMinor !== null;
+      const creditHasAmount = credit.amountMinor !== null;
+      const debitIsInvalid = Boolean(debitCell.trim()) && !debitHasAmount && !isZeroAmountCell(debitCell);
+      const creditIsInvalid = Boolean(creditCell.trim()) && !creditHasAmount && !isZeroAmountCell(creditCell);
+      if ((debitHasAmount && creditHasAmount) || debitIsInvalid || creditIsInvalid) {
         unsupportedCount += 1;
         return;
       }
