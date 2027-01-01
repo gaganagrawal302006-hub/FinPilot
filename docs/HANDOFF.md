@@ -17,10 +17,12 @@
 - Region: `ap-south-1`
 - Migration `finpilot_core_user_data` applied.
 - Migration `finpilot_ai_usage_limits` applied.
+- Migration `finpilot_service_role_function_access` applied.
+- Migration `finpilot_ai_usage_service_policy` applied.
 - Tables: profiles, transactions, commitments, budgets, savings_goals and ai_usage_events.
 - RLS is enabled on all finance tables. The security advisor returned no lints at the last check.
 - Private Storage bucket: `finpilot-receipts`; object paths are scoped to the signed-in user's UUID.
-- Edge Function: `money-coach`, active version 3, JWT verification enabled.
+- Edge Function: `money-coach`, active version 7, JWT verification enabled.
 
 ## Authentication and persistence
 
