@@ -34,6 +34,8 @@ Deno.serve(async (request: Request) => {
     ? body.monthKey : new Date().toISOString().slice(0, 7);
   const question = typeof body.question === "string" ? body.question.trim().slice(0, 500) : "Review my money this month and tell me what changed.";
 
+  const [year, month] = monthKey.split("-").map(Number);
+  const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const [txResult, billsResult, budgetResult, goalResult] = await Promise.all([
     admin.from("transactions").select("type,amount_minor,category,transaction_date").eq("user_id", userId).gte("transaction_date", `${Number(monthKey.slice(0,4))-1}-01-01`).lte("transaction_date", `${monthKey}-31`),
@@ -44,8 +46,6 @@ Deno.serve(async (request: Request) => {
   const dbError = txResult.error || billsResult.error || budgetResult.error || goalResult.error;
   if (dbError) return json({ error: "I couldn't read your latest records. Please try again." }, 500);
 
-  const [year, month] = monthKey.split("-").map(Number);
-  const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   const previousMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
   const currentTotals = new Map<string, number>();
   const previousTotals = new Map<string, number>();
