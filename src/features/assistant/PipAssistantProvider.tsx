@@ -291,8 +291,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const urgentNeedIntent=isPersonal?detectUrgentCashNeed(prompt):null;
    const urgentStageReply=Boolean(pendingUrgent && (
     pendingUrgent.stage==="classify_transfer" && prompt.trim().length>0
-    || pendingUrgent.stage==="loan_direction" && /\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|gave|borrowed|liya|lia|diya|dii|money came in|money went out|paise aaye|paise diye|udh(?:a)?ar diya|udh(?:a)?ar liya|maine diya|maine liya)\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए)/i.test(prompt)
-    || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\b/i.test(prompt.trim())
+    || pendingUrgent.stage==="loan_direction" && /\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|gave|borrowed|sent me|sent to me|came to me|came in|received from|liya|lia|diya|dii|money came in|money went out|paise aaye|paise diye|udh(?:a)?ar diya|udh(?:a)?ar liya|maine diya|maine liya)\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए|उसने मुझे भेजे|उसने मुझे दिया|मेरे खाते में आए)/i.test(prompt)
+    || pendingUrgent.stage==="verify_direction" && /\b(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|sent me|sent to me|came to me|came in|received from|mere account mein aaye|mere account se gaye|usne mujhe bheje|mere account mein paise aaye)\b|(?:हाँ|नहीं|पैसे आए|मुझे भेजे|खाते में आए)/i.test(prompt.trim())
     || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
     || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
     || pendingUrgent.stage==="amount" && (parsePurchasePrice(prompt)!==null || detectUrgentCashDeadline(prompt).days!==null)
@@ -507,12 +507,18 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      pendingUrgentCashNeedRef.current=pendingUrgent;
      source="Urgent cash · loan direction";
     }else if(pendingUrgent?.stage==="verify_direction"&&pendingUrgent.transfer){
-     if(/^(?:yes|haan|हाँ|हां|it left|left|sent|debit|outgoing|maine diya|mere account se gaye|money left)\b/i.test(prompt.trim())){
+     const outgoing=/\b(?:yes|it left|left|sent|debit|outgoing|maine diya|mere account se gaye|money left|i sent|i gave)\b|(?:मैंने दिया|मेरे खाते से गया|पैसे दिए)/i.test(prompt.trim());
+     const incoming=/\b(?:no|it came|received|credit|sent me|sent to me|came to me|came in|received from|money came|mere account mein aaye|usne mujhe bheje)\b|(?:नहीं|पैसे आए|मुझे भेजे|खाते में आए)/i.test(prompt.trim());
+     if(outgoing&&!incoming){
       pendingUrgent.stage="classify_transfer";
-      answer=language==="hi"?"ठीक है, रिकॉर्ड में पैसा बाहर गया था। क्या यह उधार था जो वापस मिलेगा, खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Understood — the money went out, matching the saved record. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
-     }else{
-      answer=language==="hi"?"यह रिकॉर्ड आउटगोइंग भुगतान के रूप में सेव है, लेकिन आप कह रहे हैं कि पैसा आपको मिला। मैंने राशि या तारीख नहीं बदली। पहले अपने बैंक स्टेटमेंट में दिशा जाँचें; फिर हम रिकॉर्ड सही कर सकते हैं।":"This record is saved as an outgoing payment, but you are saying the money came to you. I haven't changed its amount or date. Please verify the direction against your bank statement before we correct the entry.";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      answer=language==="hi"?"ठीक है, रिकॉर्ड के अनुसार पैसा आपके खाते से बाहर गया था। अब बताएं, क्या यह उधार था जो वापस मिलेगा, खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Understood — the money left your account, matching the saved record. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
+     }else if(incoming&&!outgoing){
+      answer=language==="hi"?"धन्यवाद, आपने बताया कि पैसा आपके खाते में आया था, जबकि सेव रिकॉर्ड इसे आउटगोइंग दिखा रहा है। मैंने राशि या तारीख नहीं बदली। पहले बैंक स्टेटमेंट से पुष्टि करें; गलत रिकॉर्ड को आय में बदलने से पहले हम उसे सही कर सकते हैं।":"Thanks — you say the money arrived in your account, but the saved record is outgoing. I haven't changed its amount, date or type. Please verify the bank statement before correcting it; I won't turn borrowed money into earned income automatically.";
       pendingUrgentCashNeedRef.current=null;
+     }else{
+      answer=language==="hi"?"एक बार स्पष्ट करें: क्या पैसा आपके खाते से बाहर गया था या आपके खाते में आया था?":"Please confirm one thing: did the money leave your account, or did it arrive in your account?";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
      }
      source="Urgent cash · verify transaction";
     }else if(pendingUrgent?.stage==="repayment"){
