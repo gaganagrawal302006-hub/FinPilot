@@ -148,7 +148,7 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
       {voiceError ? <p role="status" className="mt-2 text-xs text-[var(--warning)]">{voiceError}</p> : null}
       {questionInputMode === "voice" || isListening || isTranscribing || voiceError ? <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">{voiceDisclosure}</p> : null}
       <div className="mt-3 border-t border-[var(--border)] pt-3">
-        <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">{isPersonal ? "Piggy can use your saved records to help with money questions. When you use voice chat, your recording is sent to a transcription service to turn it into text. FinPilot does not store audio recordings." : "Try Piggy with sample data. Sign in to use hosted AI and voice transcription with your own account."}</p>
+        <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">{isPersonal ? "Piggy can use your saved records to help with money questions. When you use voice chat, your recording is sent to a transcription service to turn it into text. FinPilot does not store audio recordings." : "Try Piggy with sample data. Sign in to let Piggy use your own records and voice messages."}</p>
       </div>
     </div>
   );
