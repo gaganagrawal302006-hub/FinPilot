@@ -211,7 +211,7 @@ export function SettingsPage() {
         <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
         <div className="min-w-0">
           <h3 className="font-semibold">Hosted AI assistant</h3>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip uses Qwen 3.8 Flash through a protected server function. There is no model download or GPU requirement. FinPilot still owns all financial calculations, validations and database writes.</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip uses hosted Qwen 3.8 Flash by default through a protected server function. A compatible provider can be selected server-side. There is no model download or GPU requirement. FinPilot still owns all financial calculations, validations and database writes.</p>
         </div>
       </div>
       <p className="text-xs leading-relaxed text-[var(--text-muted)]">For signed-in chats, Pip sends your question and the relevant financial summary to the configured AI provider. With the default Alibaba Model Studio setup, prompts and responses are normally retained for up to 30 days (subject to legal/security exceptions); Zero Data Retention is an enterprise option. Use synthetic data in public demos.</p>
