@@ -50,12 +50,17 @@ function monthlyDate(year: number, month: number, date: number): string {
   const max = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   return iso(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(date, max)));
 }
-function nextCommitmentDate(date: string, frequency: Commitment["frequency"]): string {
-  const stamp = day(date); if (stamp === null) return date;
+function nextCommitmentDate(date: string, frequency: Commitment["frequency"], anchorDate = date): string {
+  const stamp = day(date), anchorStamp = day(anchorDate);
+  if (stamp === null || anchorStamp === null) return date;
   if (frequency === "weekly") return addDays(date, 7);
-  const current = new Date(stamp);
+  const current = new Date(stamp), anchor = new Date(anchorStamp);
   const months = frequency === "quarterly" ? 3 : frequency === "yearly" ? 12 : 1;
-  return monthlyDate(current.getUTCFullYear(), current.getUTCMonth() + months, current.getUTCDate());
+  const targetMonth = new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + months, 1));
+  const anchorDay = anchor.getUTCDate();
+  const anchorWasMonthEnd = anchorDay === new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0)).getUTCDate();
+  const targetLastDay = new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth() + 1, 0)).getUTCDate();
+  return monthlyDate(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth(), anchorWasMonthEnd ? targetLastDay : anchorDay);
 }
 function median(values: number[]): number {
   if (!values.length) return 0;
@@ -87,7 +92,7 @@ function salaryEvents(
     if (gaps.every((x) => x >= 25 && x <= 35) && dates.every((x) => Math.abs(x - centre) <= 2)) inferredDay = centre;
   }
   const payDay = profile.salaryPaydayDay ?? inferredDay;
-  const amount = profile.expectedSalaryMinor ?? (history.length >= 2 ? Math.round(median(history.map((x) => x.amountMinor))) : null);
+  const amount = profile.expectedSalaryMinor ?? (history.length >= 2 ? Math.round(median(history.map((x) => x.amountMinor))) : profile.salaryPaydayDay && history.length === 1 ? history[0]!.amountMinor : null);
   if (!payDay || !amount || payDay < 1 || payDay > 31) return { events: [], date: null, amount: null, source: "unknown" };
   const current = new Date(day(today)!);
   const events: CashFlowEvent[] = [];
@@ -103,6 +108,7 @@ function scheduledCommitments(
   const events: CashFlowEvent[] = [];
   for (const item of commitments.filter((x) => x.status === "active" && x.expectedAmountMinor > 0)) {
     let due = item.nextDueDate;
+    const anchorDate = item.nextDueDate;
     if (day(due) === null) continue;
     if (due < today) {
       const originalDue = due;
@@ -112,7 +118,7 @@ function scheduledCommitments(
       }
       let guard = 0;
       while (due <= today && item.frequency !== "custom" && guard++ < 36) {
-        due = nextCommitmentDate(due, item.frequency);
+        due = nextCommitmentDate(due, item.frequency, anchorDate);
       }
       if (item.frequency === "custom") continue;
     }
@@ -135,9 +141,10 @@ function possibleRecurring(
       (norm(x.name + " " + (x.merchant ?? "")).includes(norm(candidate.merchant)) || norm(candidate.merchant).includes(norm(x.name))));
     if (known) continue;
     let due = candidate.nextExpectedDate;
+    const anchorDate = candidate.nextExpectedDate;
     for (let i = 0; i < 2 && due <= horizon; i++) {
       if (due >= today) events.push({ date: due, kind: "possible_recurring", name: candidate.merchant, amountMinor: candidate.expectedAmountMinor, confidence: "estimated" });
-      due = nextCommitmentDate(due, candidate.frequency);
+      due = nextCommitmentDate(due, candidate.frequency, anchorDate);
     }
   }
   return events;
