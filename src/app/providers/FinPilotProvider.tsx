@@ -71,7 +71,7 @@ const UI_PREFS_STORAGE_KEY = "finpilot_ui_prefs_v2";
 const DEFAULT_PREFERENCES: AppPreferences = {
   theme: "dark", sidebarCollapsed: false, currency: "INR", locale: "en-IN",
   dateFormat: "dd_mmm_yyyy", notificationsBills: true, notificationsBudgets: true,
-  onboardingCompleted: true, profileName: "", profileEmail: "", showPipOnAppPages: true,
+  onboardingCompleted: true, profileName: "", profileEmail: "", showPipOnAppPages: true, pipDisplayName: "Pip",
 };
 
 function loadUiPreferences(): AppPreferences {
@@ -283,6 +283,9 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     ...preferences,
     profileName: String(user?.user_metadata?.full_name ?? ""),
     profileEmail: user?.email ?? "",
+    pipDisplayName: typeof user?.user_metadata?.pip_display_name === "string" && user.user_metadata.pip_display_name.trim()
+      ? user.user_metadata.pip_display_name.trim()
+      : "Pip",
   }), [preferences, user]);
 
   const availableMonths = useMemo(() => {
@@ -434,6 +437,17 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     const { error: profileError } = await supabase.from("profiles").update({ full_name: cleanName }).eq("id", user.id);
     if (profileError) throw profileError;
     const { error } = await supabase.auth.updateUser({ data: { full_name: cleanName } });
+    if (error) throw error;
+    const { data, error: refreshError } = await supabase.auth.getUser();
+    if (refreshError) throw refreshError;
+    if (data.user) setUser(data.user);
+  }, [user]);
+
+  const updatePipDisplayName = useCallback(async (displayName: string) => {
+    if (!user) throw new Error("Sign in to rename your money guide.");
+    const cleanName = displayName.trim().replace(/\s+/g, " ");
+    if (!cleanName || cleanName.length > 24) throw new Error("Choose a name between 1 and 24 characters.");
+    const { error } = await supabase.auth.updateUser({ data: { pip_display_name: cleanName } });
     if (error) throw error;
     const { data, error: refreshError } = await supabase.auth.getUser();
     if (refreshError) throw refreshError;
@@ -687,7 +701,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
 
   return (
     <FinPilotContext.Provider value={{
-      user, authReady, dataReady, dataError, signIn, signUp, signOut, updateProfile, uploadAvatar, deleteAccount, financialProfile, updateFinancialProfile,
+      user, authReady, dataReady, dataError, signIn, signUp, signOut, updateProfile, updatePipDisplayName, uploadAvatar, deleteAccount, financialProfile, updateFinancialProfile,
       transactions, commitments, reconciliationItems, budgets, goals, documents, notifications, isEmptyFreshMode,
       activeMonth, setActiveMonth, availableMonths, globalSearch, setGlobalSearch,
       quickAdd, openQuickAdd, closeQuickAdd, onboardingOpen, setOnboardingOpen,
