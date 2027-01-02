@@ -203,7 +203,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      answer=language==="hi"?"ठीक है, खरीद की जाँच रद्द कर दी। कोई खर्च सेव नहीं हुआ।":"Okay, I cancelled the purchase check. No expense was saved.";
      source="Purchase planning";
     }else{
-     const price=purchaseIdea?.amountMinor ?? purchasePriceReply ?? pendingPurchase?.amountMinor ?? null;
+     const storedPrice=pendingPurchase && pendingPurchase.amountMinor > 0 ? pendingPurchase.amountMinor : null;
+     const price=purchaseIdea?.amountMinor ?? purchasePriceReply ?? storedPrice;
      const item=purchaseIdea?.item && purchaseIdea.item!=="this purchase" ? purchaseIdea.item : pendingPurchase?.item ?? "this purchase";
      if(price===null){
       pendingPurchaseRef.current={item,amountMinor:0};
