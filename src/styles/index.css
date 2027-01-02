@@ -946,3 +946,83 @@
 @media (prefers-reduced-motion: reduce) {
   .fp-landing-money-note { animation: none !important; }
 }
+
+
+/* Performance budget: keep page entrance effects compositor-friendly and brief. */
+@keyframes fp-intro-fast-enter {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes fp-intro-fast-core {
+  from { opacity: 0; transform: translate3d(-50%, 14px, 0) scale(.9); }
+  70% { opacity: .72; transform: translate3d(-50%, -3px, 0) scale(1.02); }
+  to { opacity: .62; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+@keyframes fp-intro-fast-note {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) rotate(-5deg) scale(.96); }
+  to { opacity: .7; transform: translate3d(0, 0, 0) rotate(-5deg) scale(1); }
+}
+@keyframes fp-intro-fast-coin {
+  from { opacity: 0; transform: translate3d(0, -18px, 0) rotate(-90deg) scale(.8); }
+  to { opacity: .9; transform: translate3d(0, 0, 0) rotate(0) scale(1); }
+}
+@keyframes fp-intro-note-drift-light {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
+}
+.fp-cinematic-intro {
+  animation: fp-intro-fast-enter 180ms ease-out both;
+}
+.fp-intro-noise { display: none; }
+.fp-intro-grid {
+  animation: fp-intro-fast-enter 420ms 40ms ease-out both;
+  transform: none;
+}
+.fp-intro-core {
+  animation: fp-intro-fast-core 760ms cubic-bezier(.2,.8,.2,1) both;
+  box-shadow: 0 0 48px rgba(83, 205, 145, .14), inset 0 0 32px rgba(241, 197, 111, .07);
+}
+.fp-intro-core::before,
+.fp-intro-core::after {
+  transform: none;
+  box-shadow: none;
+}
+.fp-intro-kicker { animation: fp-intro-fast-enter 420ms 40ms ease-out both; }
+.fp-intro-copy h1 { animation: fp-intro-fast-enter 480ms 90ms ease-out both; }
+.fp-intro-copy p { animation: fp-intro-fast-enter 480ms 150ms ease-out both; }
+.fp-intro-enter { animation: fp-intro-fast-enter 480ms 200ms ease-out both; }
+.fp-intro-note-100 { animation: fp-intro-fast-note 520ms 70ms ease-out both, fp-intro-note-drift-light 9s 700ms ease-in-out infinite; }
+.fp-intro-note-200 { animation: fp-intro-fast-note 540ms 120ms ease-out both, fp-intro-note-drift-light 10s 900ms ease-in-out infinite; }
+.fp-intro-note-500 { animation: fp-intro-fast-note 540ms 170ms ease-out both; }
+.fp-intro-coin-one { animation: fp-intro-fast-coin 440ms 80ms ease-out both; }
+.fp-intro-coin-two { animation: fp-intro-fast-coin 440ms 140ms ease-out both; }
+.fp-intro-coin-five { animation: fp-intro-fast-coin 440ms 200ms ease-out both; }
+.fp-intro-coin-ten { animation: fp-intro-fast-coin 440ms 260ms ease-out both; }
+.fp-landing-money-note { animation-duration: 24s; }
+.fp-landing-coin-pile { filter: none; }
+
+@media (max-width: 768px) {
+  .fp-intro-grid { display: none; }
+  .fp-intro-note-500,
+  .fp-intro-coin-five,
+  .fp-intro-coin-ten { display: none; }
+  .fp-intro-note-100,
+  .fp-intro-note-200 { animation: fp-intro-fast-note 420ms ease-out both; }
+  .fp-intro-core { box-shadow: 0 0 28px rgba(83, 205, 145, .12); }
+  .fp-landing-money-note { animation: none; opacity: .09; }
+  .fp-landing-coin-pile { opacity: .52; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-cinematic-intro,
+  .fp-intro-grid,
+  .fp-intro-core,
+  .fp-intro-kicker,
+  .fp-intro-copy h1,
+  .fp-intro-copy p,
+  .fp-intro-enter,
+  .fp-intro-note,
+  .fp-intro-coin,
+  .fp-landing-money-note {
+    animation: none !important;
+  }
+}
