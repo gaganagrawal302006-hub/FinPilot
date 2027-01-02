@@ -283,7 +283,9 @@ export function parsePurchasePrice(text: string): number | null {
   const bare = text.trim().match(/^[₹\s]*([\d,]+(?:\.\d{1,2})?)[\s₹]*$/);
   const match = currency ?? suffix ?? labelled ?? bare;
   if (!match) return null;
-  const number = Number(match[1].replace(/,/g, ""));
+  const rawAmount = match[1];
+  if (!rawAmount) return null;
+  const number = Number(rawAmount.replace(/,/g, ""));
   if (!Number.isFinite(number) || number <= 0) return null;
   const unit = (match[2] ?? "").toLowerCase();
   const multiplier = ["k", "thousand"].includes(unit) ? 1000
