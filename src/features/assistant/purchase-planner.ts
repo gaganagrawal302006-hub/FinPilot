@@ -72,9 +72,18 @@ function median(values: number[]): number {
 }
 function norm(value: string): string { return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
 function paidMatch(tx: Transaction, item: Commitment, due: string): boolean {
-  if (tx.type !== "expense" || expenseCategoryKey(tx.category) !== expenseCategoryKey(item.category) || tx.possibleDuplicate) return false;
+  if (tx.type !== "expense" || tx.possibleDuplicate) return false;
   const a = day(tx.date), b = day(due);
-  if (a === null || b === null || Math.abs(a - b) > 10 * DAY) return false;
+  if (a === null || b === null) return false;
+
+  // A confirmed transaction link is stronger evidence than merchant/category heuristics.
+  // Keep the date window tight so one weekly payment cannot satisfy two occurrences.
+  const explicitlyLinked = (item.history ?? []).some(
+    (entry) => entry.status === "paid" && entry.transactionId === tx.id,
+  );
+  if (explicitlyLinked) return Math.abs(a - b) <= 3 * DAY;
+
+  if (expenseCategoryKey(tx.category) !== expenseCategoryKey(item.category) || Math.abs(a - b) > 10 * DAY) return false;
   if (Math.abs(tx.amountMinor - item.expectedAmountMinor) > Math.max(2_000, item.expectedAmountMinor * .3)) return false;
   const refs = [item.name, item.merchant ?? ""].map(norm).filter((v) => v.length >= 4);
   const names = [tx.description, tx.merchant ?? ""].map(norm).filter((v) => v.length >= 4);
