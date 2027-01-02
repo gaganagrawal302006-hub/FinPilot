@@ -882,13 +882,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     : getMascotActionForTool(tool);
    triggerMascotAction(finalMascotAction);
    actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);
-   if(inputMode==="voice")await speakReply(answer,language);
+   if(inputMode==="voice")await speakReply(answer,language,prompt);
    const next=[tool,...recentTopics.filter(topic=>topic!==tool)].slice(0,5);
    setRecentTopics(next);
    try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Only non-sensitive topic labels are stored. */}
   }finally{if(version===requestVersionRef.current)setLoading(false);}
  };
- const speakReply=(text:string,language:PipLanguage)=>new Promise<void>((resolve)=>{
+ const speakReply=(text:string,language:PipLanguage,context="")=>new Promise<void>((resolve)=>{
   if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
   const synthesis=window.speechSynthesis;
   const previousFinish=speechResolveRef.current;
@@ -899,7 +899,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   const chunks=splitPipSpeechText(text);
   if(!chunks.length){resolve();return;}
   const locale=getSpeechRecognitionLocale(language);
-  const delivery=getPipSpeechDelivery(text);
+  const delivery=getPipSpeechDelivery(text+" "+context);
   const emotionAction:MascotAction=delivery.emotion==="joyful"?"celebrating"
    :delivery.emotion==="empathetic"?"reviewing"
    :delivery.emotion==="thinking"?"thinking"
