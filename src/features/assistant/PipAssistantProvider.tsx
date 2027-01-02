@@ -162,9 +162,34 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
 
  useEffect(()=>{
   let active=true;
-  void getCachedLocalModelDtype().then((dtype)=>{if(active)setModelInstalled(dtype!==null);});
-  return ()=>{active=false;};
- },[]);
+  const refreshCacheStatus=async()=>{
+   // CacheStorage has no reliable "user cleared browsing data" event.
+   // Recheck on return to the tab and periodically while it is visible.
+   if(document.visibilityState==="hidden")return;
+   const dtype=await getCachedLocalModelDtype();
+   if(!active)return;
+   const installed=dtype!==null;
+   setModelInstalled(installed);
+   if(!installed&&modelStatus==="ready"){
+    setModelStatusText("Your browser no longer has a saved copy of Qwen. Download it again to keep Pip AI available after this tab closes.");
+   }
+  };
+  const handleFocus=()=>{void refreshCacheStatus();};
+  const handlePageShow=()=>{void refreshCacheStatus();};
+  const handleVisibilityChange=()=>{if(!document.hidden)void refreshCacheStatus();};
+  void refreshCacheStatus();
+  window.addEventListener("focus",handleFocus);
+  window.addEventListener("pageshow",handlePageShow);
+  document.addEventListener("visibilitychange",handleVisibilityChange);
+  const interval=window.setInterval(()=>{void refreshCacheStatus();},30_000);
+  return ()=>{
+   active=false;
+   window.clearInterval(interval);
+   window.removeEventListener("focus",handleFocus);
+   window.removeEventListener("pageshow",handlePageShow);
+   document.removeEventListener("visibilitychange",handleVisibilityChange);
+  };
+ },[modelStatus]);
 
  useEffect(()=>{
   const voiceWindow=window as PipSpeechWindow;
@@ -179,7 +204,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
 
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
  const startLocalModel=(options:{requestPersistentStorage?:boolean}={})=>{
-  if(modelStatus==="loading"||modelStatus==="ready"||modelStatus==="unsupported")return;
+  if(modelStatus==="loading"||modelStatus==="unsupported"||(modelStatus==="ready"&&modelInstalled))return;
+  // A cache clear can leave the current worker alive in memory. Replace it only
+  // after the user explicitly chooses Download again.
+  if(modelStatus==="ready"&&!modelInstalled){
+   workerRef.current?.terminate();
+   workerRef.current=null;
+  }
   const requestId=++modelStartRequestRef.current;
   workerRef.current?.terminate();workerRef.current=null;setModelStatus("loading");setModelProgress(0);setModelError("");setModelStatusText("Checking your cached model and browser storage…");
   // Call the persistence API immediately from an explicit Download click, before
