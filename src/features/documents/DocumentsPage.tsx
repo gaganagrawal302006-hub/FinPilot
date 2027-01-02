@@ -21,6 +21,7 @@ import { ProgressBar } from "../../components/ui/ProgressBar";
 import {
   evaluateCsvWithMapping,
   parseBankStatementCsv,
+  parseBankStatementPdfText,
   type CsvColumnMapping,
   type CsvParseResult,
 } from "../../lib/csvParser";
@@ -79,6 +80,7 @@ export function DocumentsPage() {
   const [skipDuplicates, setSkipDuplicates] = useState(false);
   const [importDoneCount, setImportDoneCount] = useState<number | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [isReadingStatement, setIsReadingStatement] = useState(false);
 
   // Bill / receipt local selection form
   const [receiptCategory, setReceiptCategory] = useState<string>(
@@ -149,12 +151,42 @@ export function DocumentsPage() {
       setSelectedFileKind("pdf");
       setSelectedFileSize(file.size);
       setCsvResult(null);
-      setWizardStep(2);
+      setIsReadingStatement(true);
+      setPdfProgress(0);
+      setPdfProgressLabel("Reading statement text on this device…");
+      try {
+        const extracted = await extractPdfText(file, (progress, pageNumber, totalPages) => {
+          setPdfProgress(progress);
+          setPdfProgressLabel(pageNumber === 0
+            ? "Preparing PDF pages…"
+            : "Reading page " + pageNumber + " of " + totalPages + "…");
+        });
+        if (!extracted.hasText) {
+          setFileError("This PDF has no selectable text. It may be a scanned statement. FinPilot won't guess transaction rows; export it as CSV or enter transactions manually.");
+          setSelectedFileKind(null);
+          return;
+        }
+        const parsed = parseBankStatementPdfText(extracted.text, transactions);
+        if (!parsed.ok) {
+          setFileError(parsed.errorMessage ?? "We couldn't safely read the transaction table in this PDF. Try a CSV export.");
+          setSelectedFileKind(null);
+          return;
+        }
+        setCsvResult(parsed);
+        setWizardStep(2);
+      } catch (cause) {
+        setFileError(cause instanceof Error ? cause.message : "FinPilot couldn't read this PDF statement on your device.");
+        setSelectedFileKind(null);
+      } finally {
+        setIsReadingStatement(false);
+        setPdfProgress(0);
+        setPdfProgressLabel("");
+      }
       return;
     }
 
     setFileError(
-      "Unsupported file format. Please choose a .csv bank statement (or .pdf for file preview)."
+      "Unsupported file format. Please choose a .csv or text-based .pdf bank statement."
     );
   };
 
@@ -232,7 +264,7 @@ export function DocumentsPage() {
       pushToast({
         tone: "success",
         title: "Transactions saved to your account",
-        description: `${saved.length} entries were saved from ${selectedFileName}. The original CSV stayed on this device.`,
+        description: `${saved.length} entries were saved from ${selectedFileName}. The original file stayed on this device and was not uploaded.`,
         actionLabel: "Undo import",
         onAction: () => {
           void removeTransactionsByIds(addedIds).then(() => {
@@ -409,7 +441,7 @@ export function DocumentsPage() {
           Documents & statement import
         </h2>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Choose whether you want to bring in a bank statement CSV or preview a
+          Choose whether you want to import a CSV or text-based PDF statement, or review a
           bill/receipt file.{" "}
           <strong className="text-[var(--text-primary)]">
             No bank login, OTP, or PIN is ever asked.
@@ -421,10 +453,7 @@ export function DocumentsPage() {
       <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--text-primary)]">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
         <span>
-          <strong>Private document handling:</strong> CSV statements and bill
-          PDF text are read in your browser. Only transaction rows or bill
-          details you confirm are saved to your account. The original files are
-          not uploaded or kept permanently.
+          <strong>Private document handling:</strong> CSV statements, text-based PDF statements and bill/receipt text are read in your browser. Only the transaction rows or bill details you confirm are saved to your account. Original files are not uploaded.
         </span>
       </div>
 
@@ -447,7 +476,7 @@ export function DocumentsPage() {
               Import bank statement
             </p>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Preview a CSV statement in 3 simple steps and choose what to add.
+              Review a CSV or text-based PDF statement in 3 steps and choose what to add.
             </p>
           </div>
         </button>
@@ -516,8 +545,7 @@ export function DocumentsPage() {
                   Bring in your transactions
                 </h3>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  Choose a bank statement file from your device. You can review
-                  everything before adding it.
+                  Choose a CSV or text-based PDF bank statement from your device. Review every detected row before adding it.
                 </p>
               </div>
 
@@ -546,9 +574,7 @@ export function DocumentsPage() {
                   Drop your bank statement file here
                 </p>
                 <p className="mt-1 text-xs text-[var(--text-muted)]">
-                  Accepted: <strong>.csv</strong> (parsed locally in your
-                  browser) or <strong>.pdf</strong> (file selection preview
-                  only) · Max 5 MB
+                  Accepted: <strong>.csv</strong> or text-based <strong>.pdf</strong>. Both are read locally in your browser · Max 5 MB
                 </p>
 
                 <div className="mt-4 flex flex-wrap justify-center gap-2.5">
@@ -574,6 +600,13 @@ export function DocumentsPage() {
                 />
               </div>
 
+              {isReadingStatement && (
+                <div role="status" className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left">
+                  <p className="text-xs font-medium text-[var(--text-primary)]">{pdfProgressLabel || "Reading your statement…"}</p>
+                  <ProgressBar value={pdfProgress} label="Statement PDF reading progress" />
+                </div>
+              )}
+
               {fileError && (
                 <div
                   role="alert"
@@ -587,31 +620,7 @@ export function DocumentsPage() {
           )}
 
           {/* Step 2: Review preview */}
-          {wizardStep === 2 && selectedFileKind === "pdf" && (
-            <div className="space-y-4">
-              <div className="flex items-start gap-3 rounded-xl border border-[var(--info)]/35 bg-[var(--info-soft)] p-4">
-                <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[var(--info)]" />
-                <div className="space-y-1 text-xs">
-                  <p className="text-sm font-semibold text-[var(--text-primary)]">
-                    PDF selected: {selectedFileName} ({formatFileSize(selectedFileSize)})
-                  </p>
-                  <p className="text-[var(--text-secondary)]">
-                    Automatic PDF statement reading is not connected in this
-                    frontend-only preview yet (no server upload happens here).
-                    To preview parsed transactions right now, please choose a{" "}
-                    <strong>.csv</strong> statement file.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={resetWizard}>
-                  Choose a CSV file instead
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {wizardStep === 2 && selectedFileKind === "csv" && csvResult && (
+          {wizardStep === 2 && (selectedFileKind === "csv" || selectedFileKind === "pdf") && csvResult && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -877,7 +886,7 @@ export function DocumentsPage() {
                       </h3>
                       <p className="mt-1 text-xs text-[var(--text-secondary)]">
                         {importDoneCount} entries were saved to your account.
-                        The original CSV file was processed locally and was not uploaded.
+                        The original file stayed on this device and was not uploaded.
                       </p>
                     </div>
                   </div>
