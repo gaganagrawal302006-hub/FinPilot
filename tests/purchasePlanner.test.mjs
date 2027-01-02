@@ -33,6 +33,12 @@ test("asks for the cost of a future purchase rather than recording it as an expe
   assert.equal(idea?.amountMinor, null);
 });
 
+test("recognises a near-future purchase statement as a planning question", () => {
+  const idea = detectFuturePurchaseIdea("I am going to buy a phone for 25k");
+  assert.equal(idea?.item.toLowerCase(), "phone");
+  assert.equal(idea?.amountMinor, 2_500_000);
+});
+
 test("understands a common Hinglish future-purchase phrase", () => {
   const idea = detectFuturePurchaseIdea("mai soch rha hu ps5 lene ka");
   assert.equal(idea?.item.toLowerCase(), "ps5");
