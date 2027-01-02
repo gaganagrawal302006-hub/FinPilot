@@ -190,7 +190,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   const loadUserData = useCallback(async (userId: string) => {
     setDataReady(false);
     setDataError("");
-    const [tx, bills, budgetRows, goalRows] = await Promise.all([
+    const [tx, bills, budgetRows, goalRows, profileRow] = await Promise.all([
       supabase.from("transactions").select("*").eq("user_id", userId).order("transaction_date", { ascending: false }),
       supabase.from("commitments").select("*").eq("user_id", userId).order("next_due_date"),
       supabase.from("budgets").select("*").eq("user_id", userId).order("month_key", { ascending: false }),
