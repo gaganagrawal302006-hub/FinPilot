@@ -190,12 +190,12 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const note = text.match(/\b(?:note|optional note)\s*:\s*(.+)$/i)?.[1]?.trim();
   const atMerchant = text.match(/\b(?:at|from)\s+([a-z0-9 .&'-]{2,60})$/i)?.[1]?.trim();
   const learned = learnedAliases.find((item) => {
-    const phrase = item.phrase.toLocaleLowerCase("en-IN").replace(/[-/\\^$*+?.()|[\]{}]/g, "\\  const learned = learnedAliases.find((item) => text.toLocaleLowerCase("en-IN").includes(item.phrase.toLocaleLowerCase("en-IN")));
-  const known = type === "expense" ? KNOWN_PURPOSES.find((item) => item.patterns.test(text)) : undefined;
-  const trailingPurpose = text.match(/([\p{L}\p{M}][\p{L}\p{M}'-]*(?:\s+[\p{L}\p{M}][\p{L}\p{M}'-]*){0,3})\s+(?:par|pe|pr|mein|me)\b/iu)?.[1];
-  const afterPreposition = text.match(/\b(?:on|for|ke liye)\s+(.+?)(?=\s+(?:via|using|by|at|from|note:)\b|$)/i)?.[1];
-  let purpose = learned?.description ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";");
-    return new RegExp("(^|[^\\p{L}\\p{N}])" + phrase + "($|[^\\p{L}\\p{N}])", "iu").test(text);
+    const phrase = item.phrase.toLocaleLowerCase("en-IN");
+    const startIndex = text.indexOf(phrase);
+    if (startIndex < 0) return false;
+    const before = startIndex > 0 ? text[startIndex - 1] : "";
+    const after = text[startIndex + phrase.length] ?? "";
+    return (!before || !/[\p{L}\p{N}]/u.test(before)) && (!after || !/[\p{L}\p{N}]/u.test(after));
   });
   const known = type === "expense" ? KNOWN_PURPOSES.find((item) => item.patterns.test(text)) : undefined;
   const trailingPurpose = text.match(/([\p{L}\p{M}][\p{L}\p{M}'-]*(?:\s+[\p{L}\p{M}][\p{L}\p{M}'-]*){0,3})\s+(?:par|pe|pr|mein|me)\b/iu)?.[1];
@@ -204,7 +204,6 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
     .map((value) => value ? cleanDescription(value) : "")
     .find((value) => value.split(/\s+/).filter(Boolean).length > 1);
   let purpose = learned?.description ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
-  if (!purpose && atMerchant) purpose = atMerchant;
   const description = cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),
