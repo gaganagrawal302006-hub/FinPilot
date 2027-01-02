@@ -9,7 +9,7 @@ import { buildPipSampleSnapshot } from "./pip-sample-data";
 import { parseRecentPipTopics } from "./recent-topics";
 import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
-import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
+import { detectPipLanguage, getSpeechRecognitionLocale, isBareLoanTopic, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { formatVoiceTranscript } from "./speech-script";
 import { getPipVoiceAudioLevel, PIP_VOICE_RMS_THRESHOLD, shouldAutoSendPipVoice } from "./voice-conversation";
 import { getConversationalTransactionFollowUp, isReferencedTransactionRequest, parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp, type ConversationalTransactionDraft } from "./conversational-transactions";
@@ -374,7 +374,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     triggerMascotAction("reviewing");
    };
 
-   if(isOptionalDetailDecline&&pendingOptionalDetail){
+   if(isBareLoanTopic(prompt)){
+    pendingOptionalEntryDetailRef.current=null;
+    answer=language==="hi"
+     ?"क्या आप यह देखना चाहते हैं कि किसने आपका उधार लौटाना है, नया दिया/लिया हुआ उधार दर्ज करना है, या किसी उधार की वापसी/किस्त देखनी है?"
+     :"Do you want to check who still owes you money, record money you lent or borrowed, or review a loan repayment?";
+    source="Loan clarification";
+   }else if(isOptionalDetailDecline&&pendingOptionalDetail){
     pendingOptionalEntryDetailRef.current=null;
     answer=language==="hi"
      ?"ठीक है, आपकी "+getPipPurposeLabel(pendingOptionalDetail.description,language)+" वाली एंट्री सेव है। क्या किसी और चीज़ में मदद चाहिए?"
@@ -1079,9 +1085,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,createdAt:Date.now(),source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":source==="Loan lookup"?"Piggy · Loan tracker":source==="Targeted savings plan"?"Piggy · Savings planner":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,createdAt:Date.now(),source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":source==="Loan lookup"||source==="Loan clarification"?"Piggy · Loan tracker":source==="Targeted savings plan"?"Piggy · Savings planner":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
-   const finalMascotAction=source==="Targeted savings plan"||source==="Loan lookup" ? "reviewing" : source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account" ? "counting" : source==="Finance action saved"
+   const finalMascotAction=source==="Loan clarification" ? "thinking" : source==="Targeted savings plan"||source==="Loan lookup" ? "reviewing" : source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account" ? "counting" : source==="Finance action saved"
     ? "celebrating"
     : source==="Save failed" ? "reviewing"
     : source==="Transaction details"||source==="Finance action details"||source==="Sign-in required" ? "thinking" : source==="Transaction detail updated" ? "counting"
