@@ -287,18 +287,34 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const purchaseRecheck=Boolean(pendingPurchase && /\b(check|again|now|safe|updated|update|reassess|saved|done)\b|फिर से|अब बताओ|अब देखो/i.test(prompt));
    const isPurchaseFlow=Boolean(purchaseIdea || pendingPurchase && (purchasePriceReply !== null || availableBalanceReply !== null || purchaseRecheck || /\b(cancel|nevermind|never mind)\b|रद्द/i.test(prompt)));
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
-   const explicitShortfall=isPersonal && isShortfallQuestion(prompt);
-   const financeActionResult=!explicitShortfall && !isPurchaseFlow
+   let pendingUrgent=pendingUrgentCashNeedRef.current;
+   const urgentNeedIntent=isPersonal?detectUrgentCashNeed(prompt):null;
+   const urgentStageReply=Boolean(pendingUrgent && (
+    pendingUrgent.stage==="classify_transfer" && classifyPersonTransferPurpose(prompt)!=="unknown"
+    || pendingUrgent.stage==="loan_direction" && /\\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|money came in|money went out|paise aaye|paise diye)\\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए)/i.test(prompt)
+    || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit)\\b/i.test(prompt.trim())
+    || pendingUrgent.stage==="repayment" && /\\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
+    || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
+    || pendingUrgent.stage==="goal_review" && /^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\\b|\\b(?:use|touch|protect|delay|reallocate)\\b/i.test(prompt.trim())
+    || /^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim())
+   ));
+   if(pendingUrgent && !urgentStageReply && !urgentNeedIntent){
+    pendingUrgentCashNeedRef.current=null;
+    pendingUrgent=null;
+   }
+   const isUrgentCashFlow=Boolean(urgentNeedIntent||urgentStageReply);
+   const explicitShortfall=isPersonal && !isUrgentCashFlow && isShortfallQuestion(prompt);
+   const financeActionResult=!explicitShortfall && !isPurchaseFlow && !isUrgentCashFlow
     ? parsePipFinanceAction(prompt,getTodayIsoDate(),activeMonth,pendingFinanceActionRef.current,language)
     : {kind:"not-action" as const};
-   const savingsReviewMatch=isPersonal && financeActionResult.kind==="not-action" && !isPurchaseFlow && isSavingsPlanningRequest(prompt)
+   const savingsReviewMatch=isPersonal && financeActionResult.kind==="not-action" && !isPurchaseFlow && !isUrgentCashFlow && isSavingsPlanningRequest(prompt)
     ?findPendingPersonOutflow(transactions,getTodayIsoDate())
     :null;
    const isShortfall=explicitShortfall||Boolean(savingsReviewMatch);
    if(financeActionResult.kind==="not-action" && pendingFinanceActionRef.current){
     pendingFinanceActionRef.current=null;
    }
-   if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow && financeActionResult.kind==="not-action"){
+   if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await askLocalModel(prompt,"interpret");
      modelIntent=validateModelIntent(rawIntent);
@@ -310,10 +326,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const batch=!isShortfall && !isPurchaseFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
+   const batch=!isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
     ? parseConversationalTransactionBatch(prompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
     : null;
-   const parsed=isShortfall || isPurchaseFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const parsed=isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
    const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budhaar?\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
     :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budhaar?\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
