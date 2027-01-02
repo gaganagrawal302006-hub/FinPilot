@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { findOpenLoansForRecipient, getLoanOutstandingMinor, parseLoanRepaymentIntent } from "./loan-tracking";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { getTodayIsoDate } from "../../lib/dates";
 import type { Transaction } from "../../types/finance";
