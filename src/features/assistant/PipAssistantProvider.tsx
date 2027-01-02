@@ -219,6 +219,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const financeActionResult=!isShortfall && !isPurchaseFlow
     ? parsePipFinanceAction(prompt,getTodayIsoDate(),activeMonth,pendingFinanceActionRef.current,language)
     : {kind:"not-action" as const};
+   if(financeActionResult.kind==="not-action" && pendingFinanceActionRef.current){
+    pendingFinanceActionRef.current=null;
+   }
    if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await askLocalModel(prompt,"interpret");
