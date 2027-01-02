@@ -31,8 +31,8 @@ function getSupabasePublishableKey(): string {
 
 async function getAuthenticatedUserId(request: Request): Promise<string | null> {
   const authorization = request.headers.get("authorization");
-  const token = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\\/+$/, "");
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/+$/, "");
   const publishableKey = request.headers.get("apikey")?.trim() || getSupabasePublishableKey();
   if (!token || !supabaseUrl || !publishableKey) return null;
 
