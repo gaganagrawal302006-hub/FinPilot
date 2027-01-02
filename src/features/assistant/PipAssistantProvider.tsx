@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { findOpenLoansForRecipient, getLoanOutstandingMinor, parseLoanRepaymentIntent } from "./loan-tracking";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { getTodayIsoDate } from "../../lib/dates";
 import type { Transaction } from "../../types/finance";
@@ -10,6 +11,7 @@ import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { formatVoiceTranscript } from "./speech-script";
+import { getPipVoiceAudioLevel, PIP_VOICE_RMS_THRESHOLD, shouldAutoSendPipVoice } from "./voice-conversation";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
@@ -124,11 +126,21 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const mediaStreamRef=useRef<MediaStream|null>(null);
  const recordedChunksRef=useRef<Blob[]>([]);
  const recordingTimeoutRef=useRef<number|null>(null);
+ const audioContextRef=useRef<AudioContext|null>(null);
+ const analyserRef=useRef<AnalyserNode|null>(null);
+ const voiceMonitorRef=useRef<number|null>(null);
+ const voiceSessionActiveRef=useRef(false);
+ const voiceProcessingRef=useRef(false);
+ const voiceSpeechDetectedRef=useRef(false);
+ const voiceLastSpeechAtRef=useRef(0);
+ const voiceDiscardRef=useRef(false);
+ const askRef=useRef<(value:string,inputMode?:PipInputMode)=>Promise<void>>(async()=>{});
  const speechResolveRef=useRef<(()=>void)|null>(null);
  const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
  const [isTranscribing,setIsTranscribing]=useState(false);
  const [isListening,setIsListening]=useState(false);
  const [isSpeaking,setIsSpeaking]=useState(false);
+ const [voiceTranscript,setVoiceTranscript]=useState("");
  const [voiceError,setVoiceError]=useState("");
  const [voiceDisclosure,setVoiceDisclosure]=useState("Voice recordings are sent to Groq Whisper through FinPilot’s authenticated Supabase function. FinPilot does not save the audio file; Groq’s data-use terms apply.");
  const clearLearnedAliases=()=>{
@@ -142,10 +154,20 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[]);
 
  useEffect(()=>{
-  const stopRecorder=()=>{const recorder=mediaRecorderRef.current;if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch{/* already stopping */}}else{mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;}};
+  const stopRecorder=()=>{
+   voiceSessionActiveRef.current=false;
+   voiceDiscardRef.current=true;
+   if(voiceMonitorRef.current!==null){window.cancelAnimationFrame(voiceMonitorRef.current);voiceMonitorRef.current=null;}
+   if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
+   const recorder=mediaRecorderRef.current;
+   if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch{/* already stopping */}}
+   mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+   const context=audioContextRef.current;audioContextRef.current=null;analyserRef.current=null;
+   if(context&&context.state!=="closed")void context.close();
+  };
   const onVisibilityChange=()=>{if(document.hidden){stopRecorder();setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();setIsSpeaking(false);}};
   document.addEventListener("visibilitychange",onVisibilityChange);
-  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);stopRecorder();if(recordingTimeoutRef.current!==null)window.clearTimeout(recordingTimeoutRef.current);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
+  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);stopRecorder();if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
  },[]);
 
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
@@ -210,7 +232,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    if(financeActionResult.kind==="not-action" && pendingFinanceActionRef.current){
     pendingFinanceActionRef.current=null;
    }
-   if(isPersonal && couldBeCompletedTransaction(prompt) && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
+   const loanRepaymentIntent=isPersonal?parseLoanRepaymentIntent(prompt,getTodayIsoDate()):null;
+   const matchedRepaymentLoans=loanRepaymentIntent?findOpenLoansForRecipient(transactions,loanRepaymentIntent.recipient):[];
+   const isLoanRepayment=Boolean(loanRepaymentIntent);
+   if(isPersonal && couldBeCompletedTransaction(prompt) && !isLoanRepayment && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await callHostedMoneyCoach("interpret",prompt);
      modelIntent=validateModelIntent(rawIntent,prompt);
@@ -221,10 +246,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }
    if(version!==requestVersionRef.current)return;
    const transactionPrompt=modelIntent?.normalizedText??prompt;
-   const batch=!isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
+   const batch=!isLoanRepayment && !isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
     ? parseConversationalTransactionBatch(transactionPrompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
     : null;
-   const parsed=isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const parsed=isLoanRepayment || isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
    const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budh(?:a)?ar\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
     :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budh(?:a)?ar\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
@@ -269,7 +294,34 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     triggerMascotAction("reviewing");
    };
 
-   if(isMerchantFollowUp&&savedVehicleContext&&merchantFollowUp){
+   if(isLoanRepayment && loanRepaymentIntent){
+    if(!user||!isPersonal){
+     answer="Sign in to match this repayment to your private loan records.";source="Sign-in required";
+    }else if(matchedRepaymentLoans.length===0){
+     answer="I couldn’t find an outstanding loan recorded for "+loanRepaymentIntent.recipient+". I haven’t saved this as income because it may be a loan repayment. Check the recipient or record the original loan first.";source="Loan repayment match";
+    }else if(matchedRepaymentLoans.length>1){
+     answer="I found multiple outstanding loans to "+loanRepaymentIntent.recipient+". Which one is this ₹"+(loanRepaymentIntent.amountMinor/100).toLocaleString("en-IN")+" repayment for? Please mention the original loan date or amount.";source="Loan repayment clarification";
+    }else{
+     const loan=matchedRepaymentLoans[0]!;
+     const outstanding=getLoanOutstandingMinor(loan,transactions);
+     if(loanRepaymentIntent.amountMinor>outstanding){
+      answer="The outstanding amount for "+loan.loanRecipient+" is ₹"+(outstanding/100).toLocaleString("en-IN")+", but you mentioned a repayment of ₹"+(loanRepaymentIntent.amountMinor/100).toLocaleString("en-IN")+". Is there another loan, or is the repayment amount different? I haven’t saved it yet.";source="Loan repayment amount check";
+     }else{
+      const duplicate=transactions.find((item)=>item.relatedLoanTransactionId===loan.id&&item.amountMinor===loanRepaymentIntent.amountMinor&&item.date===loanRepaymentIntent.date);
+      if(duplicate){
+       answer="This repayment of "+formatMoney(duplicate.amountMinor)+" from "+(loan.loanRecipient??loanRepaymentIntent.recipient)+" is already recorded on "+duplicate.date+". Outstanding balance remains "+formatMoney(outstanding)+".";
+       source="Duplicate loan repayment prevented";
+      }else{
+       const repaymentMethod=/\b(?:upi|gpay|google pay|phonepe|paytm)\b/i.test(prompt)?"upi":/\b(?:cash|cash mein|cash me|nakad)\b/i.test(prompt)?"cash":/\b(?:card|debit card|credit card)\b/i.test(prompt)?"card":/\b(?:bank transfer|neft|imps|rtgs)\b/i.test(prompt)?"bank_transfer":"other";
+       const saved=await addTransaction({type:"income",amountMinor:loanRepaymentIntent.amountMinor,currency:"INR",description:"Loan repayment from "+(loan.loanRecipient??loanRepaymentIntent.recipient),category:"Loan repayments",date:loanRepaymentIntent.date,paymentMethod:repaymentMethod,source:"manual",verificationStatus:"user_entered",hasReceipt:false,relatedLoanTransactionId:loan.id,note:"Linked repayment for loan dated "+loan.date+". Original message: "+prompt.slice(0,180)});
+       const remaining=getLoanOutstandingMinor(loan,[...transactions,saved]);
+       setActiveMonth(saved.date.slice(0,7));setMemoryRevision((revision)=>revision+1);
+       answer="Matched this to your loan given to "+(loan.loanRecipient??loanRepaymentIntent.recipient)+" on "+loan.date+". Recorded the "+formatMoney(saved.amountMinor)+" repayment. Outstanding balance: "+formatMoney(remaining)+". The original loan entry remains unchanged.";
+       source="Loan repayment recorded";
+      }
+     }
+    }
+   }else if(isMerchantFollowUp&&savedVehicleContext&&merchantFollowUp){
     const noteLines=(savedVehicleContext.note??"").split("\n").filter((line)=>!/^Seller:/i.test(line.trim()));
     noteLines.push("Seller: "+merchantFollowUp);
     await updateTransaction(savedVehicleContext.id,{merchant:merchantFollowUp,note:noteLines.filter(Boolean).join("\n")});
@@ -828,6 +880,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Only non-sensitive topic labels are stored. */}
   }finally{if(version===requestVersionRef.current)setLoading(false);}
  };
+ useEffect(()=>{askRef.current=ask;},[ask]);
  const speakReply=(text:string,language:PipLanguage,context="")=>new Promise<void>((resolve)=>{
   if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
   const synthesis=window.speechSynthesis;
@@ -902,51 +955,143 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   speechResolveRef.current?.();
   setIsSpeaking(false);
  },[]);
- const stopVoiceInput=useCallback(()=>{
-  const recorder=mediaRecorderRef.current;
-  if(recorder&&recorder.state!=="inactive")recorder.stop();
-  else{mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;setIsListening(false);}
+ const releaseVoiceResources=useCallback(()=>{
+  voiceSessionActiveRef.current=false;
+  if(voiceMonitorRef.current!==null){window.cancelAnimationFrame(voiceMonitorRef.current);voiceMonitorRef.current=null;}
+  if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
+  const context=audioContextRef.current;audioContextRef.current=null;analyserRef.current=null;
+  if(context&&context.state!=="closed")void context.close();
+  mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+  mediaRecorderRef.current=null;
+  setIsListening(false);
  },[]);
+ const stopVoiceInput=useCallback(()=>{
+  voiceSessionActiveRef.current=false;
+  if(voiceMonitorRef.current!==null){window.cancelAnimationFrame(voiceMonitorRef.current);voiceMonitorRef.current=null;}
+  stopSpeaking();
+  const recorder=mediaRecorderRef.current;
+  if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch{/* already stopping */}return;}
+  if(!voiceProcessingRef.current)releaseVoiceResources();
+ },[releaseVoiceResources,stopSpeaking]);
  const startVoiceInput=useCallback(()=>{
-  setVoiceError("");setQuestionInputMode("voice");
+  if(voiceSessionActiveRef.current)return;
+  setVoiceError("");setVoiceTranscript("");setQuestionInputMode("voice");
   if(!user||!isPersonal){setVoiceError("Sign in to use hosted voice transcription. You can still type in the sample workspace.");return;}
   if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setVoiceError("This browser does not support microphone recording. Use the latest Chrome or Edge, or type your message.");return;}
+  voiceDiscardRef.current=false;
+  voiceProcessingRef.current=false;
+  voiceSessionActiveRef.current=true;
+  setIsListening(true);
+  setVoiceDisclosure("Connecting to your microphone…");
   void (async()=>{
    try{
+    if(typeof window.AudioContext==="undefined")throw new Error("Automatic pause detection is unavailable in this browser. Please use the latest Chrome or Edge.");
+    const context=new window.AudioContext();
+    audioContextRef.current=context;
+    await context.resume();
+    if(!voiceSessionActiveRef.current)return;
     const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(!voiceSessionActiveRef.current){stream.getTracks().forEach(track=>track.stop());return;}
+    const analyser=context.createAnalyser();
+    analyser.fftSize=2048;
+    context.createMediaStreamSource(stream).connect(analyser);
+    mediaStreamRef.current=stream;audioContextRef.current=context;analyserRef.current=analyser;
+    setIsListening(true);
+    setVoiceDisclosure("Your microphone stays active while voice chat is on. Each spoken turn is buffered in your browser and sent to Groq Whisper after about 2 seconds of silence; FinPilot does not save audio files. Press Stop voice chat to send the current turn.");
     const mimeTypes=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].filter(type=>MediaRecorder.isTypeSupported(type));
-    const recorder=new MediaRecorder(stream,mimeTypes.length?{mimeType:mimeTypes[0]}:undefined);
-    mediaStreamRef.current=stream;recordedChunksRef.current=[];
-    recorder.ondataavailable=event=>{if(event.data.size>0)recordedChunksRef.current.push(event.data);};
-    recorder.onerror=()=>{setVoiceError("Microphone recording failed. Check permission and try again.");setIsListening(false);stream.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;mediaRecorderRef.current=null;};
-    recorder.onstop=async()=>{
-     mediaRecorderRef.current=null;setIsListening(false);
-     if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
-     const blob=new Blob(recordedChunksRef.current,{type:recorder.mimeType||"audio/webm"});recordedChunksRef.current=[];
-     stream.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
-     if(!blob.size){setVoiceError("No speech was recorded. Please try again.");return;}
-     if(blob.size>10_000_000){setVoiceError("Recording exceeds 10 MB. Record a shorter message.");return;}
-     setIsTranscribing(true);
-     setVoiceDisclosure("Transcribing with Groq Whisper. Audio is sent through FinPilot’s authenticated Supabase function; FinPilot does not save the recording file.");
-     try{
-      const extension=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";
-      const form=new FormData();form.append("file",new File([blob],"pip-voice."+extension,{type:blob.type||"audio/webm"}));
-      const {data,error}=await supabase.functions.invoke("money-coach",{body:form});
-      if(error)throw new Error(error.message||"Groq Whisper could not transcribe this recording.");
-      const transcript=data&&typeof data==="object"?(data as {transcript?:unknown}).transcript:null;
-      if(typeof transcript!=="string"||!transcript.trim())throw new Error("Whisper returned no text. Please try again or type to Pip.");
-      setQuestion(formatVoiceTranscript(transcript.trim(),detectPipLanguage(transcript)));setQuestionInputMode("voice");setVoiceError("");
-     }catch(cause){setVoiceError(cause instanceof Error?cause.message:"Voice transcription failed. You can type instead.");}
-     finally{setIsTranscribing(false);}
+    const mimeOptions:MediaRecorderOptions|undefined=mimeTypes.length?{mimeType:mimeTypes[0]!}:undefined;
+    const audioSamples=new Float32Array(analyser.fftSize);
+    const startMonitoring=()=>{
+     if(!voiceSessionActiveRef.current||!analyserRef.current)return;
+     if(voiceMonitorRef.current!==null)window.cancelAnimationFrame(voiceMonitorRef.current);
+     const monitor=()=>{
+      const activeAnalyser=analyserRef.current;
+      if(!voiceSessionActiveRef.current||!activeAnalyser||voiceProcessingRef.current){voiceMonitorRef.current=null;return;}
+      activeAnalyser.getFloatTimeDomainData(audioSamples);
+      const now=performance.now();
+      if(getPipVoiceAudioLevel(audioSamples)>=PIP_VOICE_RMS_THRESHOLD){
+       voiceSpeechDetectedRef.current=true;
+       voiceLastSpeechAtRef.current=now;
+      }else if(shouldAutoSendPipVoice(voiceSpeechDetectedRef.current,voiceLastSpeechAtRef.current,now)){
+       voiceProcessingRef.current=true;
+       voiceMonitorRef.current=null;
+       const activeRecorder=mediaRecorderRef.current;
+       if(activeRecorder&&activeRecorder.state!=="inactive"){try{activeRecorder.stop();}catch{voiceProcessingRef.current=false;}}
+       else voiceProcessingRef.current=false;
+       return;
+      }
+      voiceMonitorRef.current=window.requestAnimationFrame(monitor);
+     };
+     voiceMonitorRef.current=window.requestAnimationFrame(monitor);
     };
-    mediaRecorderRef.current=recorder;recorder.start(500);setIsListening(true);
-    setVoiceDisclosure("Recording on this device. When you stop, audio is sent to Groq Whisper through the authenticated Supabase function. FinPilot does not save the recording file.");
-    recordingTimeoutRef.current=window.setTimeout(()=>{if(recorder.state==="recording"){setVoiceError("Recording stopped at 90 seconds. Transcribing now.");recorder.stop();}},90_000);
-   }catch(cause){mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;setIsListening(false);setVoiceError(cause instanceof Error?cause.message:"Microphone access unavailable. Check browser permissions.");}
+    const startRecorder=()=>{
+     if(!voiceSessionActiveRef.current)return;
+     recordedChunksRef.current=[];voiceSpeechDetectedRef.current=false;voiceLastSpeechAtRef.current=0;
+     const recorder=new MediaRecorder(stream,mimeOptions);
+     mediaRecorderRef.current=recorder;
+     recorder.ondataavailable=event=>{if(event.data.size>0)recordedChunksRef.current.push(event.data);};
+     recorder.onerror=()=>{
+      setVoiceError("Microphone recording failed. Check permission and try again.");
+      if(recorder.state!=="inactive"){try{recorder.stop();}catch{/* handled by browser recorder */}}
+     };
+     recorder.onstop=async()=>{
+      if(mediaRecorderRef.current===recorder)mediaRecorderRef.current=null;
+      if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
+      const speechDetected=voiceSpeechDetectedRef.current;voiceSpeechDetectedRef.current=false;
+      const blob=new Blob(recordedChunksRef.current,{type:recorder.mimeType||"audio/webm"});recordedChunksRef.current=[];
+      if(voiceDiscardRef.current){
+       voiceProcessingRef.current=false;
+       mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+       const activeContext=audioContextRef.current;audioContextRef.current=null;analyserRef.current=null;
+       if(activeContext&&activeContext.state!=="closed")void activeContext.close();
+       return;
+      }
+      voiceProcessingRef.current=true;
+      try{
+       if(!speechDetected||!blob.size)return;
+       if(blob.size>10_000_000)throw new Error("That spoken turn exceeded 10 MB. Please speak in shorter turns.");
+       setIsTranscribing(true);
+       setVoiceDisclosure("Transcribing your last sentence with Groq Whisper. Your audio is sent through FinPilot’s authenticated Supabase function; FinPilot does not save the recording file.");
+       const extension=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";
+       const form=new FormData();form.append("file",new File([blob],"pip-voice."+extension,{type:blob.type||"audio/webm"}));
+       const {data,error}=await supabase.functions.invoke("money-coach",{body:form});
+       if(error)throw new Error(error.message||"Groq Whisper could not transcribe this recording.");
+       const transcript=data&&typeof data==="object"?(data as {transcript?:unknown}).transcript:null;
+       if(typeof transcript!=="string"||!transcript.trim())throw new Error("Whisper returned no text. Please try speaking again.");
+       const formattedTranscript=formatVoiceTranscript(transcript.trim(),detectPipLanguage(transcript));
+       setVoiceTranscript(formattedTranscript);
+       setVoiceError("");
+       await askRef.current(formattedTranscript,"voice");
+      }catch(cause){
+       setVoiceError(cause instanceof Error?cause.message:"Voice transcription failed. You can type instead.");
+      }finally{
+       setIsTranscribing(false);
+       voiceProcessingRef.current=false;
+       if(voiceSessionActiveRef.current&&stream.getAudioTracks().some(track=>track.readyState==="live")){startRecorder();startMonitoring();}
+       else{
+        if(voiceSessionActiveRef.current)setVoiceError("The microphone connection ended. Start voice chat again to continue.");
+        releaseVoiceResources();
+       }
+      }
+     };
+     recorder.start(250);
+     recordingTimeoutRef.current=window.setTimeout(()=>{
+      if(recorder.state==="recording"){setVoiceError("This spoken turn reached 90 seconds and is being sent to Pip.");recorder.stop();}
+     },90_000);
+    };
+    startRecorder();startMonitoring();
+   }catch(cause){
+    voiceSessionActiveRef.current=false;
+    mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+    const context=audioContextRef.current;audioContextRef.current=null;analyserRef.current=null;
+    if(context&&context.state!=="closed")void context.close();
+    setIsListening(false);
+    setVoiceError(cause instanceof Error?cause.message:"Microphone access unavailable. Check browser permissions.");
+   }
   })();
- },[user,isPersonal]);
+ },[user,isPersonal,releaseVoiceResources]);
 
  const personalLink=isPersonal?"/app/insights":"/login";
  const modeLabel=!authReady?"Getting Pip ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
- return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isTranscribing,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
+ return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isTranscribing,isSpeaking,voiceTranscript,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
 }

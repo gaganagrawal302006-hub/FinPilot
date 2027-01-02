@@ -69,6 +69,9 @@ function QuickEntryDialogContent({
   const [description, setDescription] = useState("");
   const [merchant, setMerchant] = useState("");
   const [note, setNote] = useState("");
+  const [loanRecipient, setLoanRecipient] = useState("");
+  const [loanRepaymentExpectation, setLoanRepaymentExpectation] = useState<"unknown" | "expected" | "not_expected">("unknown");
+  const [loanExpectedRepaymentDate, setLoanExpectedRepaymentDate] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [receiptUploadProgress, setReceiptUploadProgress] = useState<number | null>(null);
@@ -104,6 +107,7 @@ function QuickEntryDialogContent({
         description: description || undefined,
         merchant: merchant || undefined,
         note: note || undefined,
+        ...(category === "Loans" ? { loanRecipient, loanRepaymentExpectation, loanExpectedRepaymentDate } : {}),
       });
       if (!parsed.success) {
         const nextErrors: Record<string, string> = {};
@@ -162,6 +166,13 @@ function QuickEntryDialogContent({
         receiptFileName: receiptPath ? receiptFile?.name : undefined,
         receiptPath,
         note: parsed.data.note,
+        ...(parsed.data.category === "Loans" ? {
+          loanRecipient: parsed.data.loanRecipient,
+          loanRepaymentExpectation: parsed.data.loanRepaymentExpectation ?? "unknown",
+          ...(parsed.data.loanRepaymentExpectation === "expected" && parsed.data.loanExpectedRepaymentDate
+            ? { loanExpectedRepaymentDate: parsed.data.loanExpectedRepaymentDate }
+            : {}),
+        } : {}),
       });
 
 
@@ -402,6 +413,21 @@ function QuickEntryDialogContent({
           </SelectField>
         </div>
 
+        {tab === "expense" && category === "Loans" && (
+          <section className="space-y-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)]/40 p-3.5">
+            <div>
+              <p className="text-sm font-semibold text-[var(--text-primary)]">Loan details</p>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Track who received the money and any repayment expectation.</p>
+            </div>
+            <Field label="Given to" placeholder="Person's name (e.g. Aman)" value={loanRecipient} onChange={(e) => setLoanRecipient(e.target.value)} error={errors.loanRecipient} />
+            <SelectField label="Repayment expectation" value={loanRepaymentExpectation} onChange={(e) => setLoanRepaymentExpectation(e.target.value as "unknown" | "expected" | "not_expected")}>
+              <option value="unknown">Not sure (default)</option>
+              <option value="expected">Expecting repayment</option>
+              <option value="not_expected">No repayment expected</option>
+            </SelectField>
+            {loanRepaymentExpectation === "expected" && <Field label="Expected repayment date" type="date" optional value={loanExpectedRepaymentDate} onChange={(e) => setLoanExpectedRepaymentDate(e.target.value)} /> }
+          </section>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
             label="Date"

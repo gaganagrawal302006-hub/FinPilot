@@ -11,7 +11,7 @@ import { getTodayIsoDate } from "../../lib/dates";
 interface PipChatPanelProps { variant?: "home" | "drawer"; onClose?: () => void; }
 
 export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
-  const { messages, question, setQuestion, questionInputMode, setQuestionInputMode, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, mascotAction, motionKey, financialState, voiceLanguage, setVoiceLanguage, isListening, isTranscribing, isSpeaking, voiceError, voiceDisclosure, startVoiceInput, stopVoiceInput, stopSpeaking } = usePipAssistant();
+  const { messages, question, setQuestion, questionInputMode, setQuestionInputMode, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, mascotAction, motionKey, financialState, voiceLanguage, setVoiceLanguage, isListening, isTranscribing, isSpeaking, voiceTranscript, voiceError, voiceDisclosure, startVoiceInput, stopVoiceInput, stopSpeaking } = usePipAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   const { addTransaction, uploadReceipt, setActiveMonth } = useFinPilot();
   const [documentScan, setDocumentScan] = useState<{ file: File; text: string; confidence: number; details: ReturnType<typeof parseFinancialDocumentText> } | null>(null);
@@ -125,22 +125,26 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
       <div className="mt-3">
         <p className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Try asking Pip</p>
         <div className="flex flex-wrap gap-2">
-          {suggestions.map((item) => <button key={item.tool} type="button" onClick={() => void ask(item.text,"text")} disabled={!snapshotReady || loading} className="rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--primary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50">{item.text}</button>)}
+          {suggestions.map((item) => <button key={item.tool} type="button" onClick={() => void ask(item.text,"text")} disabled={!snapshotReady || loading || isListening} className="rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--primary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50">{item.text}</button>)}
         </div>
       </div>
       <form onSubmit={(event) => { event.preventDefault(); void ask(question,questionInputMode); }} className="mt-3 flex items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-2 shadow-sm focus-within:border-[var(--primary)]">
-        <input value={question} onChange={(event) => {setQuestion(event.target.value);setQuestionInputMode("text");}} disabled={!snapshotReady || loading} maxLength={500} aria-label="Ask Pip a money question" placeholder={snapshotReady ? "Try: chai par 50rs kharch kiye · PS5 lene ka soch raha hu…" : "Loading your records…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"/>
-        <button type="submit" aria-label="Send question to Pip" disabled={!snapshotReady || loading || !question.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-contrast)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"><Send size={16}/></button>
+        <input value={question} onChange={(event) => {setQuestion(event.target.value);setQuestionInputMode("text");}} disabled={!snapshotReady || loading || isListening} maxLength={500} aria-label="Ask Pip a money question" placeholder={snapshotReady ? "Try: chai par 50rs kharch kiye · PS5 lene ka soch raha hu…" : "Loading your records…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"/>
+        <button type="submit" aria-label="Send question to Pip" disabled={!snapshotReady || loading || isListening || !question.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-contrast)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"><Send size={16}/></button>
       </form>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-        <button type="button" onClick={isListening ? stopVoiceInput : startVoiceInput} disabled={!snapshotReady || loading || isTranscribing} aria-pressed={isListening} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
-          {isListening ? <MicOff size={14}/> : <Mic size={14}/>} {isListening ? "Stop recording" : isTranscribing ? "Transcribing…" : "Speak to Pip"}
+        <button type="button" onClick={isListening ? stopVoiceInput : startVoiceInput} disabled={!snapshotReady || (!isListening && (loading || isTranscribing))} aria-pressed={isListening} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+          {isListening ? <MicOff size={14}/> : <Mic size={14}/>} {isListening ? "Stop voice chat" : "Start voice chat"}
         </button>
         <select aria-label="Voice language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value as "en" | "hi")} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-xs text-[var(--text-primary)]">
           <option value="en">English · Roman Hinglish</option><option value="hi">हिन्दी · देवनागरी</option>
         </select>
         {isSpeaking ? <button type="button" onClick={stopSpeaking} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">Stop voice</button> : null}
       </div>
+      {isListening ? <div className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-xs text-[var(--text-secondary)]" role="status">
+        <p className="font-semibold text-[var(--text-primary)]">{isTranscribing ? "Sending your spoken message to Pip…" : loading || isSpeaking ? "Pip is replying. Listening will resume automatically." : "Listening. Pause for about 2 seconds to send automatically."}</p>
+        {voiceTranscript ? <p className="mt-1 line-clamp-2">Last sent: “{voiceTranscript}”</p> : <p className="mt-1">Your transcribed words will appear as chat messages here.</p>}
+      </div> : null}
       {voiceError ? <p role="status" className="mt-2 text-xs text-[var(--warning)]">{voiceError}</p> : null}
       {questionInputMode === "voice" || isListening || isTranscribing || voiceError ? <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">{voiceDisclosure}</p> : null}
       <div className="mt-3 border-t border-[var(--border)] pt-3">

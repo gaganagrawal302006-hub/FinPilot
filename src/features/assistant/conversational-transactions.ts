@@ -18,6 +18,9 @@ export interface ConversationalTransactionDraft {
   paymentMethod: PaymentMethod;
   merchant?: string;
   note?: string;
+  loanRecipient?: string;
+  loanRepaymentExpectation?: "unknown" | "expected" | "not_expected";
+  loanExpectedRepaymentDate?: string;
 }
 
 type ParsedTransaction = Omit<Transaction, "id">;
@@ -121,6 +124,13 @@ function extractDate(text: string, today: string): string {
     const value = `${local[3]}-${month}-${day}`;
     if (validIsoDate(value)) return value;
   }
+  const namedMonths: Record<string, string> = { jan: "01", january: "01", feb: "02", february: "02", mar: "03", march: "03", apr: "04", april: "04", may: "05", jun: "06", june: "06", jul: "07", july: "07", aug: "08", august: "08", sep: "09", sept: "09", september: "09", oct: "10", october: "10", nov: "11", november: "11", dec: "12", december: "12" };
+  const named = text.match(/\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(20\d{2})\b/i);
+  if (named) {
+    const month = namedMonths[(named[2] ?? "").toLowerCase()];
+    const value = `${named[3]}-${month}-${String(Number(named[1])).padStart(2, "0")}`;
+    if (month && validIsoDate(value)) return value;
+  }
   return today;
 }
 
@@ -148,6 +158,8 @@ function extractAmount(text: string): number | undefined {
   if (unit?.[1]) return amountToMinor(unit[1], unit[2] ?? "");
   const rupees = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(?:rupees?|rup(?:ay|aye)|रुपये|रुपए)\b/i);
   if (rupees?.[1]) return amountToMinor(rupees[1]);
+  const personLoanAmount = text.match(/\b[\p{L}][\p{L} .]{1,35}\s+ko\s+([\d,]+(?:\.\d{1,2})?)\s*(?:rs\.?|inr|rupees?)?\s*(?:udhaar|udhar|diye|diya|bheje|bheja)\b/iu);
+  if (personLoanAmount?.[1]) return amountToMinor(personLoanAmount[1]);
   const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|save|saving|budget|target|goal|bachao|bachana|kharch(?:a)?(?:\s+(?:kiya|kiye|ki))?|uda(?:\s+diye)?|diye|de diya|de diye|kharida|kharidi|liya|liye|lii|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
   if (afterIntent?.[1]) return amountToMinor(afterIntent[1]);
   return undefined;
@@ -162,6 +174,7 @@ function getCategory(type: TransactionType, text: string): string {
   if (type === "income") {
     return INCOME_CATEGORIES.find((item) => item.patterns.test(text))?.category ?? "Other income";
   }
+  if (/\b(?:loan|lent|lending|udhaar|udhar)\b|उधार/i.test(text)) return "Loans";
   return CATEGORY_RULES.find((item) => item.patterns.test(text))?.category ?? "Other";
 }
 
@@ -340,6 +353,9 @@ export function parseConversationalTransaction(
       paymentMethod: extractPaymentMethod(text),
       ...(purpose.merchant ? { merchant: purpose.merchant } : {}),
       ...(purpose.note ? { note: purpose.note } : {}),
+      ...(type === "expense" && getCategory(type, text) === "Loans" && purpose.description
+        ? { loanRecipient: purpose.description, loanRepaymentExpectation: "unknown" as const }
+        : {}),
     };
   } else if (isPendingReply && pending) {
     const amountMinor = extractAmount(text);
@@ -365,6 +381,10 @@ export function parseConversationalTransaction(
     return { kind: "not-transaction" };
   }
 
+  if (draft.category === "Loans" && draft.date > today) {
+    return { kind: "needs-clarification", question: language === "hi" ? "आपने उधार देने की तारीख भविष्य की बताई है। क्या यह नियोजित उधार है या तारीख गलत है? पुष्टि होने तक मैं इसे खर्च के रूप में सेव नहीं करूँगा।" : "That loan date is in the future. Is this a planned loan, or is the date incorrect? I won’t save it as a completed expense until you clarify." };
+  }
+
   if (draft.amountMinor && draft.description) {
     const description = draft.description.slice(0, 120);
     return {
@@ -382,6 +402,7 @@ export function parseConversationalTransaction(
         verificationStatus: "user_entered",
         hasReceipt: false,
         ...(draft.note ? { note: draft.note } : {}),
+        ...(draft.loanRecipient ? { loanRecipient: draft.loanRecipient, loanRepaymentExpectation: draft.loanRepaymentExpectation ?? "unknown" } : {}),
       },
     };
   }

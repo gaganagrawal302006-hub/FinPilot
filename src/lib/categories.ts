@@ -24,6 +24,10 @@ export function normaliseExpenseCategory(value: string): string {
     "movies events": "Movies & events",
     "movies and events": "Movies & events",
     transportation: "Transport",
+    loan: "Loans",
+    loans: "Loans",
+    "personal loan": "Loans",
+    "personal loans": "Loans",
   };
 
   return aliases[key] ?? value.trim();

@@ -21,6 +21,7 @@ import { Drawer } from "../../components/ui/Drawer";
 import { Field, SelectField, TextareaField } from "../../components/ui/Field";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { calculateTransactionTotals } from "../../lib/calculations";
+import { getLoanOutstandingMinor, isLoanExpense, isLoanRepayment } from "../assistant/loan-tracking";
 import { formatDisplayDate, formatMonthLabel } from "../../lib/dates";
 import {
   formatMoney,
@@ -194,7 +195,7 @@ export function TransactionsPage() {
       if (methodFilter !== "all" && tx.paymentMethod !== methodFilter) return false;
       if (sourceFilter !== "all" && tx.source !== sourceFilter) return false;
       if (q) {
-        const haystack = `${tx.description} ${tx.merchant ?? ""} ${tx.category} ${
+        const haystack = `${tx.description} ${tx.merchant ?? ""} ${tx.loanRecipient ?? ""} ${tx.category} ${
           tx.note ?? ""
         }`.toLowerCase();
         if (!haystack.includes(q)) return false;
@@ -274,7 +275,7 @@ export function TransactionsPage() {
       {/* Summary Strip */}
       <section
         aria-label="Filtered transaction totals"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-5"
       >
         <Card padding="sm">
           <span className="text-xs text-[var(--text-secondary)]">
@@ -291,6 +292,10 @@ export function TransactionsPage() {
           <p className="mt-1 text-lg font-semibold text-[var(--success)] tabular-nums sm:text-xl">
             {formatMoney(totals.receivedMinor)}
           </p>
+        </Card>
+        <Card padding="sm">
+          <span className="text-xs text-[var(--text-secondary)]">Loan repayments</span>
+          <p className="mt-1 text-lg font-semibold text-[var(--success)] tabular-nums sm:text-xl">{formatMoney(totals.loanRepaymentsMinor)}</p>
         </Card>
         <Card padding="sm">
           <span className="text-xs text-[var(--text-secondary)]">
@@ -637,6 +642,17 @@ export function TransactionsPage() {
               </p>
             </div>
 
+            {isLoanExpense(selectedTx) && (
+              <div className="rounded-xl border border-[var(--primary)]/25 bg-[var(--primary-soft)]/40 p-3.5">
+                <p className="text-xs font-semibold text-[var(--text-primary)]">Loan tracking</p>
+                <div className="mt-2 flex items-center justify-between gap-3 text-sm"><span className="text-[var(--text-secondary)]">Given to</span><span className="font-medium text-[var(--text-primary)]">{selectedTx.loanRecipient || "Not specified"}</span></div>
+                <div className="mt-1.5 flex items-center justify-between gap-3 text-sm"><span className="text-[var(--text-secondary)]">Outstanding</span><span className="font-semibold tabular-nums text-[var(--text-primary)]">{formatMoney(getLoanOutstandingMinor(selectedTx, transactions))}</span></div>
+                <p className="mt-1 text-[11px] text-[var(--text-muted)]">{selectedTx.loanRepaymentExpectation === "expected" ? `Repayment expected${selectedTx.loanExpectedRepaymentDate ? ` by ${selectedTx.loanExpectedRepaymentDate}` : "; date not set"}` : selectedTx.loanRepaymentExpectation === "not_expected" ? "No repayment expected" : "Repayment expectation: not sure"}</p>
+              </div>
+            )}
+            {isLoanRepayment(selectedTx) && selectedTx.relatedLoanTransactionId && (
+              <div className="rounded-xl border border-[var(--success)]/25 bg-[var(--success-soft)]/40 p-3 text-xs text-[var(--text-primary)]">This is a repayment linked to the original loan entry. It is not treated as earned income.</div>
+            )}
             {selectedTx.possibleDuplicate && (
               <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] p-3 text-xs text-[var(--text-primary)]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />

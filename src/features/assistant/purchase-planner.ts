@@ -252,7 +252,7 @@ export function calculatePurchaseAffordability(
   const age = Math.floor((todayMs - balanceDate) / DAY);
   if (age > 45) return { ...base, status: "stale_balance", balanceAgeDays: age, warnings: ["Your available-balance figure is older than 45 days. Update it before relying on a purchase recommendation."] };
   const adjusted = transactions.filter((x) => x.date > profile.balanceAsOfDate! && x.date <= today && !x.possibleDuplicate)
-    .reduce((sum, x) => sum + (x.type === "income" ? x.amountMinor : -x.amountMinor), profile.availableBalanceMinor);
+    .reduce((sum, x) => sum + (x.type === "income" && !x.relatedLoanTransactionId && x.category !== "Loan repayments" ? x.amountMinor : x.type === "expense" ? -x.amountMinor : 0), profile.availableBalanceMinor);
   const horizon = addDays(today, 60), salary = salaryEvents(transactions, profile, today, horizon);
   const commitmentsDue = scheduledCommitments(commitments, transactions, today, horizon);
   const recurring = possibleRecurring(transactions, commitments, today, horizon);

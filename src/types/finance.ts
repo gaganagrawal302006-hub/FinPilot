@@ -17,6 +17,8 @@ export type VerificationStatus =
   | "statement_imported"
   | "receipt_supported";
 
+export type LoanRepaymentExpectation = "unknown" | "expected" | "not_expected";
+
 export type ExpenseCategory =
   | "Food and drinks"
   | "Groceries"
@@ -31,6 +33,7 @@ export type ExpenseCategory =
   | "Subscriptions"
   | "Personal care"
   | "Housing"
+  | "Loans"
   | "Other";
 
 export type IncomeCategory =
@@ -40,6 +43,7 @@ export type IncomeCategory =
   | "Business"
   | "Refund"
   | "Gift"
+  | "Loan repayments"
   | "Other income";
 
 export interface Transaction {
@@ -61,6 +65,13 @@ export interface Transaction {
   receiptPath?: string;
   note?: string;
   possibleDuplicate?: boolean;
+  /** Counterparty for a loan recorded in the Loans expense category. */
+  loanRecipient?: string;
+  /** Defaults to unknown; an expected repayment date is optional. */
+  loanRepaymentExpectation?: LoanRepaymentExpectation;
+  loanExpectedRepaymentDate?: string;
+  /** Set only on a loan-repayment inflow to link it to the original loan expense. */
+  relatedLoanTransactionId?: string;
 }
 
 export type CommitmentKind = "bill" | "subscription" | "other";

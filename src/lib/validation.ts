@@ -15,6 +15,7 @@ export const EXPENSE_CATEGORIES = [
   "Subscriptions",
   "Personal care",
   "Housing",
+  "Loans",
   "Other",
 ] as const;
 
@@ -52,6 +53,13 @@ export const manualExpenseSchema = z.object({
   description: z.string().trim().max(120, "Keep description under 120 characters.").optional(),
   merchant: z.string().trim().max(80, "Keep merchant name under 80 characters.").optional(),
   note: z.string().trim().max(240, "Keep note under 240 characters.").optional(),
+  loanRecipient: z.string().trim().min(2, "Enter who received the loan.").max(80).optional(),
+  loanRepaymentExpectation: z.enum(["unknown", "expected", "not_expected"]).optional(),
+  loanExpectedRepaymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid expected repayment date.").optional().or(z.literal("")),
+}).superRefine((value, context) => {
+  if (value.category === "Loans" && !value.loanRecipient?.trim()) {
+    context.addIssue({ code: "custom", path: ["loanRecipient"], message: "Enter who received the loan." });
+  }
 });
 
 export const incomeEntrySchema = z.object({

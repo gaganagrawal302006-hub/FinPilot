@@ -26,6 +26,10 @@ type TransactionDatabaseRow = {
   receipt_path: string | null;
   note: string | null;
   possible_duplicate: boolean;
+  loan_recipient: string | null;
+  loan_repayment_expectation: Transaction["loanRepaymentExpectation"] | null;
+  loan_expected_repayment_date: string | null;
+  related_loan_transaction_id: string | null;
 };
 
 type CommitmentDatabaseRow = {
@@ -86,6 +90,10 @@ function mapTransaction(row: TransactionDatabaseRow): Transaction {
     verificationStatus: row.verification_status, hasReceipt: Boolean(row.has_receipt),
     receiptFileName: row.receipt_file_name ?? undefined, receiptPath: row.receipt_path ?? undefined, note: row.note ?? undefined,
     possibleDuplicate: Boolean(row.possible_duplicate),
+    loanRecipient: row.loan_recipient ?? undefined,
+    loanRepaymentExpectation: row.loan_repayment_expectation ?? undefined,
+    loanExpectedRepaymentDate: row.loan_expected_repayment_date ?? undefined,
+    relatedLoanTransactionId: row.related_loan_transaction_id ?? undefined,
   };
 }
 function transactionRow(tx: Transaction, userId: string) {
@@ -96,6 +104,10 @@ function transactionRow(tx: Transaction, userId: string) {
     source: tx.source, verification_status: tx.verificationStatus, has_receipt: tx.hasReceipt,
     receipt_file_name: tx.receiptFileName ?? null, receipt_path: tx.receiptPath ?? null, note: tx.note ?? null,
     possible_duplicate: Boolean(tx.possibleDuplicate),
+    loan_recipient: tx.loanRecipient ?? null,
+    loan_repayment_expectation: tx.loanRepaymentExpectation ?? null,
+    loan_expected_repayment_date: tx.loanExpectedRepaymentDate ?? null,
+    related_loan_transaction_id: tx.relatedLoanTransactionId ?? null,
   };
 }
 function transactionPatch(patch: Partial<Transaction>) {
@@ -106,6 +118,8 @@ function transactionPatch(patch: Partial<Transaction>) {
     ["paymentMethod","payment_method"],["source","source"],
     ["verificationStatus","verification_status"],["hasReceipt","has_receipt"],
     ["receiptFileName","receipt_file_name"],["receiptPath","receipt_path"],["note","note"],["possibleDuplicate","possible_duplicate"],
+    ["loanRecipient","loan_recipient"],["loanRepaymentExpectation","loan_repayment_expectation"],
+    ["loanExpectedRepaymentDate","loan_expected_repayment_date"],["relatedLoanTransactionId","related_loan_transaction_id"],
   ];
   for (const [key, column] of fields) if (key in patch) row[column] = patch[key] ?? null;
   return row;

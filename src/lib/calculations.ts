@@ -13,6 +13,7 @@ export interface MonthlySummary {
   monthKey: string;
   spentMinor: number;
   receivedMinor: number;
+  loanRepaymentsMinor: number;
   cashSpentMinor: number;
   digitalSpentMinor: number;
   budgetTotalMinor: number;
@@ -56,6 +57,7 @@ export function filterTransactionsByMonth(
 export function calculateTransactionTotals(transactions: readonly Transaction[]) {
   let spentMinor = 0;
   let receivedMinor = 0;
+  let loanRepaymentsMinor = 0;
   let cashSpentMinor = 0;
   let digitalSpentMinor = 0;
   let expenseCount = 0;
@@ -70,6 +72,8 @@ export function calculateTransactionTotals(transactions: readonly Transaction[])
       } else {
         digitalSpentMinor += tx.amountMinor;
       }
+    } else if (tx.relatedLoanTransactionId || tx.category === "Loan repayments") {
+      loanRepaymentsMinor += tx.amountMinor;
     } else {
       receivedMinor += tx.amountMinor;
       incomeCount += 1;
@@ -79,6 +83,7 @@ export function calculateTransactionTotals(transactions: readonly Transaction[])
   return {
     spentMinor,
     receivedMinor,
+    loanRepaymentsMinor,
     cashSpentMinor,
     digitalSpentMinor,
     expenseCount,
