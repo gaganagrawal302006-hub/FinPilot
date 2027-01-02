@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent } from "../src/features/assistant/conversation-language.ts";
+import { detectPipLanguage, getLocalSpeechRecognitionLocale, getSpeechRecognitionLocale, validateModelIntent } from "../src/features/assistant/conversation-language.ts";
 
 test("detects Hindi written in Devanagari", () => {
   assert.equal(detectPipLanguage("इस महीने मैंने कितना खर्च किया?"), "hi");
@@ -15,9 +15,14 @@ test("keeps ordinary English messages in English", () => {
   assert.equal(detectPipLanguage("How much did I spend on groceries this month?"), "en");
 });
 
-test("maps voice recognition mode to Indian English or Hindi locale", () => {
+test("maps spoken replies to Indian English or Hindi locale", () => {
   assert.equal(getSpeechRecognitionLocale("en"), "en-IN");
   assert.equal(getSpeechRecognitionLocale("hi"), "hi-IN");
+});
+
+test("maps offline recognition to documented English and Hindi browser packs", () => {
+  assert.equal(getLocalSpeechRecognitionLocale("en"), "en-US");
+  assert.equal(getLocalSpeechRecognitionLocale("hi"), "hi-IN");
 });
 
 test("accepts only known semantic intents and tool labels from the local model", () => {
@@ -51,4 +56,10 @@ test("keeps ordinary Indian-English money wording in English", () => {
 test("detects common mixed Hindi food and purchase phrases as Hinglish", () => {
   assert.equal(detectPipLanguage("chai pr maine 50 rs kharch kiye"), "hi");
   assert.equal(detectPipLanguage("gajar lii maine 46rs ki"), "hi");
+});
+
+test("detects common spoken Roman-Hindi savings requests", () => {
+  assert.equal(detectPipLanguage("Main 4 hazaar bachana chahta hoon"), "hi");
+  assert.equal(detectPipLanguage("Mujhe batao kitne paise bache hain"), "hi");
+  assert.equal(detectPipLanguage("Bought a TV for 10k"), "en");
 });

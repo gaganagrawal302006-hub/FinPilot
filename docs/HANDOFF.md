@@ -150,3 +150,16 @@ npm run build
 - When Pip has asked for a product price, a bare amount is interpreted as price. After the price is known and Pip asks for spendable funds, a bare amount is interpreted as today's available balance and saved with today's date. The follow-up state records whether Pip is waiting for the price or the balance.
 - `tests/purchasePlanner.test.mjs` covers PS5/Hinglish intent, price parsing, a subscription due before payday, salary inferred from repeated monthly salary records, and the requirement for an explicit available-balance snapshot.
 - The work remains on `development`; do not merge into `main` or deploy production until GitHub quality checks and Vercel build status are verified.
+
+
+## January 2, 2027 — zero-wait Pip, bilingual voice and expressive mascot
+
+- Pip's primary experience remains usable immediately with deterministic, local TypeScript finance tools. No hosted LLM endpoint, API key, token-metered provider or mandatory language-model download is required for transaction entry, budgeting, savings planning or forecasting. The Qwen model remains an optional richer explanation upgrade.
+- Completed transaction statements such as "Bought a TV for 10k" should save the amount already stated and confirm the recorded item/amount, with only an optional follow-up for extra detail. Generic product names are retained instead of being dropped by purpose extraction.
+- A savings-planning request first checks for recent unclassified person-to-person UPI outflows. When a likely counterparty is found, Pip asks whether it was money lent, money owed, a purchase/payment, gift or own-account transfer before relying on it in planning. Classification only annotates the existing record; it does not change the amount/date or treat lent funds as available cash.
+- Hindi and Roman-Hindi amount phrases such as "char hazaar", "4 hazaar", "four thousand" and "चार हजार" are normalized locally. No third-party translation or speech endpoint is called.
+- The voice-language selector controls transcript script and Pip's spoken response: English mode displays recognised Hindi in Roman Hinglish where the browser returns Devanagari; Hindi mode preserves Devanagari and maps common Roman-Hindi words into Hindi script. Offline recognition uses the browser's on-device language pack only. If the browser does not support or cannot prepare the pack, Pip shows an error and leaves text entry available; it never silently falls back to remote audio processing.
+- Browser-managed English/Hindi speech packs may need a one-time install on the first explicit voice action. This is separate from the optional Qwen model and is not a token/API service. Browser support and installed TTS voices vary by device.
+- The large homepage Pip, chat avatar and floating companion share the same action-driven facial expressions. SVG gradient IDs are unique per instance; expression changes and motion use CSS/SVG only, without a video, canvas, animation library or external asset.
+- Validation to complete: unit tests for generic product purchases, Hindi number amounts, transcript-script conversions, finance clarification, typecheck, lint and production build. Browser/device QA is still required for actual microphone, language-pack install, Hindi/English pronunciation and small-screen mascot animation.
+

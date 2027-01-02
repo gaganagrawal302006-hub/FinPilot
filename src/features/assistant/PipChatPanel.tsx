@@ -136,12 +136,12 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
           {isListening ? <MicOff size={14}/> : <Mic size={14}/>} {isListening ? "Stop listening" : "Speak to Pip"}
         </button>
         <select aria-label="Voice language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value as "en" | "hi")} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-xs text-[var(--text-primary)]">
-          <option value="en">English</option><option value="hi">हिन्दी</option>
+          <option value="en">English · Roman Hinglish</option><option value="hi">हिन्दी · देवनागरी</option>
         </select>
         {isSpeaking ? <button type="button" onClick={stopSpeaking} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">Stop voice</button> : null}
       </div>
       {voiceError ? <p role="status" className="mt-2 text-xs text-[var(--warning)]">{voiceError}</p> : null}
-      {questionInputMode === "voice" || isListening || voiceError ? <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">{voiceDisclosure} FinPilot does not store microphone audio.</p> : null}
+      {questionInputMode === "voice" || isListening || voiceError ? <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">{voiceDisclosure} FinPilot does not upload or store microphone audio.</p> : null}
       <div className="mt-3 border-t border-[var(--border)] pt-3">
         <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">{isPersonal ? "Pip answers using your saved records. Your money questions are not sent to an AI provider." : "Try Pip with sample data. Sign in to ask about your own money."}</p>
       </div>

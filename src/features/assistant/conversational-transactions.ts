@@ -6,6 +6,7 @@ import type {
 import { parseRupeesToPaise } from "../../lib/formatters";
 import { detectPipLanguage, type PipConversationIntent } from "./conversation-language";
 import type { PipLearnedAlias } from "./pip-personal-memory";
+import { normaliseSpokenMoneyAmounts } from "./spoken-numbers";
 
 export interface ConversationalTransactionDraft {
   type: TransactionType;
@@ -52,7 +53,8 @@ const COMMON_CORRECTIONS: Array<[RegExp, string]> = [
 ];
 
 function normaliseText(value: string): string {
-  return COMMON_CORRECTIONS.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), value)
+  const corrected = COMMON_CORRECTIONS.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), value);
+  return normaliseSpokenMoneyAmounts(corrected)
     .replace(/[’‘]/g, "'")
     .replace(/\s+/g, " ")
     .trim();
@@ -71,7 +73,7 @@ const CATEGORY_RULES: Array<{ category: string; patterns: RegExp }> = [
   { category: "Food and drinks", patterns: /\b(tea|chai|chay|coffee|snack|snacks|food|breakfast|lunch|dinner|restaurant|cafe|juice|pizza|burger|meal|samosa)\b|चाय|कॉफी|नाश्ता|खाना|समोसा|जूस/i },
   { category: "Groceries", patterns: /\b(grocery|groceries|vegetable|vegetables|fruit|fruits|milk|kirana|ration|sabzi|sabji|gajar|gaajar|carrot|carrots|aloo|potato|tamatar|tomato|pyaz|onion|bhindi|okra)\b|सब्जी|सब्ज़ी|गाजर|आलू|टमाटर|प्याज|भिंडी|किराना|दूध|फल|राशन/i },
   { category: "Transport", patterns: /\b(auto|rickshaw|ola|uber|cab|taxi|bus|metro|train|fuel|petrol|diesel|transport|travel|rapido)\b|ऑटो|रिक्शा|बस|मेट्रो|ट्रेन|पेट्रोल|डीजल|यात्रा/i },
-  { category: "Shopping", patterns: /\b(shopping|clothes|shirt|shoes|dress|purchase|bought|mall)\b|कपड़े|जूते|खरीदारी/i },
+  { category: "Shopping", patterns: /\b(shopping|clothes|shirt|shoes|dress|purchase|bought|mall|kharida|kharidi|kharide|khareeda|khareedi|khareede)\b|कपड़े|जूते|खरीदारी|खरीदा|खरीदी|खरीदे/i },
   { category: "Household", patterns: /\b(household|cleaning|repair|furniture|home supplies)\b|घर का सामान|सफाई|मरम्मत/i },
   { category: "Bills and utilities", patterns: /\b(electricity|water bill|gas bill|mobile bill|internet bill|wifi bill|utility)\b|बिजली बिल|पानी का बिल|गैस बिल|मोबाइल बिल|इंटरनेट बिल/i },
   { category: "Health", patterns: /\b(medicine|medicines|doctor|hospital|clinic|medical|pharmacy|health)\b|दवाई|दवा|डॉक्टर|अस्पताल|फार्मेसी/i },
@@ -142,7 +144,7 @@ function extractAmount(text: string): number | undefined {
   if (unit?.[1]) return amountToMinor(unit[1], unit[2] ?? "");
   const rupees = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(?:rupees?|rup(?:ay|aye)|रुपये|रुपए)\b/i);
   if (rupees?.[1]) return amountToMinor(rupees[1]);
-  const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|salary(?:\s+of)?|income(?:\s+of)?|kharch(?:a)?(?:\s+(?:kiya|kiye|ki))?|uda(?:\s+diye)?|diye|de diya|de diye|kharida|kharidi|liya|liye|lii|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
+  const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|save|saving|budget|target|goal|bachao|bachana|kharch(?:a)?(?:\s+(?:kiya|kiye|ki))?|uda(?:\s+diye)?|diye|de diya|de diye|kharida|kharidi|liya|liye|lii|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
   if (afterIntent?.[1]) return amountToMinor(afterIntent[1]);
   return undefined;
 }
@@ -163,10 +165,10 @@ function cleanDescription(value: string): string {
   return value
     .replace(/\b(?:today|yesterday|tomorrow|kal|aaj|parso|parson|via|using|cash|upi|gpay|google pay|phonepe|paytm|card|debit card|credit card|bank transfer|neft|imps)\b/gi, " ")
     .replace(/\b(?:i|we|maine|mainee|humne|hum|aaj|ek)\b/gi, " ")
-    .replace(/\b(?:have|has|spent|spend|paid|pay|bought|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|hua|hui)\b/gi, " ")
+    .replace(/\b(?:have|has|spent|spend|paid|pay|bought|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|kharida|kharidi|kharide|khareeda|khareedi|khareede|hua|hui)\b/gi, " ")
     .replace(/(?:₹\s*[\d,]+(?:\.\d{1,2})?|\b[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rup(?:ay|aye)|रुपये|रुपए))/gi, " ")
     .replace(/\b[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?\b/gi, " ")
-    .replace(/\b(?:on|for|of|as|ka|ki|ke|par|pe|pr|mein|me|ko|se|ke liye)\b/gi, " ")
+    .replace(/\b(?:on|for|of|as|a|an|the|my|ek|ka|ki|ke|par|pe|pr|mein|me|ko|se|ke liye)\b/gi, " ")
     .replace(/\b(?:note|optional note):.*$/i, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "")
@@ -207,7 +209,11 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
     .map((value) => value ? cleanDescription(value) : "")
     .find((value) => value.split(/\s+/).filter(Boolean).length > 1 && !/[\d₹]/.test(value) && !/\b(?:rs\.?|inr|rupees?|rup(?:ay|aye))\b/i.test(value));
   const incomeSource = type === "income" ? text.match(/\bfrom\s+([\p{L}][\p{L} .'-]{1,35})$/iu)?.[1] : undefined;
-  const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
+  const genericItemCandidate = cleanDescription(text);
+  const vagueGenericDescription = /^(?:some money|money|some amount|amount|somewhere|some place|a place|place|jagah|kuch|something|anything|stuff|things|expense|income|payment|purchase|transaction|item|cheez|kuch paisa|kuch paise)$/i;
+  const genericItem = vagueGenericDescription.test(genericItemCandidate) ? "" : genericItemCandidate;
+  const cleanedAfterPreposition = afterPreposition ? cleanDescription(afterPreposition) : "";
+  const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? (cleanedAfterPreposition || genericItem) ?? "";
   const description = cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),
