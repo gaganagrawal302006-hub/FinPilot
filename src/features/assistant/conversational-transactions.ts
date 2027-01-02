@@ -158,7 +158,7 @@ function extractAmount(text: string): number | undefined {
   if (unit?.[1]) return amountToMinor(unit[1], unit[2] ?? "");
   const rupees = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(?:rupees?|rup(?:ay|aye)|रुपये|रुपए)\b/i);
   if (rupees?.[1]) return amountToMinor(rupees[1]);
-  const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|save|saving|budget|target|goal|bachao|bachana|kharch(?:a)?(?:\s+(?:kiya|kiye|ki))?|uda(?:\s+diye)?|diye|de diya|de diye|kharida|kharidi|liya|liye|lii|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
+  const personLoanAmount = text.match(/\\b[\\p{L}][\\p{L} .]{1,35}\\s+ko\\s+([\\d,]+(?:\\.\\d{1,2})?)\\s*(?:rs\\.?|inr|rupees?)?\\s*(?:udhaar|udhar|diye|diya|bheje|bheja)\\b/iu);\n  if (personLoanAmount?.[1]) return amountToMinor(personLoanAmount[1]);\n  const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|save|saving|budget|target|goal|bachao|bachana|kharch(?:a)?(?:\s+(?:kiya|kiye|ki))?|uda(?:\s+diye)?|diye|de diya|de diye|kharida|kharidi|liya|liye|lii|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
   if (afterIntent?.[1]) return amountToMinor(afterIntent[1]);
   return undefined;
 }
