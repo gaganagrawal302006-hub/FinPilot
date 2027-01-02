@@ -127,6 +127,10 @@ function getFriendlyVoiceError(cause: unknown): string {
  }
  return message||"Piggy couldn't process your voice message. Please try again or type your message instead.";
 }
+function isExplicitFinancialQuestion(message:string):boolean {
+ return /\\b(?:how much|how many|show me|tell me|give me|what is|what are|what was|summari[sz]e|summary|report|overview|breakdown|forecast|budget|balance|spent|spending|expenses?|income|transactions?|loans?|upcoming bills?)\\b|कितना|कितनी|खर्च|बजट|रिपोर्ट|सारांश/i.test(message);
+}
+
 function couldBeCompletedTransaction(message:string):boolean{
  return /\b(?:spent|spend|expended|expend|expenditure|paid|bought|purchased|received|earned|salary came|got paid|debit|credited|expense|kharch|kharcha|khareeda|kharida|kharidi|liya|diya|mila)\b|(?:₹|\brs\.?\s*\d+|\b\d[\d,]*(?:\.\d{1,2})?\s*(?:rupees?|inr)\b)/i.test(message);
 }
@@ -375,6 +379,12 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }else if(isOptionalDetailAffirmation&&pendingOptionalDetail){
     answer=language==="hi"?"ज़रूर। कौन-सी जानकारी जोड़नी है?":"Sure. What detail would you like me to add?";
     source="Transaction details";
+   }else if(pendingOptionalDetail&&!isExplicitFinancialQuestion(prompt)){
+    pendingOptionalEntryDetailRef.current=null;
+    answer=language==="hi"
+     ?"कोई बात नहीं — आपकी "+getPipPurposeLabel(pendingOptionalDetail.description,language)+" वाली एंट्री सेव है।"
+     :"No problem — your "+pendingOptionalDetail.description+" entry is saved. I'll only show a financial report when you ask for one.";
+    source="Transaction detail declined";
    }else if(pendingOptionalDetail&&optionalDetailUpdate){
     try{
      const patch={...optionalDetailUpdate.patch};
