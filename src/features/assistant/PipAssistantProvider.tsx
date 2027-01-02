@@ -849,7 +849,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Only non-sensitive topic labels are stored. */}
   }finally{if(version===requestVersionRef.current)setLoading(false);}
  };
- askRef.current=ask;
+ useEffect(()=>{askRef.current=ask;},[ask]);
  const speakReply=(text:string,language:PipLanguage,context="")=>new Promise<void>((resolve)=>{
   if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
   const synthesis=window.speechSynthesis;
