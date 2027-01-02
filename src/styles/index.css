@@ -739,7 +739,7 @@
   backface-visibility: hidden;
 }
 .fp-pip-mascot-art { transform-style: preserve-3d; transform: translateZ(8px); }
-.fp-pip-mascot-stage--avatar .fp-pip-mascot-svg { animation: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.2)); }
+.fp-pip-mascot-stage--avatar .fp-pip-mascot-svg { animation: fp-pip-depth-idle 5.8s ease-in-out infinite; filter: drop-shadow(0 3px 4px rgba(0,0,0,.2)); }
 .fp-pip-mascot-stage--hero:hover .fp-pip-mascot-svg {
   filter: drop-shadow(0 24px 23px rgba(5,16,34,.3));
   transform: perspective(900px) translateZ(26px) rotateY(2deg) scale(1.025);
