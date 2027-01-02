@@ -14,7 +14,7 @@ export interface SavingsLoanOption {
 export interface SavingsSubscriptionOption {
   name: string;
   amountMinor: number;
-  frequency: Commitment["frequency"] | "detected";
+  frequency: Commitment["frequency"];
   monthlyEquivalentMinor: number | null;
   nextDueDate: string | null;
 }
@@ -92,7 +92,13 @@ export function buildTargetedSavingsPlan(
     date: loan.date,
     expectedRepaymentDate: loan.loanExpectedRepaymentDate ?? null,
     repaymentExpectation: loan.loanRepaymentExpectation ?? "unknown",
-  }));
+  })).sort((a, b) => {
+    const priority = (item: SavingsLoanOption) => item.repaymentExpectation === "expected"
+      ? item.expectedRepaymentDate && item.expectedRepaymentDate <= today ? 0 : 1
+      : item.repaymentExpectation === "unknown" ? 2 : 3;
+    return priority(a) - priority(b)
+      || (a.expectedRepaymentDate ?? a.date).localeCompare(b.expectedRepaymentDate ?? b.date);
+  });
   const potentialLoanCollectionMinor = loans
     .filter((loan) => loan.repaymentExpectation !== "not_expected")
     .reduce((sum, loan) => sum + loan.outstandingMinor, 0);
@@ -116,7 +122,7 @@ export function buildTargetedSavingsPlan(
     .map((candidate) => ({
       name: candidate.merchant,
       amountMinor: candidate.expectedAmountMinor,
-      frequency: "detected" as const,
+      frequency: candidate.frequency,
       monthlyEquivalentMinor: monthlyEquivalent(candidate.expectedAmountMinor, candidate.frequency),
       nextDueDate: candidate.nextExpectedDate,
     }))
