@@ -48,3 +48,9 @@ test("recognises a time-sensitive answer as empathetic without slowing it down",
   assert.equal(delivery.emotion, "empathetic");
   assert.ok(delivery.rate >= 1.15);
 });
+
+test("uses an empathetic profile when the user sounds stressed or anxious", () => {
+  const delivery = getPipSpeechDelivery("I'm anxious and stressed. I urgently need help.");
+  assert.equal(delivery.emotion, "empathetic");
+  assert.ok(delivery.rate >= 1.15);
+});
