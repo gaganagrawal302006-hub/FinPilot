@@ -683,8 +683,8 @@
 .fp-pip-mascot-stage[data-action="celebrating"] .fp-pip-gold-coin { animation: fp-pip-coin-toss .9s ease-in-out 1; }
 
 .fp-pip-chat-panel { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
-.fp-pip-chat-panel--home { height: min(860px, calc(100dvh - 110px)); min-height: min(650px, calc(100dvh - 125px)); max-height: calc(100dvh - 96px); flex: 0 1 auto; }
-.fp-pip-chat-panel--drawer { height: min(70vh, 680px); }
+.fp-pip-chat-panel--home { height: min(1600px, 180vh); min-height: min(1200px, 140vh); max-height: none; flex: 0 0 auto; }
+.fp-pip-chat-panel--drawer { height: min(90vh, 1200px); }
 .fp-pip-messages { min-height: 0; flex: 1 1 0%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 
 
@@ -724,7 +724,7 @@
   .fp-pip-companion-trigger { min-height: 56px; padding-right: 10px; }
   .fp-pip-companion-avatar { width: 42px; height: 42px; }
   .fp-pip-companion-drawer { width: calc(100vw - 24px); height: min(69vh, 650px); padding: 12px; border-radius: 20px; }
-  .fp-pip-chat-panel--home { height: min(88svh, 760px); min-height: 520px; max-height: 760px; }
+  .fp-pip-chat-panel--home { height: min(175svh, 1400px); min-height: 1100px; max-height: none; }
   .fp-pip-chat-panel--drawer { height: 100%; min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
