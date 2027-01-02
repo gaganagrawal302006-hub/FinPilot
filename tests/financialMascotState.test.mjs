@@ -32,7 +32,7 @@ test("shows a careful saver expression when recorded spending exceeds recorded i
   assert.equal(result.outfit, "saver");
 });
 
-test("shows budget pressure after upcoming commitments use all headroom", () => {
+test("shows budget pressure when upcoming commitments exceed the limit", () => {
   const result = getPipFinancialState(snapshot({
     budgets: [{ limitMinor: 100_000, remainingAfterCommitmentsMinor: -10_000 }],
   }));
