@@ -191,74 +191,75 @@ export function calculateUrgentCashPlan(
 }
 
 export function buildUrgentCashPlanReply(plan: UrgentCashPlan, language: "en" | "hi" = "en"): string {
-  const m = formatMoney;
-  const amount = m(plan.targetMinor);
+  const amount = formatMoney(plan.targetMinor);
   const deadline = plan.deadlineDays === null ? "" : plan.deadlineDays === 0
     ? (language === "hi" ? "आज" : "today")
     : plan.deadlineDays === 1
       ? (language === "hi" ? "कल तक" : "by tomorrow")
       : language === "hi" ? plan.deadlineDays + " दिनों के भीतर" : "within " + plan.deadlineDays + " days";
   const lines: string[] = [language === "hi"
-    ? "समझ गया — आपको " + amount + (deadline ? " " + deadline : "") + " तक चाहिए। पहले जरूरी खर्च और आपका न्यूनतम रिज़र्व सुरक्षित रखते हैं।"
-    : "I understand this is time-sensitive. You need " + amount + (deadline ? " " + deadline : "") + ". Let's protect essential bills and your minimum reserve while we work out the safest route."];
+    ? "ठीक है। आपको " + amount + (deadline ? " " + deadline : "") + " तक चाहिए।"
+    : "You need " + amount + (deadline ? " " + deadline : "") + ". Let's check what your records say."];
 
-  const planData = plan.affordability;
-  if (planData.status === "safe_now") {
+  const status = plan.affordability.status;
+  if (status === "safe_now") {
     lines.push(language === "hi"
-      ? "आपके हाल में अपडेट किए गए उपलब्ध बैलेंस और दर्ज आने वाले भुगतान के आधार पर यह राशि निकालने के बाद भी रिज़र्व सुरक्षित दिखता है। बैंक बैलेंस खुद एक बार जाँच लें।"
-      : "Based on your recently updated available-balance snapshot and recorded upcoming payments, this amount appears manageable without dipping below your reserve. Please verify the live bank balance before acting.");
-  } else if (planData.status === "wait_for_salary") {
+      ? "आपके दर्ज बैलेंस के हिसाब से यह रकम निकालने के बाद भी आपका रिज़र्व बच सकता है। खर्च करने से पहले बैंक का मौजूदा बैलेंस जाँच लें।"
+      : "Your recorded balance suggests you can cover this and still keep your reserve. Check your live bank balance before spending.");
+  } else if (status === "wait_for_salary") {
     lines.push(language === "hi"
-      ? "इसे अभी निकालने पर रिज़र्व प्रभावित हो सकता है। दर्ज अनुमान के अनुसार अगली सैलरी " + (planData.nextSalaryDate ?? "बाद में") + " को आ सकती है; यह आज की जरूरत का पक्का समाधान नहीं है।"
-      : "Taking the full amount now could breach your reserve. Your recorded planning data estimates the next salary on " + (planData.nextSalaryDate ?? "a later date") + "; that does not solve a need due today.");
-  } else if (planData.status === "not_safe") {
+      ? "अभी पूरी रकम निकालने से आपका रिज़र्व कम हो सकता है। आपके रिकॉर्ड में अगली सैलरी " + (plan.affordability.nextSalaryDate ?? "बाद में") + " की अनुमानित है; इसे पक्का पैसा न मानें।"
+      : "Taking the full amount now could reduce your reserve. Your next salary is only estimated for " + (plan.affordability.nextSalaryDate ?? "a later date") + ", so don't count it as cash you already have.");
+  } else if (status === "not_safe") {
     lines.push(language === "hi"
-      ? "अभी पूरी राशि निकालने से आपका अनुमानित बैलेंस न्यूनतम रिज़र्व से नीचे जा सकता है। रिज़र्व से ऊपर उपलब्ध राशि और आने वाले बिलों को ध्यान में रखकर पहले छोटा गैप भरना बेहतर होगा।"
-      : "Taking the full amount now could push your projected balance below your minimum reserve. We should cover the actual gap without risking essential bills.");
-  } else if (planData.status === "stale_balance") {
+      ? "अभी पूरी रकम निकालने से जरूरी बिलों के पैसे कम पड़ सकते हैं। पहले कमी का इंतज़ाम करें और अपना रिज़र्व बचाए रखें।"
+      : "Paying the full amount now could leave too little for essential bills. Arrange the gap first and protect your reserve.");
+  } else if (status === "stale_balance") {
     lines.push(language === "hi"
-      ? "आपका उपलब्ध बैलेंस पुराना है। सही निर्णय से पहले Settings → Money planning में आज का बैलेंस अपडेट करना जरूरी है।"
-      : "Your available-balance snapshot is stale. Update today's balance in Settings → Money planning before relying on an affordability decision.");
+      ? "आपका दर्ज बैलेंस पुराना है। सही सलाह पाने के लिए Settings → Money planning में आज का बैलेंस अपडेट करें।"
+      : "Your saved balance is out of date. Update today's amount in Settings → Money planning before relying on this estimate.");
   } else {
     lines.push(language === "hi"
-      ? "आपने अभी उपलब्ध बैंक बैलेंस नहीं दिया है, इसलिए मैं यह दावा नहीं करूँगा कि पूरी राशि सुरक्षित रूप से उपलब्ध है।"
-      : "I don't have a recent available-balance figure, so I won't pretend the full amount is safely available.");
+      ? "आज का उपलब्ध बैंक बैलेंस दर्ज नहीं है, इसलिए मैं यह पक्का नहीं कह सकता कि पूरी रकम अभी सुरक्षित रूप से उपलब्ध है।"
+      : "You haven't entered today's available bank balance, so I can't confirm that the full amount is safe to spend.");
   }
 
   if (plan.estimatedAdditionalCashNeededMinor !== null) {
-    lines.push(language === "hi"
-      ? "रिज़र्व और दर्ज खर्चों के बाद अनुमानित अतिरिक्त जरूरत " + m(plan.estimatedAdditionalCashNeededMinor) + " है। यह रिकॉर्ड पर आधारित अनुमान है।"
-      : "After protecting your reserve, the estimated additional amount to arrange is " + m(plan.estimatedAdditionalCashNeededMinor) + ". This is an estimate based on your recorded cash-flow data.");
+    lines.push(plan.estimatedAdditionalCashNeededMinor > 0
+      ? language === "hi"
+        ? "बिल और रिज़र्व अलग रखने के बाद भी लगभग " + formatMoney(plan.estimatedAdditionalCashNeededMinor) + " का इंतज़ाम करना होगा।"
+        : "After keeping money aside for bills and your reserve, you still need about " + formatMoney(plan.estimatedAdditionalCashNeededMinor) + "."
+      : language === "hi"
+        ? "आपके दर्ज रिकॉर्ड के हिसाब से अलग से रकम जुटाने की जरूरत नहीं दिख रही।"
+        : "Your recorded figures don't show an extra amount that you still need to arrange.");
   }
 
   if (plan.savingsOpportunities.length) {
-    const ideas = plan.savingsOpportunities.slice(0, 3).map((item) =>
-      item.category + ": " + m(item.possibleMonthlySavingMinor) + "/month (suggested " + item.suggestedCutPercent + "% reduction from the recent average)",
+    const ideas = plan.savingsOpportunities.slice(0, 2).map((item) =>
+      item.category + ": around " + formatMoney(item.possibleMonthlySavingMinor) + " less per month",
     );
     lines.push(language === "hi"
-      ? "खर्च घटाने के विकल्प: " + ideas.join("; ") + "।"
-      : "Flexible-spending options from your recent history: " + ideas.join("; ") + ".");
-  }
-  if (plan.monthsAtSuggestedSavingsRate !== null) {
-    lines.push(language === "hi"
-      ? "अगर ये कटौतियाँ लगातार बचत में बदलें, तो अनुमानित जरूरत लगभग " + plan.monthsAtSuggestedSavingsRate + " महीने में पूरी हो सकती है। यह आज की इमरजेंसी के लिए तुरंत मिलने वाला पैसा नहीं है।"
-      : "If those reductions turn into consistent savings, the estimated gap could take about " + plan.monthsAtSuggestedSavingsRate + " month(s) to build. This is a planning estimate, not a source of emergency cash today.");
+      ? "आगे से बचत के लिए आप इन खर्चों में थोड़ी कटौती कर सकते हैं: " + ideas.join("; ") + "। इससे आज का पैसा तुरंत नहीं मिलेगा।"
+      : "For future savings, you could trim these flexible costs: " + ideas.join("; ") + ". This won't provide cash immediately today.");
   }
 
-  if (plan.goalOptions.length) {
-    const goals = plan.goalOptions.slice(0, 3).map((goal) =>
-      goal.name + ": " + m(goal.savedMinor) + " marked saved; " + m(goal.remainingMinor) + " remaining for its target.",
-    );
+  if (plan.estimatedAdditionalCashNeededMinor !== null
+    && plan.estimatedAdditionalCashNeededMinor > 0
+    && plan.monthsAtSuggestedSavingsRate !== null
+    && plan.monthsAtSuggestedSavingsRate > 0) {
     lines.push(language === "hi"
-      ? "आपके सक्रिय लक्ष्य: " + goals.join("; ") + "। इनमें से किसी लक्ष्य की रकम तभी उपयोग करने पर विचार करें जब वह सच में आपके खाते में उपलब्ध हो और आप लक्ष्य की तारीख आगे बढ़ाने को तैयार हों। मैंने कोई रकम नहीं हटाई है।"
-      : "Your active goals show: " + goals.join("; ") + ". You could consider temporarily reallocating from a lower-priority goal only if that money is actually accessible and you accept delaying that goal. I have not moved or deducted any money.");
+      ? "इतनी बचत जमा करने में लगभग " + plan.monthsAtSuggestedSavingsRate + " महीने लग सकते हैं।"
+      : "Building that amount through these savings could take about " + plan.monthsAtSuggestedSavingsRate + " months.");
   }
 
-  if (planData.upcomingEvents.length) {
-    const events = planData.upcomingEvents.slice(0, 4).map((event) =>
-      event.name + " " + m(event.amountMinor) + " on " + event.date + (event.confidence === "estimated" ? " (estimated)" : ""),
+  if (plan.affordability.upcomingEvents.length) {
+    const events = plan.affordability.upcomingEvents.slice(0, 3).map((event) =>
+      event.name + ": " + formatMoney(event.amountMinor) + " on " + event.date
+        + (event.confidence === "estimated" ? (language === "hi" ? " (अनुमानित)" : " (estimated)") : ""),
     );
-    lines.push(language === "hi" ? "आने वाले भुगतान/आय: " + events.join("; ") + "।" : "Upcoming cash-flow items: " + events.join("; ") + ".");
+    lines.push(language === "hi"
+      ? "आपके रिकॉर्ड में आने वाले लेन-देन: " + events.join("; ") + "। अनुमानित रकम बदल सकती है।"
+      : "Coming up in your records: " + events.join("; ") + ". Estimated amounts may change.");
   }
 
   return lines.join("\n\n");
