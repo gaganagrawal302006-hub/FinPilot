@@ -5,7 +5,6 @@ import { AppShell } from "../components/layout/AppShell";
 import { ForgotPasswordScreen, LoginScreen, OAuthCallbackScreen, ResetPasswordScreen, SignupScreen } from "../features/auth/AuthScreens";
 import { PreviewPage } from "../features/preview/PreviewPage";
 import { NotFoundScreen } from "../features/bootstrap/NotFoundScreen";
-import { BudgetsPage } from "../features/budgets/BudgetsPage";
 import { CommitmentsPage } from "../features/commitments/CommitmentsPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { DocumentsPage } from "../features/documents/DocumentsPage";
@@ -83,7 +82,7 @@ export function AppRoutes() {
       <Route path="/app/goals" element={<Protected><GoalsPage/></Protected>}/>
       <Route path="/app/insights" element={<Protected><InsightsPage/></Protected>}/>
       <Route path="/app/settings" element={<Protected><SettingsPage/></Protected>}/>
-      <Route path="/app/budgets" element={<Protected><BudgetsPage/></Protected>}/>
+      <Route path="/app/budgets" element={<Navigate to="/app/overview" replace/>}/>
       <Route path="/app/documents" element={<Protected><DocumentsPage/></Protected>}/>
       <Route path="/app/reports" element={<Protected><ReportsPage/></Protected>}/>
       <Route path="/app/help" element={<Protected><HelpPage/></Protected>}/>
