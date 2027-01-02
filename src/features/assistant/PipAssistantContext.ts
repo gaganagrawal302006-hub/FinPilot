@@ -16,7 +16,7 @@ export interface PipAssistantContextValue {
   financialState: PipFinancialState;
   voiceLanguage: PipLanguage; setVoiceLanguage: (value:PipLanguage)=>void;
   learnedAliases: PipLearnedAlias[]; clearLearnedAliases: () => void;
-  isListening: boolean; isTranscribing: boolean; isSpeaking: boolean; voiceError: string; voiceDisclosure: string;
+  isListening: boolean; isTranscribing: boolean; isSpeaking: boolean; voiceTranscript: string; voiceError: string; voiceDisclosure: string;
   startVoiceInput: () => void; stopVoiceInput: () => void; stopSpeaking: () => void;
 }
 export const PipAssistantContext = createContext<PipAssistantContextValue | null>(null);
