@@ -9,6 +9,7 @@ import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, type ConversationalTransactionDraft } from "./conversational-transactions";
+import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
 import { deleteCachedLocalModel, hasCachedLocalModel } from "./local-model-cache";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
@@ -73,7 +74,7 @@ function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
 }
 
 export function PipAssistantProvider({children}:{children:ReactNode}) {
- const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,updateTransaction,setActiveMonth,financialProfile,updateFinancialProfile}=useFinPilot();
+ const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,updateTransaction,setActiveMonth,financialProfile,updateFinancialProfile,addCommitment,updateCommitment,setCommitmentStatus,upsertBudget,addGoal,updateGoal}=useFinPilot();
  const sample=useMemo(()=>buildPipSampleSnapshot(activeMonth),[activeMonth]);
  const snapshot=useMemo(()=>{
   if(!authReady)return null;
@@ -103,6 +104,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingAnswerRef=useRef<{resolve:(value:string)=>void;reject:(reason:Error)=>void}|null>(null);
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
+ const pendingFinanceActionRef=useRef<PipFinanceActionDraft|null>(null);
  const pendingTransactionQueueRef=useRef<ConversationalTransactionDraft[]>([]);
  const pendingBatchActiveRef=useRef(false);
  const pendingBatchSavedCountRef=useRef(0);
@@ -201,7 +203,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
   setMessages(previous=>[...previous,userMessage].slice(-7));
   setQuestion("");setVoiceError("");setLoading(true);
-  let answer: string;
+  let answer = "I could not complete that request. Please try again.";
   let source="Verified local calculation";
   let tool=selectMoneyAgentTool(prompt);
   try{
@@ -214,7 +216,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const isPurchaseFlow=Boolean(purchaseIdea || pendingPurchase && (purchasePriceReply !== null || availableBalanceReply !== null || purchaseRecheck || /\b(cancel|nevermind|never mind)\b|रद्द/i.test(prompt)));
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
    const isShortfall=isPersonal && isShortfallQuestion(prompt);
-   if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow){
+   const financeActionResult=!isShortfall && !isPurchaseFlow
+    ? parsePipFinanceAction(prompt,getTodayIsoDate(),activeMonth,pendingFinanceActionRef.current,language)
+    : {kind:"not-action" as const};
+   if(financeActionResult.kind==="not-action" && pendingFinanceActionRef.current){
+    pendingFinanceActionRef.current=null;
+   }
+   if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await askLocalModel(prompt,"interpret");
      modelIntent=validateModelIntent(rawIntent);
@@ -226,16 +234,120 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const batch=!isShortfall && !isPurchaseFlow && !pendingTransactionRef.current
+   const batch=!isShortfall && !isPurchaseFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
     ? parseConversationalTransactionBatch(prompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
     : null;
-   const parsed=isShortfall || isPurchaseFlow || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const parsed=isShortfall || isPurchaseFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|udhaar|udhar|purchase|bought|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\b|(?:उधार|उधार दिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
    const purposeLabel=/\b(?:loan|lent|udhaar|udhar)\b|उधार/i.test(prompt)?"loan given"
     :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
     :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
     :purposeConfirmation?"purchase or payment":null;
-   if(isPurchaseFlow){
+   if(financeActionResult.kind==="cancelled"){
+    pendingFinanceActionRef.current=null;
+    answer=language==="hi"?"ठीक है, वित्तीय बदलाव रद्द कर दिया गया। कोई रिकॉर्ड नहीं बदला।":"Okay, I cancelled that finance change. No records were changed.";
+    source="Finance action cancelled";
+   }else if(financeActionResult.kind==="pending"){
+    pendingFinanceActionRef.current=financeActionResult.draft;
+    answer=financeActionResult.question;
+    source="Finance action details";
+   }else if(financeActionResult.kind==="ready"){
+    const draft=financeActionResult.draft;
+    if(!user||!isPersonal){
+     pendingFinanceActionRef.current=null;
+     answer=language==="hi"?"बजट, बिल या बचत लक्ष्य सेव करने के लिए पहले साइन इन करें।":"Sign in first so I can save changes to your budgets, bills or savings goals.";
+     source="Sign-in required";
+    }else{
+     try{
+      if(draft.kind==="transaction"){
+       const target=findTransactionTarget(draft,transactions);
+       if(!target){
+        pendingFinanceActionRef.current={...draft,targetName:undefined};
+        answer=language==="hi"?"मैं इस लेन-देन को एक रिकॉर्ड से नहीं मिला पाया। कृपया उसका पूरा विवरण और जरूरत हो तो तारीख बताएं।":"I couldn't uniquely match that transaction. Please give its full description or merchant and, if needed, the transaction date.";
+        source="Finance action details";
+       }else{
+        const patch={
+         ...(draft.amountMinor!==undefined?{amountMinor:draft.amountMinor}:{}),
+         ...(draft.category?{category:draft.category}:{}),
+         ...(draft.date?{date:draft.date}:{}),
+         ...(draft.description?{description:draft.description}:{}),
+         ...(draft.paymentMethod?{paymentMethod:draft.paymentMethod}:{}),
+        };
+        await updateTransaction(target.id,patch);
+        answer="Updated "+target.description+" dated "+target.date+" in your transactions.";
+       }
+      }else if(draft.kind==="budget"){
+       if(!draft.category||draft.amountMinor===undefined)throw new Error("The budget category or amount is missing.");
+       await upsertBudget(draft.category,draft.amountMinor,draft.monthKey);
+       answer="Saved your "+draft.category+" budget of "+formatMoney(draft.amountMinor)+" for "+draft.monthKey+".";
+      }else if(draft.kind==="commitment"&&draft.operation==="create"){
+       if(!draft.name||draft.amountMinor===undefined||!draft.frequency||!draft.dueDate||!draft.commitmentKind)throw new Error("The bill or subscription details are incomplete.");
+       const category=draft.category??(draft.commitmentKind==="subscription"?"Subscriptions":draft.commitmentKind==="other"?"Other":"Bills and utilities");
+       await addCommitment({
+        name:draft.name,
+        kind:draft.commitmentKind,
+        category,
+        expectedAmountMinor:draft.amountMinor,
+        amountMode:"fixed",
+        frequency:draft.frequency,
+        ...(draft.frequency==="custom"?{customFrequencyLabel:"Custom schedule"}:{}),
+        nextDueDate:draft.dueDate,
+        status:"active",
+       });
+       answer="Added "+draft.name+" to Bills & subscriptions: "+formatMoney(draft.amountMinor)+", "+draft.frequency+", next due "+draft.dueDate+". It is recorded as an expected payment, not as paid.";
+      }else if(draft.kind==="commitment"){
+       const target=findCommitmentTarget(draft,commitments);
+       if(!target){
+        pendingFinanceActionRef.current={...draft,targetName:undefined};
+        answer=language==="hi"?"मैं इस बिल या सब्सक्रिप्शन को एक रिकॉर्ड से नहीं मिला पाया। कृपया उसका पूरा नाम बताएं।":"I couldn't uniquely match that bill or subscription. Please give me its exact name as shown in Bills & subscriptions.";
+        source="Finance action details";
+       }else if(draft.operation==="cancel"||draft.operation==="pause"||draft.operation==="resume"){
+        const status=draft.operation==="cancel"?"cancelled":draft.operation==="pause"?"paused":"active";
+        await setCommitmentStatus(target.id,status);
+        answer=target.name+" is now "+status+".";
+       }else{
+        const patch={
+         ...(draft.amountMinor!==undefined?{expectedAmountMinor:draft.amountMinor}:{}),
+         ...(draft.frequency?{frequency:draft.frequency,...(draft.frequency==="custom"?{customFrequencyLabel:"Custom schedule"}:{})}:{}),
+         ...(draft.dueDate?{nextDueDate:draft.dueDate}:{}),
+         ...(draft.category?{category:draft.category}:{}),
+        };
+        await updateCommitment(target.id,patch);
+        answer="Updated "+target.name+" in Bills & subscriptions.";
+       }
+      }else if(draft.kind==="goal"&&draft.operation==="create"){
+       if(!draft.name||draft.amountMinor===undefined||!draft.targetDate)throw new Error("The savings goal details are incomplete.");
+       await addGoal({name:draft.name,targetMinor:draft.amountMinor,currentMinor:0,targetDate:draft.targetDate,status:"active"});
+       answer="Created your "+draft.name+" savings goal: target "+formatMoney(draft.amountMinor)+" by "+draft.targetDate+". No money has been moved; this is a progress target.";
+      }else if(draft.kind==="goal"){
+       const target=findGoalTarget(draft,goals);
+       if(!target){
+        pendingFinanceActionRef.current={...draft,targetName:undefined};
+        answer=language==="hi"?"मैं इस बचत लक्ष्य को एक रिकॉर्ड से नहीं मिला पाया। कृपया उसका पूरा नाम बताएं।":"I couldn't uniquely match that savings goal. Please give me its exact name as shown in Savings goals.";
+        source="Finance action details";
+       }else if(draft.operation==="contribute"){
+        if(draft.amountMinor===undefined)throw new Error("The contribution amount is missing.");
+        await updateGoal(target.id,{currentMinor:target.currentMinor+draft.amountMinor});
+        answer="Updated "+target.name+" progress by "+formatMoney(draft.amountMinor)+". This only updates the amount you have recorded as saved; it does not move money between accounts.";
+       }else{
+        await updateGoal(target.id,{
+         ...(draft.amountMinor!==undefined?{targetMinor:draft.amountMinor}:{}),
+         ...(draft.targetDate?{targetDate:draft.targetDate}:{}),
+        });
+        answer="Updated the target for your "+target.name+" savings goal.";
+       }
+      }
+      if(source!=="Finance action details"){
+       pendingFinanceActionRef.current=null;
+       source="Finance action saved";
+      }
+     }catch(cause){
+      answer=language==="hi"?"यह बदलाव सेव नहीं हो पाया, इसलिए मैंने इसे सफल नहीं बताया। "+(cause instanceof Error?cause.message:"कृपया दोबारा कोशिश करें।"):"I couldn't save that change, so it has not been recorded as successful. "+(cause instanceof Error?cause.message:"Please try again.");
+      source="Finance action failed";
+      pendingFinanceActionRef.current=draft;
+     }
+    }
+   }else if(isPurchaseFlow){
     const cancelPurchase=/^(?:cancel|nevermind|never mind|stop|रद्द|रद्द करो)$/i.test(prompt.trim());
     if(!user || !isPersonal){
      pendingPurchaseRef.current=null;
@@ -443,12 +555,12 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Pip · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"||source==="Sign-in required"?"Pip · Transaction assistant":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Pip · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"?"Pip · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Pip · Finance assistant":source==="Sign-in required"?"Pip · Account required":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
-   const finalMascotAction=source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account"
+   const finalMascotAction=source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account"||source==="Finance action saved"
     ? "celebrating"
     : source==="Save failed" ? "reviewing"
-    : source==="Transaction details"||source==="Sign-in required" ? "thinking"
+    : source==="Transaction details"||source==="Finance action details"||source==="Sign-in required" ? "thinking"
     : getMascotActionForTool(tool);
    triggerMascotAction(finalMascotAction);
    actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);

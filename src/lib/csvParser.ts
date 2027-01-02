@@ -392,3 +392,80 @@ export function parseBankStatementCsv(
   const autoDetected = mapping.dateIndex !== null && hasAmount;
   return evaluateCsvWithMapping(headers, dataRows, mapping, existingTransactions, autoDetected);
 }
+
+
+/**
+ * Reads a text-based statement PDF after PDF.js has preserved each positioned
+ * text cell as a tab-separated value. Rows still go through the same mapping,
+ * categorisation, duplicate detection and user review pipeline as CSV imports.
+ */
+export function parseBankStatementPdfText(
+  text: string,
+  existingTransactions: readonly Transaction[],
+): CsvParseResult {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !/^---\s*page\s+\d+\s*---$/i.test(line))
+    .map((line) => line.split("\t").map((cell) => cell.trim()));
+
+  const headerIndex = lines.findIndex((cells) => {
+    const headers = cells.map((cell) => cell.toLowerCase());
+    const dateIndex = headers.findIndex((header) => /date/.test(header));
+    const descriptionIndex = headers.findIndex((header) => /description|narration|particular|remark|merchant|details?|transaction info/.test(header));
+    const amountIndex = headers.findIndex((header) => /^amount$|transaction amount|txn amount|^value$/.test(header));
+    const debitIndex = headers.findIndex((header) => /debit|withdrawal|^dr$|spent|paid out/.test(header));
+    const creditIndex = headers.findIndex((header) => /credit|deposit|^cr$|received|paid in/.test(header));
+    return dateIndex >= 0 && descriptionIndex >= 0 && (amountIndex >= 0 || debitIndex >= 0 || creditIndex >= 0);
+  });
+
+  const emptyMapping: CsvColumnMapping = {
+    dateIndex: null,
+    descriptionIndex: null,
+    debitIndex: null,
+    creditIndex: null,
+    amountIndex: null,
+  };
+  if (headerIndex < 0) {
+    return {
+      ok: false,
+      errorMessage: "FinPilot could not confidently identify the date, description and amount columns in this PDF. Try a text-based statement with a clear table header, or export the statement as CSV.",
+      headers: [],
+      rawRows: [],
+      mapping: emptyMapping,
+      autoDetected: false,
+      rows: [],
+      unsupportedCount: 0,
+    };
+  }
+
+  const headers = lines[headerIndex] ?? [];
+  const mapping = detectColumns(headers);
+  const rawRows = lines.slice(headerIndex + 1).filter((cells) => {
+    const values = cells.map((cell) => cell.toLowerCase());
+    const isRepeatedHeader = values.some((value) => /^(date|transaction date|description|narration|particulars?|debit|credit|amount)$/.test(value));
+    return !isRepeatedHeader && cells.some(Boolean);
+  });
+  if (mapping.dateIndex === null || (mapping.amountIndex === null && mapping.debitIndex === null && mapping.creditIndex === null)) {
+    return {
+      ok: false,
+      errorMessage: "The PDF table header could not be mapped safely. Please use the column-mapping review with a CSV export instead.",
+      headers,
+      rawRows,
+      mapping,
+      autoDetected: false,
+      rows: [],
+      unsupportedCount: 0,
+    };
+  }
+
+  const result = evaluateCsvWithMapping(headers, rawRows, mapping, existingTransactions, true);
+  if (result.rows.length === 0) {
+    return {
+      ...result,
+      ok: false,
+      errorMessage: "A table was found in the PDF, but no transaction rows could be read confidently. Use a CSV export or enter the missing records manually.",
+    };
+  }
+  return result;
+}

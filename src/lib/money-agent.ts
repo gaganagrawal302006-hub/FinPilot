@@ -267,8 +267,8 @@ export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
     facts.push(`${item.category} budget: ${formatMoney(item.spentMinor)} already spent plus ${formatMoney(item.upcomingCommitmentsMinor)} in unpaid commitments due this month means ${formatMoney(item.committedMinor)} is committed; ${formatMoney(item.remainingAfterCommitmentsMinor)} remains after those commitments.`);
   });
 
-  snapshot.bills.slice(0, 3).forEach((bill) => {
-    facts.push(`${bill.name}: expected ${formatMoney(bill.expectedMinor)}, next due ${bill.dueDate}.`);
+  snapshot.bills.slice(0, 5).forEach((bill) => {
+    facts.push(`${bill.kind === "subscription" ? "Confirmed subscription" : "Recorded commitment"} — ${bill.name}: expected ${formatMoney(bill.expectedMinor)}, next due ${bill.dueDate}.`);
     if (bill.latestBilledMinor !== null) {
       const delta = bill.latestBilledMinor - bill.expectedMinor;
       if (delta !== 0) facts.push(`Latest recorded bill for ${bill.name} was ${formatMoney(Math.abs(delta))} ${delta > 0 ? "higher" : "lower"} than expected.`);
@@ -358,12 +358,25 @@ export function runMoneyAgentTool(
   snapshot: MoneyAgentSnapshot,
 ): string[] {
   switch (tool) {
-    case "recurring_detector":
-      return snapshot.recurringPayments.length > 0
-        ? snapshot.recurringPayments.map((item) =>
-          `${item.merchant}: ${formatMoney(item.expectedAmountMinor)} ${item.frequency}, ${item.occurrences} matching payments, next expected ${item.nextExpectedDate}.`,
-        )
-        : ["No recurring-payment pattern met the minimum evidence threshold of three consistent payments."];
+    case "recurring_detector": {
+      const confirmed = snapshot.bills.filter((item) => item.kind === "subscription");
+      const possible = snapshot.recurringPayments.filter((item) =>
+        !confirmed.some((bill) => {
+          const billName = bill.name.toLowerCase();
+          const merchant = item.merchant.toLowerCase();
+          return billName === merchant || billName.includes(merchant) || merchant.includes(billName);
+        }),
+      );
+      const confirmedLines = confirmed.map((item) =>
+        "Confirmed subscription — " + item.name + ": " + formatMoney(item.expectedMinor) + " expected, next due " + item.dueDate + ".",
+      );
+      const possibleLines = possible.map((item) =>
+        "Possible recurring payment — " + item.merchant + ": around " + formatMoney(item.expectedAmountMinor) + " " + item.frequency + ", " + item.occurrences + " matching payments, next expected " + item.nextExpectedDate + ". Not yet confirmed as a subscription.",
+      );
+      return confirmedLines.length + possibleLines.length > 0
+        ? [...confirmedLines, ...possibleLines]
+        : ["No confirmed subscriptions or recurring-payment pattern meeting the three-payment evidence threshold were found."];
+    }
     case "anomaly_monitor":
       return snapshot.anomalies.length > 0
         ? snapshot.anomalies.map((item) =>
@@ -395,10 +408,31 @@ export function runMoneyAgentTool(
       const opportunities = (snapshot.savingsOpportunities ?? []).map((item) => `${item.category}: average ${formatMoney(item.averageMonthlySpendMinor)} per month; a monthly cap near ${formatMoney(item.recommendedMonthlyBudgetMinor)} could free around ${formatMoney(item.possibleMonthlySavingMinor)}.`);
       return [...goalLines, ...opportunities, ...(goalLines.length || opportunities.length ? [] : ["Not enough spending history to suggest specific flexible-category savings yet."])];
     }
-    case "category_comparison":
-      return snapshot.categories.length > 0
-        ? snapshot.categories.map((item) => `${item.name}: ${formatMoney(item.spentMinor)} recorded this month; change versus last month ${formatMoney(Math.abs(item.differenceMinor))}.`)
-        : ["No expense categories have recorded activity for this month."];
+    case "category_comparison": {
+      const topCategory = snapshot.categories[0];
+      const increases = snapshot.previousMonthHasRecords ? snapshot.categories
+        .filter((item) => item.differenceMinor > 0)
+        .sort((a, b) => b.differenceMinor - a.differenceMinor)
+        .slice(0, 5) : [];
+      const changes = snapshot.previousMonthHasRecords
+        ? snapshot.categories.slice(0, 8).map((item) => {
+          const direction = item.differenceMinor > 0 ? "increased by"
+            : item.differenceMinor < 0 ? "decreased by" : "was unchanged at";
+          return item.differenceMinor === 0
+            ? `${item.name}: spending ${direction} ${formatMoney(item.spentMinor)} versus ${snapshot.previousMonthKey}.`
+            : `${item.name}: spending ${direction} ${formatMoney(Math.abs(item.differenceMinor))} versus ${snapshot.previousMonthKey}; ${formatMoney(item.spentMinor)} recorded this month.`;
+        })
+        : ["Not enough previous-month spending records for a fair category comparison."];
+      return [
+        ...(topCategory
+          ? [`Highest spending category: ${topCategory.name} at ${formatMoney(topCategory.spentMinor)} this month.`]
+          : ["No expense categories have recorded activity for this month."]),
+        ...(increases.length > 0
+          ? [`Largest category increases: ${increases.map((item) => `${item.name} +${formatMoney(item.differenceMinor)}`).join(", ")}.`]
+          : snapshot.previousMonthHasRecords ? ["No category has increased versus last month in the available records."] : []),
+        ...changes,
+      ];
+    }
     case "monthly_overview":
       return getVerifiedMoneyFacts(snapshot);
   }
@@ -441,10 +475,21 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
       || (key === "transport" && /auto|rickshaw|transport|travel|ऑटो|रिक्शा|यात्रा/.test(q));
   });
   if (tool === "recurring_detector") {
-    if (!snapshot.recurringPayments.length) return "अभी तक बार-बार होने वाले भुगतान का भरोसेमंद पैटर्न नहीं मिला। नियमित भुगतान पहचानने के लिए कम-से-कम तीन मिलते-जुलते भुगतान चाहिए।";
-    return "संभावित नियमित भुगतान (अभी पुष्टि किए गए बिल नहीं):\n" + snapshot.recurringPayments.slice(0, 6).map((item) =>
-      `• ${item.merchant}: लगभग ${formatMoney(item.expectedAmountMinor)} ${item.frequency} पर; अगली संभावित तारीख ${item.nextExpectedDate}। ${item.occurrences} भुगतानों के आधार पर।`,
-    ).join("\n");
+    const confirmed = snapshot.bills.filter((item) => item.kind === "subscription");
+    const possible = snapshot.recurringPayments.filter((item) =>
+      !confirmed.some((bill) => {
+        const billName = bill.name.toLowerCase();
+        const merchant = item.merchant.toLowerCase();
+        return billName === merchant || billName.includes(merchant) || merchant.includes(billName);
+      }),
+    );
+    if (!confirmed.length && !possible.length) return "अभी कोई पुष्टि की गई सब्सक्रिप्शन नहीं है और कम-से-कम तीन मिलते-जुलते भुगतानों वाला भरोसेमंद पैटर्न भी नहीं मिला।";
+    return [
+      ...(confirmed.length ? ["आपकी दर्ज की गई सब्सक्रिप्शन:"] : []),
+      ...confirmed.slice(0, 6).map((item) => "• " + item.name + ": " + formatMoney(item.expectedMinor) + " अपेक्षित; अगली देय तारीख " + item.dueDate + "।"),
+      ...(possible.length ? ["अन्य संभावित नियमित भुगतान (अभी पुष्टि नहीं):"] : []),
+      ...possible.slice(0, 6).map((item) => "• " + item.merchant + ": लगभग " + formatMoney(item.expectedAmountMinor) + " " + item.frequency + " पर; अगली संभावित तारीख " + item.nextExpectedDate + "। " + item.occurrences + " भुगतानों के आधार पर।"),
+    ].join("\n");
   }
   if (tool === "anomaly_monitor") {
     if (!snapshot.anomalies.length) return "उपलब्ध रिकॉर्ड में कोई असामान्य खर्च पैटर्न नहीं मिला। कुछ जांचों के लिए पिछले लेन-देन और कई महीनों का डेटा चाहिए।";
@@ -492,13 +537,19 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
     return `${forecast.nextMonthKey} के लिए अनुमानित कुल खर्च ${formatMoney(forecast.totalForecastMinor)} है। इसमें पुराने खर्चों का आधार ${formatMoney(forecast.baseForecastMinor ?? 0)} और ज्ञात तय भुगतान ${formatMoney(forecast.scheduledCommitmentsMinor)} शामिल हैं। अनुमानित सीमा ${formatMoney(forecast.lowerBoundMinor ?? 0)} से ${formatMoney(forecast.upperBoundMinor ?? 0)} है; यह गारंटी नहीं है।`;
   }
   const top = snapshot.categories[0];
+  const rising = snapshot.previousMonthHasRecords
+    ? snapshot.categories.filter((item) => item.differenceMinor > 0)
+      .sort((a, b) => b.differenceMinor - a.differenceMinor).slice(0, 3)
+    : [];
   const lines = [
     `${snapshot.monthKey} में आपने ${formatMoney(snapshot.spentMinor)} खर्च दर्ज किया है।`,
     snapshot.incomeMinor > 0
       ? `आपने ${formatMoney(snapshot.incomeMinor)} आय दर्ज की है। आय और खर्च का दर्ज अंतर ${formatMoney(snapshot.moneyLeftMinor)} है; यह बैंक बैलेंस नहीं है।`
       : "अपनी आय जोड़ें, ताकि दर्ज आय और खर्च के बीच का अंतर निकाला जा सके।",
     top ? `${top.name} आपका सबसे अधिक खर्च वाला दर्ज वर्ग है: ${formatMoney(top.spentMinor)}।` : "इस महीने अभी कोई खर्च दर्ज नहीं है।",
-    snapshot.previousMonthHasRecords ? "पिछले महीने की जानकारी से तुलना की जा सकती है।" : "सही तुलना के लिए पिछले महीने का खर्च भी दर्ज करें।",
+    rising.length
+      ? `पिछले महीने की तुलना में सबसे ज़्यादा बढ़े खर्च: ${rising.map((item) => `${item.name} (+${formatMoney(item.differenceMinor)})`).join(", ")}।`
+      : snapshot.previousMonthHasRecords ? "दर्ज जानकारी में पिछले महीने से किसी श्रेणी का खर्च नहीं बढ़ा।" : "सही तुलना के लिए पिछले महीने का खर्च भी दर्ज करें।",
   ];
   if (!facts.length) return "कुछ आय, खर्च, बिल या बचत लक्ष्य दर्ज करें। फिर मैं आपकी जानकारी समझाने में मदद करूँगा।";
   return lines.join("\n\n");
@@ -511,14 +562,24 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   const selectedTool = selectMoneyAgentTool(question);
 
   if (selectedTool === "recurring_detector") {
-    if (snapshot.recurringPayments.length === 0) {
-      return "I could not confirm a recurring payment pattern yet. I need at least three similar payments with reasonably consistent timing and amounts. This avoids labelling occasional purchases as subscriptions.";
+    const confirmed = snapshot.bills.filter((item) => item.kind === "subscription");
+    const possible = snapshot.recurringPayments.filter((item) =>
+      !confirmed.some((bill) => {
+        const billName = bill.name.toLowerCase();
+        const merchant = item.merchant.toLowerCase();
+        return billName === merchant || billName.includes(merchant) || merchant.includes(billName);
+      }),
+    );
+    if (!confirmed.length && !possible.length) {
+      return "No confirmed subscriptions are recorded, and no recurring-payment pattern met the three-payment evidence threshold. This avoids labelling occasional purchases as subscriptions."; 
     }
-    return "Possible recurring payments found (not confirmed bills):\n" + snapshot.recurringPayments.slice(0, 6).map((item) =>
-      `• ${item.merchant}: around ${formatMoney(item.expectedAmountMinor)} ${item.frequency}, next expected ${item.nextExpectedDate}; based on ${item.occurrences} payments.`,
-    ).join("\n");
+    return [
+      ...(confirmed.length ? ["Confirmed subscriptions:"] : []),
+      ...confirmed.slice(0, 6).map((item) => "• " + item.name + ": " + formatMoney(item.expectedMinor) + " expected, next due " + item.dueDate + "."),
+      ...(possible.length ? ["Possible recurring payments to review (not confirmed subscriptions):"] : []),
+      ...possible.slice(0, 6).map((item) => "• " + item.merchant + ": around " + formatMoney(item.expectedAmountMinor) + " " + item.frequency + ", next expected " + item.nextExpectedDate + "; based on " + item.occurrences + " payments."),
+    ].join("\n");
   }
-
   if (selectedTool === "anomaly_monitor") {
     if (snapshot.anomalies.length === 0) {
       return "No unusual spending pattern was detected in the available records. Some checks need at least five prior transactions in a category and three comparable months. This does not guarantee every unusual charge is identified.";
