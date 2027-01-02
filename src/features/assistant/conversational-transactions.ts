@@ -379,6 +379,10 @@ export function parseConversationalTransaction(
     return { kind: "not-transaction" };
   }
 
+  if (draft.category === "Loans" && draft.date > today) {
+    return { kind: "needs-clarification", question: language === "hi" ? "आपने उधार देने की तारीख भविष्य की बताई है। क्या यह नियोजित उधार है या तारीख गलत है? पुष्टि होने तक मैं इसे खर्च के रूप में सेव नहीं करूँगा।" : "That loan date is in the future. Is this a planned loan, or is the date incorrect? I won’t save it as a completed expense until you clarify." };
+  }
+
   if (draft.amountMinor && draft.description) {
     const description = draft.description.slice(0, 120);
     return {
