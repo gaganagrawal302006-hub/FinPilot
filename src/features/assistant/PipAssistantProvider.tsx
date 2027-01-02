@@ -424,6 +424,6 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[voiceLanguage,localSpeechAvailable]);
 
  const personalLink=isPersonal?"/app/insights":"/login";
- const modeLabel=!authReady?"Preparing your assistant…":user&&!dataReady?"Loading your private records…":isPersonal?"Private · your records":"Preview · fictional sample records";
+ const modeLabel=!authReady?"Getting Pip ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
  return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,startLocalModel,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
 }
