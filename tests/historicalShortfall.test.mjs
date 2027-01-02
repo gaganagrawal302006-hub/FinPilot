@@ -51,3 +51,23 @@ test("does not match a transfer smaller than the reported shortfall", () => {
 test("does not turn ordinary questions into shortfall searches", () => {
   assert.equal(findShortfallMatch("How much did I spend on tea?", [transfer], "2027-01-20"), null);
 });
+
+
+test("recognises English, Hindi and Hinglish requests for a quick target-saving plan", async () => {
+  const { isSavingsPlanningRequest, getSavingsTargetMinor } = await import("../src/features/assistant/historical-shortfall.ts");
+  const hinglish = "mai jald se jald 5 hzar kaise bacha skta hu";
+  const hindi = "मैं जल्दी से 5 हज़ार कैसे बचा सकता हूँ?";
+  const english = "How can I save ₹5,000 as soon as possible?";
+
+  assert.equal(isSavingsPlanningRequest(hinglish), true);
+  assert.equal(isSavingsPlanningRequest(hindi), true);
+  assert.equal(isSavingsPlanningRequest(english), true);
+  assert.equal(getSavingsTargetMinor(hinglish), 500000);
+  assert.equal(getSavingsTargetMinor(hindi), 500000);
+  assert.equal(getSavingsTargetMinor(english), 500000);
+});
+
+test("does not treat creating a savings goal as a targeted savings advice request", async () => {
+  const { isSavingsPlanningRequest } = await import("../src/features/assistant/historical-shortfall.ts");
+  assert.equal(isSavingsPlanningRequest("Create a savings goal of ₹5,000"), false);
+});

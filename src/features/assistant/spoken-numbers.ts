@@ -14,7 +14,7 @@ const NUMBER_WORDS: Record<string, number> = {
   चौदह: 14, पंद्रह: 15, पन्द्रह: 15, सोलह: 16, सत्रह: 17, अठारह: 18,
   उन्नीस: 19, बीस: 20, तीस: 30, चालीस: 40, पचास: 50, साठ: 60, सत्तर: 70,
   अस्सी: 80, नब्बे: 90, सौ: 100, hundred: 100, hazaar: 1000, hazar: 1000,
-  hajar: 1000, हजार: 1000, हज़ार: 1000, thousand: 1000, lakh: 100000,
+  hajar: 1000, hzar: 1000, hazr: 1000, hajaar: 1000, हजार: 1000, हज़ार: 1000, thousand: 1000, lakh: 100000,
   lac: 100000, लाख: 100000,
 };
 
@@ -47,11 +47,11 @@ function parseSpokenNumber(phrase: string): number | null {
 /** Convert spoken Indian-English/Hindi amount phrases to numeric rupees deterministically. */
 export function normaliseSpokenMoneyAmounts(input: string): string {
   let text = input
-    .replace(/(\d+(?:\.\d+)?)\s*(?:hazaar|hazar|hajar|हजार|हज़ार)(?=$|[^\p{L}])/giu, "$1 thousand")
+    .replace(/(\d+(?:\.\d+)?)\s*(?:hazaar|hazar|hajar|hzar|hazr|hajaar|हजार|हज़ार)(?=$|[^\p{L}])/giu, "$1 thousand")
     .replace(/(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)(?=$|[^\p{L}])/giu, "$1 lakh");
 
   const spokenUnit = new RegExp(
-    "(^|[^\\p{L}\\p{N}])(" + NUMBER_SEQUENCE + ")\\s+(thousand|hazaar|hazar|hajar|हजार|हज़ार|lakh|lac|लाख)(?=$|[^\\p{L}])",
+    "(^|[^\\p{L}\\p{N}])(" + NUMBER_SEQUENCE + ")\\s+(thousand|hazaar|hazar|hajar|hzar|hazr|hajaar|हजार|हज़ार|lakh|lac|लाख)(?=$|[^\\p{L}])",
     "giu",
   );
   text = text.replace(spokenUnit, (whole, lead: string, words: string, unit: string) => {
@@ -61,7 +61,7 @@ export function normaliseSpokenMoneyAmounts(input: string): string {
     return lead + String(value * multiplier);
   });
 
-  const amountCue = "(?:spent|spend|paid|pay|bought|purchase|purchased|received|receive|earned|save|saving|budget|limit|target|goal|amount|kharch(?:a)?|bachao|bachana|bachat|लक्ष्य|बचत|बचाना|खर्च|खर्चा|दिए|दिया|मिले|मिला|मिली)";
+  const amountCue = "(?:spent|spend|paid|pay|bought|purchase|purchased|received|receive|earned|save|saving|budget|limit|target|goal|amount|kharch(?:a)?|bach|bacha|bachao|bachana|bachat|jama|jod|जमा|जोड़|लक्ष्य|बचत|बचाना|खर्च|खर्चा|दिए|दिया|मिले|मिला|मिली)";
   const bareAmount = new RegExp(
     "(\\b" + amountCue + "\\s+(?:(?:to|for|of|ka|ki|ke|में|पर|के लिए)\\s+)?|(?:₹|rs\\.?|inr)\\s*)(" + NUMBER_SEQUENCE + ")(?=$|\\s+(?:on|for|from|to|at|by|in|पर|पे|प्र|में|से|के लिए|की|का|के|खर्च|खर्चा|बचाना))",
     "giu",

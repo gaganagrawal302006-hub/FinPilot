@@ -19,6 +19,7 @@ import { PipAssistantContext,type PipInputMode,type PipMessage,type PipSuggestio
 import { getPipSpeechDelivery, splitPipSpeechText } from "./speech-emotion";
 import { buildUrgentCashPlanReply, calculateUrgentCashPlan, classifyPersonTransferPurpose, detectUrgentCashDeadline, detectUrgentCashNeed, type UrgentCashGoalOption } from "./urgent-cash-planner";
 import { findPendingPersonOutflow, findShortfallMatch, getSavingsTargetMinor, isSavingsPlanningRequest, isShortfallQuestion } from "./historical-shortfall";
+import { buildTargetedSavingsPlan, buildTargetedSavingsPlanReply } from "./savings-goal-planner";
 import { buildPurchasePlanReply, calculatePurchaseAffordability, detectFuturePurchaseIdea, parsePurchasePrice } from "./purchase-planner";
 import { supabase } from "../../lib/supabase";
 
@@ -128,7 +129,7 @@ function getFriendlyVoiceError(cause: unknown): string {
  return message||"Piggy couldn't process your voice message. Please try again or type your message instead.";
 }
 function isExplicitFinancialQuestion(message:string):boolean {
- return /\b(?:who|whose|which person|borrower|how much|how many|show me|tell me|give me|what is|what are|what was|summari[sz]e|summary|report|overview|breakdown|forecast|budget|balance|spent|spending|expenses?|income|transactions?|loans?|upcoming bills?)\b|किसने|कौन|नाम|कितना|कितनी|खर्च|बजट|रिपोर्ट|सारांश/i.test(message);
+ return /\b(?:who|whose|which person|borrower|how much|how many|show me|tell me|give me|what is|what are|what was|summari[sz]e|summary|report|overview|breakdown|forecast|budget|balance|spent|spending|expenses?|income|transactions?|loans?|upcoming bills?|save|saving|savings|collect|borrowed|lent|goal|target)\b|किसने|कौन|नाम|कितना|कितनी|खर्च|बजट|रिपोर्ट|सारांश|बचत|बचाना|जमा|उधार|लोन/i.test(message);
 }
 
 function couldBeCompletedTransaction(message:string):boolean{
@@ -273,7 +274,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const isPurchaseFlow=Boolean(purchaseIdea || pendingPurchase && (purchasePriceReply !== null || availableBalanceReply !== null || purchaseRecheck || /\b(cancel|nevermind|never mind)\b|रद्द/i.test(prompt)));
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
    let pendingUrgent=pendingUrgentCashNeedRef.current;
-   const urgentNeedIntent=isPersonal?detectUrgentCashNeed(prompt):null;
+   const targetedSavingsTargetMinor=isSavingsPlanningRequest(prompt)?getSavingsTargetMinor(prompt):null;
+   const isTargetedSavingsPlan=targetedSavingsTargetMinor!==null;
+   const urgentNeedIntent=isPersonal&&!isTargetedSavingsPlan?detectUrgentCashNeed(prompt):null;
    const continuesUrgentDeadline=Boolean(
     pendingUrgent?.stage==="deadline"
     && pendingUrgent.amountMinor!==null
@@ -297,11 +300,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     pendingUrgent=null;
    }
    const isUrgentCashFlow=Boolean(urgentNeedIntent||urgentStageReply);
-   const explicitShortfall=isPersonal && !isUrgentCashFlow && isShortfallQuestion(prompt);
-   const financeActionResult=!isMerchantFollowUp && !explicitShortfall && !isPurchaseFlow && !isUrgentCashFlow
+   const explicitShortfall=isPersonal && !isTargetedSavingsPlan && !isUrgentCashFlow && isShortfallQuestion(prompt);
+   const financeActionResult=!isMerchantFollowUp && !isTargetedSavingsPlan && !explicitShortfall && !isPurchaseFlow && !isUrgentCashFlow
     ? parsePipFinanceAction(prompt,getTodayIsoDate(),activeMonth,pendingFinanceActionRef.current,language)
     : {kind:"not-action" as const};
-   const savingsReviewMatch=isPersonal && financeActionResult.kind==="not-action" && !isPurchaseFlow && !isUrgentCashFlow && isSavingsPlanningRequest(prompt)
+   const savingsReviewMatch=isPersonal && !isTargetedSavingsPlan && financeActionResult.kind==="not-action" && !isPurchaseFlow && !isUrgentCashFlow && isSavingsPlanningRequest(prompt)
     ?findPendingPersonOutflow(transactions,getTodayIsoDate())
     :null;
    const isShortfall=explicitShortfall||Boolean(savingsReviewMatch);
@@ -312,7 +315,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const matchedRepaymentLoans=loanRepaymentIntent?findOpenLoansForRecipient(transactions,loanRepaymentIntent.recipient):[];
    const isLoanRepayment=Boolean(loanRepaymentIntent);
    const isLoanLookupQuery=isOutstandingLoanQuestion(prompt);
-   if(isPersonal && couldBeCompletedTransaction(prompt) && !isLoanRepayment && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
+   if(isPersonal && couldBeCompletedTransaction(prompt) && !isLoanRepayment && !isLoanLookupQuery && !isTargetedSavingsPlan && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await callHostedMoneyCoach("interpret",prompt);
      modelIntent=validateModelIntent(rawIntent,prompt);
@@ -323,10 +326,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }
    if(version!==requestVersionRef.current)return;
    const transactionPrompt=modelIntent?.normalizedText??prompt;
-   const batch=!isReferencedEntryCommand && !isLoanRepayment && !isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
+   const batch=!isReferencedEntryCommand && !isLoanRepayment && !isLoanLookupQuery && !isTargetedSavingsPlan && !isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
      ? parseConversationalTransactionBatch(transactionPrompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
      : null;
-    const parsed=isReferencedEntryCommand || isLoanRepayment || isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+    const parsed=isReferencedEntryCommand || isLoanRepayment || isLoanLookupQuery || isTargetedSavingsPlan || isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
    const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budh(?:a)?ar\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
     :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budh(?:a)?ar\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
@@ -457,6 +460,20 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        }
       }
      }
+   }else if(isTargetedSavingsPlan){
+    if(!user||!isPersonal){
+     answer=language==="hi"
+      ?"आपके निजी रिकॉर्ड से उधार, सब्सक्रिप्शन और खर्च देखकर बचत योजना बनाने के लिए पहले साइन इन करें।"
+      :"Sign in so I can build a savings plan from your private loans, subscriptions and spending records.";
+     source="Sign-in required";
+    }else{
+     const plan=buildTargetedSavingsPlan(
+      targetedSavingsTargetMinor!,transactions,commitments,budgets,getTodayIsoDate().slice(0,7),getTodayIsoDate(),
+     );
+     answer=buildTargetedSavingsPlanReply(plan,language,getTodayIsoDate());
+     source="Targeted savings plan";
+     triggerMascotAction("reviewing");
+    }
    }else if(isLoanLookupQuery){
     if(!user||!isPersonal){
      answer=language==="hi"
@@ -1062,9 +1079,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,createdAt:Date.now(),source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":source==="Loan lookup"?"Piggy · Loan tracker":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,createdAt:Date.now(),source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":source==="Loan lookup"?"Piggy · Loan tracker":source==="Targeted savings plan"?"Piggy · Savings planner":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
-   const finalMascotAction=source==="Loan lookup" ? "reviewing" : source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account" ? "counting" : source==="Finance action saved"
+   const finalMascotAction=source==="Targeted savings plan"||source==="Loan lookup" ? "reviewing" : source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account" ? "counting" : source==="Finance action saved"
     ? "celebrating"
     : source==="Save failed" ? "reviewing"
     : source==="Transaction details"||source==="Finance action details"||source==="Sign-in required" ? "thinking" : source==="Transaction detail updated" ? "counting"
