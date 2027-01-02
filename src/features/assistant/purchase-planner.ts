@@ -38,7 +38,7 @@ export interface PurchaseAffordabilityPlan {
   warnings: string[];
 }
 const DAY = 86_400_000;
-const FLEXIBLE = ["Shopping", "Entertainment", "Movies & events", "Personal care", "Food and drinks"];
+const FLEXIBLE = ["Shopping", "Entertainment", "Movies & events", "Subscriptions", "Personal care", "Food and drinks"];
 function day(iso: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
   const value = Date.parse(iso + "T00:00:00.000Z");
@@ -171,7 +171,7 @@ function savingsData(transactions: readonly Transaction[], budgets: readonly Bud
   const months = [1, 2, 3].map((n) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 1)).toISOString().slice(0, 7));
   const opportunities = FLEXIBLE.map((category) => {
     const average = Math.round(months.reduce((total, key) => total + transactions.filter((x) => x.type === "expense" && x.category === category && x.date.startsWith(key) && !x.possibleDuplicate).reduce((sum, x) => sum + x.amountMinor, 0), 0) / months.length);
-    const percent = ["Shopping", "Entertainment", "Movies & events"].includes(category) ? 15 : 10;
+    const percent = ["Shopping", "Entertainment", "Movies & events", "Subscriptions"].includes(category) ? 15 : 10;
     const possibleMonthlySavingMinor = Math.round(average * percent / 100);
     return { category, averageMonthlySpendMinor: average, suggestedCutPercent: percent, possibleMonthlySavingMinor, recommendedMonthlyBudgetMinor: Math.max(0, average - possibleMonthlySavingMinor) };
   }).filter((x) => x.averageMonthlySpendMinor > 0).sort((a, b) => b.possibleMonthlySavingMinor - a.possibleMonthlySavingMinor).slice(0, 4);
