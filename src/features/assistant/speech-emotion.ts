@@ -53,7 +53,6 @@ export function splitPipSpeechText(text: string, maxLength = 280): string[] {
     if (!sentence) continue;
     if (sentence.length > maxLength) {
       if (current) chunks.push(current.trim());
-      current = "";
       let remaining = sentence;
       while (remaining.length > maxLength) {
         let splitAt = remaining.lastIndexOf(" ", maxLength);
