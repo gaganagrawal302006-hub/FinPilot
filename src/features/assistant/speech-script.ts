@@ -102,7 +102,7 @@ export function formatPipDatesForSpeech(input: string, language: "en" | "hi"): s
     return dateLabel(day, month, year);
   });
 
-  text = text.replace(/\b(20\d{2})-(0[1-9]|1[0-2])\b/g, (whole, yearText: string, monthText: string) => {
+  text = text.replace(/\b(20\d{2})-(0[1-9]|1[0-2])\b/g, (_whole, yearText: string, monthText: string) => {
     const month = Number(monthText), year = Number(yearText);
     return dateLabel(1, month, year);
   });
