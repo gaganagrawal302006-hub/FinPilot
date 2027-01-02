@@ -76,8 +76,8 @@ function totalsFor(transactions: readonly Transaction[], monthKey: string) {
   let spentMinor = 0;
   for (const tx of transactions) {
     if (tx.date.slice(0, 7) !== monthKey) continue;
-    if (tx.type === "income") incomeMinor += tx.amountMinor;
-    else spentMinor += tx.amountMinor;
+    if (tx.type === "income" && !tx.relatedLoanTransactionId) incomeMinor += tx.amountMinor;
+    else if (tx.type === "expense") spentMinor += tx.amountMinor;
   }
   return { incomeMinor, spentMinor };
 }
