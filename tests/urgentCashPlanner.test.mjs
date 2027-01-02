@@ -4,6 +4,7 @@ import {
   calculateUrgentCashPlan,
   classifyPersonTransferPurpose,
   detectUrgentCashNeed,
+  detectUrgentCashDeadline,
 } from "../src/features/assistant/urgent-cash-planner.ts";
 
 describe("Pip urgent cash need detection", () => {
@@ -25,6 +26,11 @@ describe("Pip urgent cash need detection", () => {
 
   it("does not mistake a savings goal request for an emergency cash request", () => {
     assert.equal(detectUrgentCashNeed("I need to save 5k for my laptop"), null);
+  });
+
+  it("understands Hindi relative deadlines such as parso and 3 din mein", () => {
+    assert.deepEqual(detectUrgentCashDeadline("parso"), { days: 2, label: "day after tomorrow" });
+    assert.deepEqual(detectUrgentCashDeadline("3 din mein"), { days: 3, label: "within 3 days" });
   });
 
   it("recognises an urgent Roman Hindi/Hinglish cash request", () => {
