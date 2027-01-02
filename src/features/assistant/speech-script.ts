@@ -163,7 +163,7 @@ function amountInGroups(value: number, language: "en" | "hi"): string {
 
 /** Convert currency figures to readable Indian English/Hindi words for browser speech. */
 export function formatPipMoneyForSpeech(input: string, language: "en" | "hi" = "en"): string {
-  const moneyPattern = /(?:₹\s*|\b(?:rs\.?|inr|rupees?)\s*)(\d[\d,]*(?:\.\d{1,2})?)|\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rupees?|rupaye|रुपये|रुपए)\b/giu;
+  const moneyPattern = /(?:₹\s*|\b(?:rs\.?|inr|rupees?)\s*)(\d[\d,]*(?:\.\d{1,2})?)|\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rs\.?|inr|rupees?|rupaye|रुपये|रुपए)(?=\s|[.!?,]|$)/giu;
   return input.replace(moneyPattern, (match, prefixedAmount: string | undefined, suffixedAmount: string | undefined) => {
     const raw = (prefixedAmount ?? suffixedAmount ?? "").replace(/,/g, "");
     if (!raw) return match;
