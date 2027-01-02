@@ -32,7 +32,6 @@ export interface FinPilotContextValue {
   financialProfile: FinancialPlanningProfile;
   updateFinancialProfile: (profile: FinancialPlanningProfile) => Promise<void>;
   updateProfile: (fullName: string) => Promise<void>;
-  updatePipDisplayName: (displayName: string) => Promise<void>;
   uploadAvatar: (file: File) => Promise<string>;
   deleteAccount: () => Promise<void>;
   transactions: Transaction[];
