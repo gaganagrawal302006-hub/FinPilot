@@ -219,7 +219,7 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const cleanedAfterPreposition = afterPreposition ? cleanDescription(afterPreposition) : "";
   const isVehiclePurchase = type === "expense" && /\b(?:car|vehicle|automobile)\b/i.test(text) && /\b(?:bought|purchase|purchased|buy|kharida|kharidi|khareeda|khareedi)\b/i.test(text);
   const purpose = isVehiclePurchase ? "car purchase" : learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? (cleanedAfterPreposition || genericItem) ?? "";
-  const description = cleanDescription(purpose);
+  const description = isVehiclePurchase ? "car purchase" : cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),
     ...(learned?.category ? { category: learned.category } : {}),
