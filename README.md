@@ -24,6 +24,9 @@ FinPilot is a personal finance companion for recording everyday spending and inc
 - Model weights are downloaded from Hugging Face on first use and cached in the browser; this is a model download, not a paid inference API.
 - User questions and finance summaries are not sent to an inference provider.
 - Devices without WebGPU still get deterministic local answers and verified figures.
+- Hinglish expense phrases, common Indian rupee formats such as 50rs or 50 rs, and everyday items such as chai and gajar are parsed locally, with clarification instead of guessing missing details.
+- Typed requests receive text replies; voice requests receive spoken replies, including an explicit restatement before a transaction is saved.
+- Pip can remember up to 24 confirmed item/category labels locally per signed-in account and browser. Full chats, amounts and audio are not stored as memory; this is phrase personalization, not model-weight training.
 
 ## Stack
 

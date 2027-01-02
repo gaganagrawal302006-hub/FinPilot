@@ -9,7 +9,8 @@ import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { parseConversationalTransaction, type ConversationalTransactionDraft } from "./conversational-transactions";
-import { PipAssistantContext,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
+import { clearPipMemory, loadPipMemory, rememberPipAlias, type PipLearnedAlias } from "./pip-personal-memory";
+import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 
 type BrowserSpeechRecognition = {
  lang:string; continuous:boolean; interimResults:boolean; maxAlternatives:number; processLocally?:boolean;
@@ -52,7 +53,14 @@ const FOLLOW_UPS:Partial<Record<MoneyAgentTool,MoneyAgentTool[]>>={
  spending_forecast:["bill_tracker","budget_monitor","savings_planner"]
 };
 const PROMPT_BY_TOOL=new Map(SUGGESTIONS.map(item=>[item.tool,item.text]));
-const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Pip! You can ask in English or हिन्दी. Tell me about income you received or an expense you made (for example, “I spent ₹45 on tea via UPI”), or ask about bills, budgets, savings and future spending. I'll ask when an important detail is missing."};
+const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Pip! Ask in English, हिन्दी or Hinglish. You can say “Maine chai par 50 rs kharch kiye”, “46 rs gajar li”, or simply “20 rs diye” — I’ll ask what’s missing before saving. Typed messages get text replies; voice messages get spoken replies."};
+const HINDI_PURPOSE_LABELS:Record<string,string>={
+ "Tea":"चाय","Coffee":"कॉफी","Carrots":"गाजर","Vegetables":"सब्ज़ी","Fruit":"फल",
+ "Milk":"दूध","Auto":"ऑटो","Groceries":"किराना","Samosa":"समोसा","Snacks":"नाश्ता"
+};
+function getPipPurposeLabel(description:string,language:PipLanguage):string{
+ return language==="hi"?(HINDI_PURPOSE_LABELS[description]??description):description;
+}
 function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
  const ordered=[...(FOLLOW_UPS[topics[0]??"monthly_overview"]??[]),...SUGGESTIONS.map(item=>item.tool)];
  const used=new Set(topics.slice(0,2)); const result:PipSuggestion[]=[];
@@ -72,7 +80,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const isPersonal=Boolean(user&&dataReady);
  const financialState=useMemo(()=>getPipFinancialState(isPersonal?snapshot:null),[isPersonal,snapshot]);
  const [question,setQuestion]=useState("");
+ const [questionInputMode,setQuestionInputMode]=useState<PipInputMode>("text");
  const [messages,setMessages]=useState<PipMessage[]>([WELCOME]);
+ const [learnedAliases,setLearnedAliases]=useState<PipLearnedAlias[]>([]);
  const [recentTopics,setRecentTopics]=useState<MoneyAgentTool[]>(loadRecentPipTopics);
  const [loading,setLoading]=useState(false);
  const [mascotAction,setMascotAction]=useState<MascotAction>("idle");
@@ -89,11 +99,17 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
  const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
  const [localSpeechAvailable,setLocalSpeechAvailable]=useState(false);
- const [voiceReplies,setVoiceReplies]=useState(false);
  const [isListening,setIsListening]=useState(false);
  const [isSpeaking,setIsSpeaking]=useState(false);
  const [voiceError,setVoiceError]=useState("");
  const [voiceDisclosure,setVoiceDisclosure]=useState("Your browser may use its speech service for recognition. FinPilot does not store microphone audio.");
+ useEffect(()=>{
+  setLearnedAliases(user?.id ? loadPipMemory(user.id) : []);
+ },[user?.id]);
+ const clearLearnedAliases=useCallback(()=>{
+  if(user?.id)clearPipMemory(user.id);
+  setLearnedAliases([]);
+ },[user?.id]);
  const actionTimerRef=useRef<number|null>(null);
  const triggerMascotAction=useCallback((action:MascotAction)=>{
   if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);
@@ -139,7 +155,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   if(pendingAnswerRef.current){reject(new Error("The model is already answering a question."));return;}
   pendingAnswerRef.current={resolve,reject};workerRef.current.postMessage({type:mode,prompt});
  });
- const ask=async(value:string)=>{
+ const ask=async(value:string,inputMode:PipInputMode="text")=>{
   const prompt=value.trim();if(!prompt||!snapshot||loading)return;
   const version=++requestVersionRef.current;
   const language=detectPipLanguage(prompt);
@@ -163,7 +179,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const parsed=parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent);
+   const parsed=parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    if(parsed.kind==="cancelled"){
     pendingTransactionRef.current=null;
     answer=language==="hi"?"ठीक है, यह एंट्री रद्द कर दी गई है। कुछ भी सेव नहीं हुआ।":"Okay, I cancelled that entry. Nothing was saved.";
@@ -182,17 +198,30 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      source="Sign-in required";
     }else{
      triggerMascotAction("counting");
+     const amountLabel=formatMoney(parsed.transaction.amountMinor);
+     const purposeLabel=getPipPurposeLabel(parsed.transaction.description,language);
+     const isExpense=parsed.transaction.type==="expense";
+     const progressText=language==="hi"
+      ? "मैं समझ गया: "+amountLabel+" "+purposeLabel+(isExpense?" पर खर्च हुए।":" से आय हुई।")+" अभी एंट्री सेव कर रहा हूँ।"
+      : "Got it: "+amountLabel+(isExpense?" spent on ":" received from ")+purposeLabel+". I'm adding it to your FinPilot records now.";
+     setMessages(previous=>[...previous,{id:crypto.randomUUID(),role:"assistant",text:progressText,source:"Saving transaction",tool:"Pip · Transaction assistant"}].slice(-7));
      try{
-      await addTransaction(parsed.transaction);
+      const saveAndSpeech=await Promise.allSettled([
+       addTransaction(parsed.transaction),
+       inputMode==="voice" ? speakReply(progressText,language) : Promise.resolve()
+      ]);
+      if(saveAndSpeech[0]?.status==="rejected")throw saveAndSpeech[0].reason;
       setActiveMonth(parsed.transaction.date.slice(0,7));
+      const nextMemory=rememberPipAlias(user.id,parsed.transaction.description,parsed.transaction.description,parsed.transaction.category);
+      setLearnedAliases(nextMemory);
       const label=parsed.transaction.type==="income"?(language==="hi"?"आय":"income"):(language==="hi"?"खर्च":"expense");
       answer=language==="hi"
-       ? `हो गया! ${formatMoney(parsed.transaction.amountMinor)} की ${parsed.transaction.description} वाली ${label} एंट्री ${parsed.transaction.date} को ${parsed.transaction.paymentMethod==="other"?"अनिर्दिष्ट भुगतान तरीके":parsed.transaction.paymentMethod.toUpperCase()+" के माध्यम से"} सेव हो गई है। डैशबोर्ड और गतिविधि अपडेट हो गए हैं।`
-       : `Saved! Your ${formatMoney(parsed.transaction.amountMinor)} ${parsed.transaction.description} ${label} for ${parsed.transaction.date} is now in FinPilot. Payment method: ${parsed.transaction.paymentMethod==="other"?"Not specified":parsed.transaction.paymentMethod.replace("_"," ")}. Your dashboard and activity have been updated.`;
+       ? "बस, काम पूरा! "+amountLabel+" की "+purposeLabel+" वाली "+label+" एंट्री "+parsed.transaction.date+" को सेव हो गई है। आपका डैशबोर्ड और गतिविधि अपडेट हो गए हैं।"
+       : "Done! "+amountLabel+" for "+purposeLabel+" has been added as "+label+". Your dashboard and activity are updated.";
       source="Saved to your private account";
      }catch(cause){
       const detail=cause instanceof Error?cause.message:"The database did not confirm the save.";
-      answer=language==="hi"?`मैं इस एंट्री को सेव नहीं कर पाया, इसलिए इसे सेव हुआ नहीं मानें। त्रुटि: ${detail}`:`I could not save this entry, so it has not been recorded. Error: ${detail}`;
+      answer=language==="hi"?"एंट्री सेव नहीं हो पाई, इसलिए इसे रिकॉर्ड नहीं किया गया। कृपया दोबारा कोशिश करें। विवरण: "+detail:"The entry could not be saved, so it has not been recorded. Please try again. Details: "+detail;
       source="Save failed";
      }
     }
@@ -213,16 +242,21 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    if(version!==requestVersionRef.current)return;
    const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"||source==="Sign-in required"?"Pip · Transaction assistant":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
-   triggerMascotAction("celebrating");
+   const finalMascotAction=source==="Saved to your private account"
+    ? "celebrating"
+    : source==="Save failed" ? "reviewing"
+    : source==="Transaction details"||source==="Sign-in required" ? "thinking"
+    : getMascotActionForTool(tool);
+   triggerMascotAction(finalMascotAction);
    actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);
-   if(voiceReplies)speakReply(answer,language);
+   if(inputMode==="voice")await speakReply(answer,language);
    const next=[tool,...recentTopics.filter(topic=>topic!==tool)].slice(0,5);
    setRecentTopics(next);
    try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Only non-sensitive topic labels are stored. */}
   }finally{if(version===requestVersionRef.current)setLoading(false);}
  };
- const speakReply=(text:string,language:PipLanguage)=>{
-  if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined")return;
+ const speakReply=(text:string,language:PipLanguage)=>new Promise<void>((resolve)=>{
+  if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
   const locale=getSpeechRecognitionLocale(language);
@@ -232,10 +266,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    ??voices.find((voice)=>voice.lang.toLowerCase().startsWith(language==="hi"?"hi":"en"));
   if(selected)utterance.voice=selected;
   utterance.onstart=()=>setIsSpeaking(true);
-  utterance.onend=()=>setIsSpeaking(false);
-  utterance.onerror=()=>setIsSpeaking(false);
+  utterance.onend=()=>{setIsSpeaking(false);resolve();};
+  utterance.onerror=()=>{setIsSpeaking(false);resolve();};
   window.speechSynthesis.speak(utterance);
- };
+ });
  const stopSpeaking=useCallback(()=>{
   if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();
   setIsSpeaking(false);
@@ -247,7 +281,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[]);
  const startVoiceInput=useCallback(()=>{
   setVoiceError("");
-  setVoiceReplies(true);
+  setQuestionInputMode("voice");
   const voiceWindow=window as PipSpeechWindow;
   const Recognition=voiceWindow.SpeechRecognition??voiceWindow.webkitSpeechRecognition;
   if(!Recognition){
@@ -274,7 +308,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     transcript+=(event.results[index]?.[0]?.transcript??"")+" ";
    }
    const clean=transcript.trim();
-   if(clean)setQuestion(clean);
+   if(clean){setQuestion(clean);setQuestionInputMode("voice");}
   };
   recognition.onerror=(event)=>{
    setIsListening(false);
@@ -295,5 +329,5 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
 
  const personalLink=isPersonal?"/app/insights":"/login";
  const modeLabel=!authReady?"Preparing your assistant…":user&&!dataReady?"Loading your private records…":isPersonal?"Private · your records":"Preview · fictional sample records";
- return <PipAssistantContext.Provider value={{messages,question,setQuestion,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,startLocalModel,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,voiceReplies,setVoiceReplies,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
+ return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,startLocalModel,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
 }

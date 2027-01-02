@@ -46,3 +46,9 @@ test("keeps ordinary Indian-English money wording in English", () => {
   assert.equal(detectPipLanguage("I spent 45 rupees on tea"), "en");
   assert.equal(detectPipLanguage("The monthly budget is looking good"), "en");
 });
+
+
+test("detects common mixed Hindi food and purchase phrases as Hinglish", () => {
+  assert.equal(detectPipLanguage("chai pr maine 50 rs kharch kiye"), "hi");
+  assert.equal(detectPipLanguage("gajar lii maine 46rs ki"), "hi");
+});
