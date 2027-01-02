@@ -114,3 +114,71 @@ export function formatPipDatesForSpeech(input: string, language: "en" | "hi"): s
 export function formatVoiceTranscript(input: string, outputLanguage: "en" | "hi"): string {
   return outputLanguage === "en" ? romaniseHindiTranscript(input) : devanagariiseHinglishTranscript(input);
 }
+
+
+const EN_UNITS = ["zero","one","two","three","four","five","six","seven","eight","nine"] as const;
+const EN_TEENS = ["ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"] as const;
+const EN_TENS = ["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"] as const;
+const HI_UNDER_HUNDRED = [
+  "शून्य","एक","दो","तीन","चार","पाँच","छह","सात","आठ","नौ","दस","ग्यारह","बारह","तेरह","चौदह","पंद्रह","सोलह","सत्रह","अठारह","उन्नीस",
+  "बीस","इक्कीस","बाईस","तेईस","चौबीस","पच्चीस","छब्बीस","सत्ताईस","अट्ठाईस","उनतीस","तीस","इकतीस","बत्तीस","तैंतीस","चौंतीस","पैंतीस","छत्तीस","सैंतीस","अड़तीस","उनतालीस",
+  "चालीस","इकतालीस","बयालीस","तैंतालीस","चवालीस","पैंतालीस","छियालीस","सैंतालीस","अड़तालीस","उनचास","पचास","इक्यावन","बावन","तिरपन","चौवन","पचपन","छप्पन","सत्तावन","अट्ठावन","उनसठ",
+  "साठ","इकसठ","बासठ","तिरसठ","चौंसठ","पैंसठ","छियासठ","सड़सठ","अड़सठ","उनहत्तर","सत्तर","इकहत्तर","बहत्तर","तिहत्तर","चौहत्तर","पचहत्तर","छिहत्तर","सतहत्तर","अठहत्तर","उन्नासी",
+  "अस्सी","इक्यासी","बयासी","तिरासी","चौरासी","पचासी","छियासी","सतासी","अठासी","नवासी","नब्बे","इक्यानवे","बानवे","तिरानवे","चौरानवे","पंचानवे","छियानवे","सत्तानवे","अट्ठानवे","निन्यानवे",
+] as const;
+
+function englishUnderThousand(value: number): string {
+  if (value < 10) return EN_UNITS[value] ?? "";
+  if (value < 20) return EN_TEENS[value - 10] ?? "";
+  if (value < 100) return (EN_TENS[Math.floor(value / 10)] ?? "") + (value % 10 ? "-" + (EN_UNITS[value % 10] ?? "") : "");
+  return (EN_UNITS[Math.floor(value / 100)] ?? "") + " hundred" + (value % 100 ? " " + englishUnderThousand(value % 100) : "");
+}
+
+function hindiUnderThousand(value: number): string {
+  if (value < 100) return HI_UNDER_HUNDRED[value] ?? String(value);
+  return (HI_UNDER_HUNDRED[Math.floor(value / 100)] ?? String(Math.floor(value / 100))) + " सौ" +
+    (value % 100 ? " " + hindiUnderThousand(value % 100) : "");
+}
+
+function amountInGroups(value: number, language: "en" | "hi"): string {
+  if (value === 0) return language === "hi" ? "शून्य" : "zero";
+  const groups: Array<[number, string, string]> = [
+    [10_000_000, language === "hi" ? "करोड़" : "crore", language === "hi" ? "करोड़" : "crore"],
+    [100_000, language === "hi" ? "लाख" : "lakh", language === "hi" ? "लाख" : "lakh"],
+    [1_000, language === "hi" ? "हज़ार" : "thousand", language === "hi" ? "हज़ार" : "thousand"],
+  ];
+  let remaining = value;
+  const parts: string[] = [];
+  for (const [size, enLabel, hiLabel] of groups) {
+    const count = Math.floor(remaining / size);
+    if (count > 0) {
+      const words = language === "hi" ? hindiUnderThousand(count) : englishUnderThousand(count);
+      parts.push(words + " " + (language === "hi" ? hiLabel : enLabel));
+      remaining %= size;
+    }
+  }
+  if (remaining > 0) parts.push(language === "hi" ? hindiUnderThousand(remaining) : englishUnderThousand(remaining));
+  return parts.join(" ");
+}
+
+/** Convert currency figures to readable Indian English/Hindi words for browser speech. */
+export function formatPipMoneyForSpeech(input: string, language: "en" | "hi" = "en"): string {
+  const moneyPattern = /(?:₹\s*|\b(?:rs\.?|inr|rupees?)\s*)(\d[\d,]*(?:\.\d{1,2})?)|\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rs\.?|inr|rupees?|rupaye|रुपये|रुपए)(?=\s|[.!?,]|$)/giu;
+  return input.replace(moneyPattern, (match, prefixedAmount: string | undefined, suffixedAmount: string | undefined) => {
+    const raw = (prefixedAmount ?? suffixedAmount ?? "").replace(/,/g, "");
+    if (!raw) return match;
+    const [wholeText, decimalText = ""] = raw.split(".");
+    const rupees = Number.parseInt(wholeText ?? "0", 10);
+    if (!Number.isSafeInteger(rupees) || rupees < 0) return match;
+    const paise = decimalText ? Number.parseInt(decimalText.padEnd(2, "0"), 10) : 0;
+    const words = amountInGroups(rupees, language);
+    if (language === "hi") {
+      const rupeeLabel = rupees === 1 ? "रुपया" : "रुपये";
+      const paiseWords = paise > 0 ? " और " + amountInGroups(paise, "hi") + (paise === 1 ? " पैसा" : " पैसे") : "";
+      return words + " " + rupeeLabel + paiseWords;
+    }
+    const rupeeLabel = rupees === 1 ? "rupee" : "rupees";
+    const paiseWords = paise > 0 ? " and " + amountInGroups(paise, "en") + (paise === 1 ? " paisa" : " paise") : "";
+    return words + " " + rupeeLabel + paiseWords;
+  });
+}

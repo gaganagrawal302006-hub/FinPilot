@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Camera, LogOut, Moon, ShieldCheck, Sparkles, Sun, Trash2, UserRound } from "lucide-react";
+import { Camera, LogOut, Moon, ShieldCheck, Sun, Trash2, UserRound } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { useToast } from "../../components/feedback/ToastContext";
 import { Button } from "../../components/ui/Button";
 import { PipMascot } from "../assistant/PipMascot";
 import { usePipAssistant } from "../assistant/PipAssistantContext";
 import { Card } from "../../components/ui/Card";
-import { Modal } from "../../components/ui/Modal";
 import { supabase } from "../../lib/supabase";
 import { parseRupeesToPaise } from "../../lib/formatters";
 import { getTodayIsoDate } from "../../lib/dates";
@@ -15,7 +14,7 @@ import { getTodayIsoDate } from "../../lib/dates";
 export function SettingsPage() {
   const { user, preferences, updatePreferences, clearForFreshStart, updateProfile, uploadAvatar, deleteAccount, signOut, financialProfile, updateFinancialProfile } = useFinPilot();
   const { pushToast } = useToast();
-  const { financialState, mascotAction, motionKey, modelStatus, modelProgress, modelStatusText, modelError, modelInstalled, startLocalModel, cancelLocalModel, deleteLocalModel, learnedAliases, clearLearnedAliases } = usePipAssistant();
+  const { financialState, mascotAction, motionKey, learnedAliases, clearLearnedAliases } = usePipAssistant();
   const navigate = useNavigate();
   const [isClearing, setIsClearing] = useState(false);
   const [fullName, setFullName] = useState(String(user?.user_metadata?.full_name ?? ""));
@@ -40,16 +39,6 @@ export function SettingsPage() {
     setSalaryDayInput(financialProfile.salaryPaydayDay === null ? "" : String(financialProfile.salaryPaydayDay));
     setSalaryInput(financialProfile.expectedSalaryMinor === null ? "" : String(financialProfile.expectedSalaryMinor / 100));
   }, [financialProfile]);
-
-  const handleDeleteLocalModel = async () => {
-    if (!modelInstalled || !window.confirm("Delete the downloaded Pip AI model from this browser? Pip's normal finance features will remain available.")) return;
-    try {
-      await deleteLocalModel();
-      pushToast({ tone: "success", title: "Downloaded AI deleted", description: "The optional model files were removed from this browser. You can download them again later." });
-    } catch (cause) {
-      pushToast({ tone: "error", title: "AI model not deleted", description: cause instanceof Error ? cause.message : "Please try again." });
-    }
-  };
 
   const saveMoneyPlan = async () => {
     const parseNonNegative = (value: string) => /^0+(?:\.0{1,2})?$/.test(value.replace(/[\s,₹]/g, "")) ? 0 : parseRupeesToPaise(value);
@@ -217,33 +206,15 @@ export function SettingsPage() {
       <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">Pip uses confirmed salary transactions to infer a payday when there is enough history. Entering a day and amount here overrides that estimate. Update available funds whenever your real balance changes; this field does not sync with your bank.</p>
       <div><Button size="sm" loading={isSavingMoneyPlan} loadingLabel="Saving money plan…" onClick={() => void saveMoneyPlan()}>Save money-planning details</Button></div>
     </Card>
-    <Card className="space-y-3 border-[var(--primary)]/20">
+    <Card className="space-y-4 border-[var(--primary)]/25">
       <div className="flex items-start gap-3">
         <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
         <div className="min-w-0">
-          <h3 className="font-semibold">Optional AI upgrade</h3>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip already works without downloading anything. You can optionally add an on-device model for more flexible explanations. The first download uses internet data and browser storage. Pip uses a compatible GPU when available and otherwise runs through the browser's local CPU/WASM runtime, which may be slower. The model is saved for this exact browser site address, so a localhost download is separate from your live FinPilot website. No hosted AI service or per-message AI API is used.</p>
+          <h3 className="font-semibold">Hosted AI assistant</h3>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip uses hosted Qwen 3.8 Flash by default through a protected server function. A compatible provider can be selected server-side. There is no model download or GPU requirement. FinPilot still owns all financial calculations, validations and database writes.</p>
         </div>
       </div>
-      {modelInstalled
-        ? <Button variant="danger" size="sm" onClick={() => void handleDeleteLocalModel()}><Trash2 size={15}/>Delete</Button>
-        : modelStatus !== "unsupported"
-          ? <Button size="sm" onClick={() => startLocalModel()}><Sparkles size={15}/>Download</Button>
-          : null}
-      {modelStatus === "ready" ? <p className="text-xs text-[var(--success)]">The optional AI model is downloaded and ready in this browser.</p> : null}
-      {modelStatus === "unsupported" ? <p className="text-xs text-[var(--text-muted)]">This browser cannot run the optional model. Pip's instant money help still works normally.</p> : null}
-      {modelStatus === "error" ? <p role="status" className="text-xs text-[var(--warning)]">{modelStatusText || modelError}</p> : null}
-      <Modal open={modelStatus === "loading"} onClose={cancelLocalModel} title="Downloading FinPilot AI" subtitle="The model is being stored in this browser. You can cancel at any time.">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3 text-xs text-[var(--text-secondary)]">
-            <span>{modelStatusText}</span><span className="tabular-nums">{Math.round(modelProgress)}%</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-hover)]">
-            <div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: modelProgress + "%" }}/>
-          </div>
-          <Button variant="secondary" className="w-full" onClick={cancelLocalModel}>Cancel download</Button>
-        </div>
-      </Modal>
+      <p className="text-xs leading-relaxed text-[var(--text-muted)]">For signed-in chats, Pip sends your question and the relevant financial summary to the configured AI provider. With the default Alibaba Model Studio setup, prompts and responses are normally retained for up to 30 days (subject to legal/security exceptions); Zero Data Retention is an enterprise option. Use synthetic data in public demos.</p>
       {learnedAliases.length > 0 ? <button type="button" onClick={clearLearnedAliases} className="w-fit text-xs font-medium text-[var(--primary)] hover:underline">Clear Pip's saved words ({learnedAliases.length})</button> : null}
     </Card>
     <Card className="space-y-4">

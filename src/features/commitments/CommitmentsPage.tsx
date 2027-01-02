@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   CalendarClock,
+  CheckCircle2,
   History,
   PauseCircle,
   Pencil,
@@ -27,6 +28,7 @@ import {
 } from "../../lib/formatters";
 import { commitmentSchema, EXPENSE_CATEGORIES } from "../../lib/validation";
 import { detectRecurringPayments } from "../../lib/financial-intelligence";
+import { buildCommitmentPaymentEntry, getCommitmentPaymentCandidates } from "./payment-reconciliation";
 import type {
   AmountMode,
   Commitment,
@@ -45,6 +47,7 @@ export function CommitmentsPage() {
     updateCommitment,
     setCommitmentStatus,
     preferences,
+    activeMonth,
   } = useFinPilot();
   const { pushToast } = useToast();
 
@@ -52,6 +55,9 @@ export function CommitmentsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Commitment | null>(null);
   const [historyItem, setHistoryItem] = useState<Commitment | null>(null);
+  const [matchingItem, setMatchingItem] = useState<Commitment | null>(null);
+  const [selectedPaymentId, setSelectedPaymentId] = useState("");
+  const [isMatchingPayment, setIsMatchingPayment] = useState(false);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(() => new Set());
   const [isSaving, setIsSaving] = useState(false);
   const [savingSuggestionKey, setSavingSuggestionKey] = useState<string | null>(null);
@@ -81,6 +87,80 @@ export function CommitmentsPage() {
         .reduce((sum, c) => sum + c.expectedAmountMinor, 0),
     [commitments]
   );
+
+  const paymentCandidates = useMemo(
+    () => matchingItem
+      ? getCommitmentPaymentCandidates(matchingItem, commitments, transactions, activeMonth)
+      : [],
+    [matchingItem, commitments, transactions, activeMonth],
+  );
+
+  const openPaymentMatch = (item: Commitment) => {
+    const candidates = getCommitmentPaymentCandidates(item, commitments, transactions, activeMonth);
+    if (candidates.length === 0) {
+      pushToast({
+        tone: "info",
+        title: "No likely payment to match",
+        description: "Add or import the payment as an expense first. FinPilot will not create a duplicate transaction.",
+      });
+      return;
+    }
+    setSelectedPaymentId(candidates[0]?.transaction.id ?? "");
+    setMatchingItem(item);
+  };
+
+  const confirmPaymentMatch = async () => {
+    if (!matchingItem || !selectedPaymentId || isMatchingPayment) return;
+    const latestCommitment = commitments.find((item) => item.id === matchingItem.id);
+    const transaction = transactions.find((item) => item.id === selectedPaymentId);
+    if (!latestCommitment || !transaction) {
+      pushToast({ tone: "error", title: "Payment match is no longer available", description: "Refresh the page and choose the transaction again." });
+      return;
+    }
+    const alreadyLinked = commitments.some((item) =>
+      (item.history ?? []).some((entry) => entry.transactionId === transaction.id),
+    );
+    const alreadyPaidThisMonth = (latestCommitment.history ?? []).some(
+      (entry) => entry.status === "paid" && entry.date.slice(0, 7) === activeMonth,
+    );
+    const stillAvailableCandidate = getCommitmentPaymentCandidates(
+      latestCommitment, commitments, transactions, activeMonth,
+    ).some((candidate) => candidate.transaction.id === transaction.id);
+    if (alreadyLinked || alreadyPaidThisMonth || !stillAvailableCandidate) {
+      pushToast({ tone: "warning", title: "Payment already matched", description: "A transaction can be linked to only one commitment, and a commitment can have one matched payment per month." });
+      setMatchingItem(null);
+      return;
+    }
+
+    const entry = buildCommitmentPaymentEntry(latestCommitment, transaction, crypto.randomUUID());
+    if (!entry) {
+      pushToast({ tone: "error", title: "This transaction cannot be matched", description: "Choose a valid expense transaction." });
+      return;
+    }
+    const paymentLabel = transaction.merchant?.trim() || transaction.description;
+    const nextHistory = [...(latestCommitment.history ?? []), {
+      ...entry,
+      note: `Matched to existing expense: ${paymentLabel} · ${formatMoney(transaction.amountMinor)}.`,
+    }].sort((a, b) => b.date.localeCompare(a.date));
+
+    setIsMatchingPayment(true);
+    try {
+      await updateCommitment(latestCommitment.id, { history: nextHistory });
+      setHistoryItem((current) => current?.id === latestCommitment.id ? { ...current, history: nextHistory } : current);
+      setMatchingItem(null);
+      pushToast({
+        tone: "success",
+        title: "Payment matched",
+        description: entry.amountChanged
+          ? `Linked ${formatMoney(transaction.amountMinor)} to ${latestCommitment.name}; expected ${formatMoney(latestCommitment.expectedAmountMinor)}.`
+          : `Linked the existing ${formatMoney(transaction.amountMinor)} expense to ${latestCommitment.name}. No duplicate transaction was created.`,
+      });
+    } catch (cause) {
+      pushToast({ tone: "error", title: "Payment was not matched", description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setIsMatchingPayment(false);
+    }
+  };
 
   const recurringSuggestions = useMemo(() => {
     return detectRecurringPayments(transactions).filter((candidate) => {
@@ -360,6 +440,9 @@ export function CommitmentsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => {
+            const paymentMatchedThisMonth = (item.history ?? []).some(
+              (entry) => entry.status === "paid" && entry.date.slice(0, 7) === activeMonth,
+            );
             const freqText =
               item.frequency === "custom" && item.customFrequencyLabel
                 ? item.customFrequencyLabel
@@ -431,6 +514,14 @@ export function CommitmentsPage() {
                     <Pencil className="h-3.5 w-3.5" />
                     Edit
                   </Button>
+
+                  {item.status !== "cancelled" && (
+                    paymentMatchedThisMonth
+                      ? <StatusBadge tone="emerald"><CheckCircle2 className="mr-1 inline h-3 w-3"/>Paid in {activeMonth}</StatusBadge>
+                      : <Button variant="secondary" size="sm" onClick={() => openPaymentMatch(item)}>
+                          <CheckCircle2 className="h-3.5 w-3.5"/> Match payment
+                        </Button>
+                  )}
 
                   {item.status === "active" && (
                     <Button
@@ -614,6 +705,41 @@ export function CommitmentsPage() {
         </form>
       </Modal>
 
+      {/* Match an existing expense to a bill; this never creates a second transaction. */}
+      <Modal
+        open={Boolean(matchingItem)}
+        onClose={() => { if (!isMatchingPayment) setMatchingItem(null); }}
+        title="Match a bill payment"
+        subtitle={matchingItem ? "Choose the expense that paid " + matchingItem.name + "." : "Choose an existing expense."}
+      >
+        {matchingItem && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-xs">
+              <p className="text-[var(--text-secondary)]">Expected amount</p>
+              <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">{formatMoney(matchingItem.expectedAmountMinor)}</p>
+              <p className="mt-1 text-[var(--text-muted)]">Showing unlinked expenses from {activeMonth}. Suggested matches are ranked by name, category and amount.</p>
+            </div>
+            <SelectField
+              label="Existing expense"
+              value={selectedPaymentId}
+              onChange={(event) => setSelectedPaymentId(event.target.value)}
+            >
+              <option value="">Choose an expense</option>
+              {paymentCandidates.map(({ transaction, reasons }) => (
+                <option key={transaction.id} value={transaction.id}>
+                  {formatDisplayDate(transaction.date, preferences.dateFormat)} · {transaction.merchant || transaction.description} · {formatMoney(transaction.amountMinor)} · {reasons.length ? reasons.join(", ") : "manual review"}
+                </option>
+              ))}
+            </SelectField>
+            <p className="text-xs leading-relaxed text-[var(--text-muted)]">This links the selected record to the bill's history. FinPilot does not create another expense or assume a match without your confirmation.</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" disabled={isMatchingPayment} onClick={() => setMatchingItem(null)}>Cancel</Button>
+              <Button variant="primary" loading={isMatchingPayment} loadingLabel="Matching…" disabled={!selectedPaymentId || isMatchingPayment} onClick={() => void confirmPaymentMatch()}>Confirm match</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       {/* History Drawer */}
       <Drawer
         open={Boolean(historyItem)}
@@ -659,13 +785,13 @@ export function CommitmentsPage() {
                         {formatMoney(entry.billedMinor)}
                       </p>
                       <StatusBadge
-                        tone={entry.status === "changed" ? "amber" : "emerald"}
+                        tone={entry.status === "changed" || entry.amountChanged ? "amber" : "emerald"}
                         className="mt-1"
                       >
                         {entry.status === "changed"
                           ? "Amount changed"
                           : entry.status === "paid"
-                          ? "Paid"
+                          ? entry.amountChanged ? "Paid · amount differs" : "Paid"
                           : "Recorded"}
                       </StatusBadge>
                     </div>

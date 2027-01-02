@@ -31,27 +31,43 @@ In Supabase Dashboard, open Authentication -> Providers and ensure Email is enab
 
 If email confirmation is enabled, a new user must verify their email before signing in.
 
-## Free, on-device AI
+## Hosted multi-model AI
 
-FinPilot's money guide does not use an inference API or API key. It has two layers:
+FinPilot uses Groq-hosted AI for signed-in Pip conversations. No model download is required.
 
-1. **Verified finance tools:** local TypeScript functions calculate income, expenses, category changes, spending limits, upcoming bills, bill comparisons and savings progress from the signed-in user's loaded records.
-2. **Optional language model:** Qwen 2.5 0.5B Instruct runs in the browser through Transformers.js and WebGPU. The 4-bit model files are downloaded from Hugging Face on first use and cached by the browser. Prompts and financial summaries stay in the browser; no inference request is sent to an AI provider.
+- Qwen 3.8 27B (`qwen/qwen3.8-27b`) is the primary multilingual model for intent understanding and safe typo/grammar normalization.
+- GPT-OSS 120B (`openai/gpt-oss-120b`) is reserved for complex forecast, budget and savings-planning explanations.
+- GPT-OSS 20B (`openai/gpt-oss-20b`) is the lightweight fallback for eligible model failures.
+- Whisper Large V3 Turbo (`whisper-large-v3-turbo`) transcribes signed-in voice recordings through the authenticated Supabase Edge Function.
 
-### What to expect
+Deterministic parsing, validation, finance calculations and database writes remain authoritative. Model output cannot independently save or modify records.
 
-- First use requires internet to download the model files. Download size and speed depend on the model files and connection.
-- Later sessions should reuse browser cache. Clearing browser site data may require downloading again.
-- WebGPU support and available device memory vary by browser and hardware.
-- If WebGPU is unavailable or model initialization fails, FinPilot still answers supported questions with deterministic local financial calculations.
-- The smaller model is used to explain facts, not perform financial arithmetic. The verified figures displayed by FinPilot are the source of truth.
-- There is no OpenAI, Gemini, Groq, Hugging Face Inference API or paid model key to configure.
+### Configure after merging into main
 
-### Model references
+In Supabase Dashboard → Edge Functions → Secrets for project `jmpegqihlrmcijppyrax`, add:
 
-- Transformers.js: https://huggingface.co/docs/transformers.js
-- Qwen ONNX model: https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct
-- Transformers.js downloads and caches model files in the browser. The first download can take a while; subsequent runs are faster.
+| Secret | Value |
+|---|---|
+| `PIP_AI_API_KEY` | Your Groq API key |
+| `PIP_AI_BASE_URL` | `https://api.groq.com/openai/v1/chat/completions` |
+| `PIP_AI_MODEL` | `qwen/qwen3.8-27b` |
+| `PIP_AI_PLANNING_MODEL` | `openai/gpt-oss-120b` |
+| `PIP_AI_FALLBACK_MODEL` | `openai/gpt-oss-20b` |
+| `PIP_TRANSCRIPTION_MODEL` | `whisper-large-v3-turbo` |
+
+Keep Groq on its Free plan and check the actual organization-level model limits at https://console.groq.com/settings/limits. The function tries a different configured chat model after eligible quota, unavailable-model or server errors; if all fail, Pip uses deterministic finance responses. Whisper quota exhaustion displays an error and typed input remains available. No paid tier is activated by the application.
+
+Then deploy only the Edge Function from the merged main branch:
+
+```powershell
+cd D:\\GaganStuff\\Projects\\FinPilot
+git switch main
+git pull --ff-only origin main
+npx supabase@latest login
+npx supabase@latest functions deploy money-coach --project-ref jmpegqihlrmcijppyrax
+```
+
+No frontend API key or Vercel secret is needed. Never put Groq keys in Vite variables, frontend code, GitHub or chat. Voice recordings leave the browser and are sent to Groq for transcription; FinPilot does not persist them, but Groq's data-use terms apply. Receipt image OCR remains on-device.
 
 ## Security notes
 

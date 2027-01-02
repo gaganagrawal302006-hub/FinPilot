@@ -683,9 +683,11 @@
 .fp-pip-mascot-stage[data-action="celebrating"] .fp-pip-gold-coin { animation: fp-pip-coin-toss .9s ease-in-out 1; }
 
 .fp-pip-chat-panel { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
-.fp-pip-chat-panel--home { min-height: 540px; }
+.fp-pip-chat-panel--home { height: min(78vh, 760px); min-height: 520px; max-height: 760px; }
 .fp-pip-chat-panel--drawer { height: min(70vh, 680px); }
 .fp-pip-messages { overscroll-behavior: contain; scrollbar-width: thin; }
+
+
 
 .fp-pip-companion { position: fixed; right: max(22px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 .fp-pip-companion-trigger {
@@ -722,8 +724,8 @@
   .fp-pip-companion-trigger { min-height: 56px; padding-right: 10px; }
   .fp-pip-companion-avatar { width: 42px; height: 42px; }
   .fp-pip-companion-drawer { width: calc(100vw - 24px); height: min(69vh, 650px); padding: 12px; border-radius: 20px; }
-  .fp-pip-chat-panel--home { min-height: 500px; }
-  .fp-pip-chat-panel--drawer { height: min(66vh, 610px); }
+  .fp-pip-chat-panel--home { height: min(82svh, 700px); min-height: 440px; max-height: 700px; }
+  .fp-pip-chat-panel--drawer { height: 100%; min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fp-pip-mascot-art, .fp-pip-eyes, .fp-pip-gold-coin, .fp-pip-note-stack, .fp-pip-note, .fp-pip-ledger,
@@ -1147,4 +1149,41 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .fp-landing-money-note { animation: none !important; }
+}
+
+/* Give the first-visit welcome a little more time to land and make the brand legible. */
+.fp-cinematic-intro { animation-duration: 520ms; }
+.fp-intro-core {
+  width: clamp(220px, 30vw, 360px);
+  animation: fp-intro-fast-core 1.3s cubic-bezier(.2,.8,.2,1) both;
+}
+.fp-intro-core-inner { width: 42%; }
+.fp-intro-core-inner svg { width: 124px !important; height: 124px !important; }
+.fp-intro-kicker { animation-duration: 850ms; animation-delay: 140ms; }
+.fp-intro-copy h1 {
+  font-size: clamp(52px, 8.2vw, 96px);
+  animation-duration: 1s;
+  animation-delay: 260ms;
+}
+.fp-intro-copy h1 span { font-size: .38em; }
+.fp-intro-copy p {
+  font-size: clamp(16px, 1.8vw, 20px);
+  animation-duration: 1s;
+  animation-delay: 500ms;
+}
+.fp-intro-enter { animation-duration: 950ms; animation-delay: 720ms; }
+
+@media (max-width: 640px) {
+  .fp-intro-core { top: 5%; width: 190px; }
+  .fp-intro-core-inner { width: 60%; }
+  .fp-intro-core-inner svg { width: 118px !important; height: 118px !important; }
+  .fp-intro-copy { margin-top: 19vh; padding: 18px; }
+  .fp-intro-copy h1 { font-size: clamp(48px, 12.5vw, 66px); }
+  .fp-intro-copy p { font-size: clamp(15px, 3.9vw, 17px); }
+}
+@media (max-height: 720px) and (min-width: 641px) {
+  .fp-intro-core { top: 1%; width: 210px; }
+  .fp-intro-core-inner { width: 55%; }
+  .fp-intro-core-inner svg { width: 114px !important; height: 114px !important; }
+  .fp-intro-copy { margin-top: 17vh; }
 }

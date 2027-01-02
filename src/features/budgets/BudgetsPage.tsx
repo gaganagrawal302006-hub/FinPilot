@@ -122,6 +122,14 @@ export function BudgetsPage() {
     }
   };
 
+  const applyBudgetSuggestion = (suggestion: typeof moneySnapshot.budgetSuggestions[number]) => {
+    setEditingBudget(null);
+    setCategory(suggestion.category);
+    setAmountText(formatPaiseForInput(suggestion.suggestedLimitMinor));
+    setError("");
+    setModalOpen(true);
+  };
+
   const handleRemove = async (budget: Budget) => {
     if (removingBudgetId) return;
     setRemovingBudgetId(budget.id);
@@ -212,11 +220,40 @@ export function BudgetsPage() {
         </Card>
       </section>
 
+      {moneySnapshot.budgetSuggestions.length > 0 && (
+        <Card className="space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Suggested starting limits</h3>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+              Pip uses three complete months when available. With only 7–28 days of records, it can show an early 30-day estimate instead. Short histories may include one-off purchases, so review limits against income, bills and savings before saving.
+            </p>
+          </div>
+          <div className="divide-y divide-[var(--border)]">
+            {moneySnapshot.budgetSuggestions.map((suggestion) => (
+              <div key={suggestion.category} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">{suggestion.category}</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    Estimated monthly spend: {formatMoney(suggestion.averageMonthlySpendMinor)} · {suggestion.basis === "three_month_history" ? "3 complete months" : suggestion.observedDays + " recorded days · early estimate"}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
+                    Suggested starting limit: {formatMoney(suggestion.suggestedLimitMinor)}
+                  </p>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => applyBudgetSuggestion(suggestion)}>
+                  Use suggestion
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {usages.length === 0 ? (
         <EmptyState
           icon={<Wallet className="h-5 w-5" />}
           title={`No budgets set for ${formatMonthLabel(activeMonth)}`}
-          description="FinPilot never guesses your limits. Add a budget for groceries, food, transport, or bills to see how much room you have left."
+          description="You can add a limit now. Pip can suggest an early starting estimate after 7 days of recorded expenses, or a steadier estimate with three complete months."
           action={
             <Button variant="primary" onClick={openAdd}>
               <Plus className="h-4 w-4" />

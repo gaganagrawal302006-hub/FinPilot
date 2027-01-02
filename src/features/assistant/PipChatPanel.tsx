@@ -11,7 +11,7 @@ import { getTodayIsoDate } from "../../lib/dates";
 interface PipChatPanelProps { variant?: "home" | "drawer"; onClose?: () => void; }
 
 export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
-  const { messages, question, setQuestion, questionInputMode, setQuestionInputMode, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, mascotAction, motionKey, financialState, voiceLanguage, setVoiceLanguage, isListening, isSpeaking, voiceError, voiceDisclosure, startVoiceInput, stopVoiceInput, stopSpeaking } = usePipAssistant();
+  const { messages, question, setQuestion, questionInputMode, setQuestionInputMode, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, mascotAction, motionKey, financialState, voiceLanguage, setVoiceLanguage, isListening, isTranscribing, isSpeaking, voiceError, voiceDisclosure, startVoiceInput, stopVoiceInput, stopSpeaking } = usePipAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   const { addTransaction, uploadReceipt, setActiveMonth } = useFinPilot();
   const [documentScan, setDocumentScan] = useState<{ file: File; text: string; confidence: number; details: ReturnType<typeof parseFinancialDocumentText> } | null>(null);
@@ -93,6 +93,7 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
             </div>
           </div>
         ))}
+        {isTranscribing ? <div className="flex items-center gap-2 px-2 py-1 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/> Pip is transcribing your voice…</div> : null}
         {loading ? <div className="flex items-center gap-2 px-2 py-1 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/> Pip is checking the numbers…</div> : null}
         {!snapshotReady ? <p className="text-xs text-[var(--text-muted)]">Your records are being prepared. You can ask as soon as they are ready.</p> : null}
       </div>
@@ -132,8 +133,8 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
         <button type="submit" aria-label="Send question to Pip" disabled={!snapshotReady || loading || !question.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-contrast)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"><Send size={16}/></button>
       </form>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-        <button type="button" onClick={isListening ? stopVoiceInput : startVoiceInput} disabled={!snapshotReady || loading} aria-pressed={isListening} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
-          {isListening ? <MicOff size={14}/> : <Mic size={14}/>} {isListening ? "Stop listening" : "Speak to Pip"}
+        <button type="button" onClick={isListening ? stopVoiceInput : startVoiceInput} disabled={!snapshotReady || loading || isTranscribing} aria-pressed={isListening} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+          {isListening ? <MicOff size={14}/> : <Mic size={14}/>} {isListening ? "Stop recording" : isTranscribing ? "Transcribing…" : "Speak to Pip"}
         </button>
         <select aria-label="Voice language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value as "en" | "hi")} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-xs text-[var(--text-primary)]">
           <option value="en">English · Roman Hinglish</option><option value="hi">हिन्दी · देवनागरी</option>
@@ -141,9 +142,9 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
         {isSpeaking ? <button type="button" onClick={stopSpeaking} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">Stop voice</button> : null}
       </div>
       {voiceError ? <p role="status" className="mt-2 text-xs text-[var(--warning)]">{voiceError}</p> : null}
-      {questionInputMode === "voice" || isListening || voiceError ? <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">{voiceDisclosure} FinPilot does not upload or store microphone audio.</p> : null}
+      {questionInputMode === "voice" || isListening || isTranscribing || voiceError ? <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">{voiceDisclosure}</p> : null}
       <div className="mt-3 border-t border-[var(--border)] pt-3">
-        <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">{isPersonal ? "Pip answers using your saved records. Your money questions are not sent to an AI provider." : "Try Pip with sample data. Sign in to ask about your own money."}</p>
+        <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">{isPersonal ? "Pip uses your saved records and hosted AI through a protected Supabase function. Voice recordings are sent to Groq Whisper for transcription; FinPilot does not save audio files." : "Try Pip with sample data. Sign in to use hosted AI and voice transcription with your own account."}</p>
       </div>
     </div>
   );

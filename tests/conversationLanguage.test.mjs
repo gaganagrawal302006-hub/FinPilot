@@ -63,3 +63,32 @@ test("detects common spoken Roman-Hindi savings requests", () => {
   assert.equal(detectPipLanguage("Mujhe batao kitne paise bache hain"), "hi");
   assert.equal(detectPipLanguage("Bought a TV for 10k"), "en");
 });
+
+
+test("accepts safe language normalization when all numeric tokens are unchanged", () => {
+  assert.deepEqual(validateModelIntent(JSON.stringify({
+    intent: "record_expense", tool: "monthly_overview", language: "hi",
+    normalizedText: "Maine chai par 50 rs kharch kiye",
+  }), "Maine chai par 50 rs kharch kiye"), {
+    intent: "record_expense", tool: "monthly_overview", language: "hi",
+    normalizedText: "Maine chai par 50 rs kharch kiye",
+  });
+});
+
+test("rejects normalization that changes or invents a transaction amount", () => {
+  assert.equal(validateModelIntent(JSON.stringify({
+    intent: "record_expense", tool: "monthly_overview", language: "hi",
+    normalizedText: "Maine chai par 500 rs kharch kiye",
+  }), "Maine chai par 50 rs kharch kiye"), null);
+});
+
+test("rejects unsupported model normalization fields and languages", () => {
+  assert.equal(validateModelIntent(JSON.stringify({
+    intent: "record_expense", tool: "monthly_overview", language: "fr",
+    normalizedText: "I spent 50 on tea",
+  })), null);
+  assert.equal(validateModelIntent(JSON.stringify({
+    intent: "record_expense", tool: "monthly_overview", language: "en",
+    normalizedText: "I spent 50 on tea", amountMinor: 5000,
+  })), null);
+});

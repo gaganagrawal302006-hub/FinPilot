@@ -53,13 +53,19 @@ const ALLOWED_TOOLS = new Set([
 export interface ValidatedPipModelIntent {
   intent: PipConversationIntent;
   tool: string;
+  language?: PipLanguage;
+  normalizedText?: string;
+}
+
+function numericTokens(input: string): string[] {
+  return input.match(/[0-9]+(?:[,.][0-9]+)*/g) ?? [];
 }
 
 /**
  * Parses an untrusted local-model classification. Only intent/tool labels are
  * accepted; numerical values, dates and arbitrary fields are rejected.
  */
-export function validateModelIntent(raw: string): ValidatedPipModelIntent | null {
+export function validateModelIntent(raw: string, originalText?: string): ValidatedPipModelIntent | null {
   const text = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -69,10 +75,17 @@ export function validateModelIntent(raw: string): ValidatedPipModelIntent | null
     const value: unknown = JSON.parse(text.slice(start, end + 1));
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const record = value as Record<string, unknown>;
-    if (Object.keys(record).some((key) => key !== "intent" && key !== "tool")) return null;
+    if (Object.keys(record).some((key) => !["intent", "tool", "language", "normalizedText"].includes(key))) return null;
     if (typeof record.intent !== "string" || !ALLOWED_INTENTS.has(record.intent as PipConversationIntent)) return null;
     if (typeof record.tool !== "string" || !ALLOWED_TOOLS.has(record.tool)) return null;
-    return { intent: record.intent as PipConversationIntent, tool: record.tool };
+    if (record.language !== undefined && record.language !== "en" && record.language !== "hi") return null;
+    if (record.normalizedText !== undefined) {
+      if (typeof record.normalizedText !== "string" || !record.normalizedText.trim() || record.normalizedText.length > 2_000) return null;
+      if (!originalText || JSON.stringify(numericTokens(originalText)) !== JSON.stringify(numericTokens(record.normalizedText))) return null;
+    }
+    return { intent: record.intent as PipConversationIntent, tool: record.tool,
+      ...(record.language === "en" || record.language === "hi" ? { language: record.language } : {}),
+      ...(typeof record.normalizedText === "string" ? { normalizedText: record.normalizedText.trim() } : {}) };
   } catch {
     return null;
   }

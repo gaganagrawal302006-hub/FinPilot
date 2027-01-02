@@ -217,8 +217,9 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const vagueGenericDescription = /^(?:some money|money|some amount|amount|somewhere|some place|a place|place|jagah|kuch|something|anything|stuff|things|expense|income|payment|purchase|transaction|item|cheez|kuch paisa|kuch paise)$/i;
   const genericItem = vagueGenericDescription.test(genericItemCandidate) ? "" : genericItemCandidate;
   const cleanedAfterPreposition = afterPreposition ? cleanDescription(afterPreposition) : "";
-  const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? (cleanedAfterPreposition || genericItem) ?? "";
-  const description = cleanDescription(purpose);
+  const isVehiclePurchase = type === "expense" && /\b(?:car|vehicle|automobile)\b/i.test(text) && /\b(?:bought|purchase|purchased|buy|kharida|kharidi|khareeda|khareedi)\b/i.test(text);
+  const purpose = isVehiclePurchase ? "car purchase" : learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? (cleanedAfterPreposition || genericItem) ?? "";
+  const description = isVehiclePurchase ? "car purchase" : cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),
     ...(learned?.category ? { category: learned.category } : {}),
@@ -256,6 +257,32 @@ function needsDetails(draft: ConversationalTransactionDraft, language: "en" | "h
   };
 }
 
+
+
+/** Extract a seller detail that clearly refers to the previously saved vehicle purchase. */
+export function parsePipMerchantFollowUp(input: string): string | null {
+  const text = input.trim().replace(/[’‘]/g, "'");
+  if (!text || /(?:₹|\b(?:rs\.?|inr)\s*\d|\b\d[\d,]*\s*(?:rupees?|rupaye|रुपये|रुपए)\b)/i.test(text)) return null;
+  const match = text.match(/\b(?:from|at)\s+(?:the\s+)?([\p{L}][\p{L} .&'-]{1,58})[.!?]*$/iu);
+  if (!match?.[1]) return null;
+  const prefix = text.slice(0, match.index ?? 0);
+  const refersToSavedItem = /\b(?:bought|purchased|got)\s+(?:it|the car|the vehicle)\b/i.test(prefix)
+    || /^\s*(?:from|at)\b/i.test(text)
+    || /\bit\s+(?:was|is|came)\s+(?:from|at)\b/i.test(text);
+  if (!refersToSavedItem) return null;
+  let merchant = match[1].trim().replace(/^the\s+/i, "").replace(/[,.!?]+$/g, "").trim();
+  if (!merchant || merchant.length > 60) return null;
+  merchant = merchant
+    .replace(/\bmarutis?\b/gi, "Maruti")
+    .replace(/\b(?:soroon|sooroon|sorun|soroom|sooroom|shoroom|shorron|show\s*room)\b/gi, "showroom")
+    .replace(/\bshowroom\b/gi, "showroom")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/\bmaruti\b/i.test(merchant) && /\bshowroom\b/i.test(merchant)) {
+    return /\bsuzuki\b/i.test(merchant) ? "Maruti Suzuki showroom" : "Maruti showroom";
+  }
+  return merchant.split(/\s+/).map((part) => part ? part[0]!.toLocaleUpperCase("en-IN") + part.slice(1) : part).join(" ");
+}
 export function parseConversationalTransaction(
   input: string,
   pending: ConversationalTransactionDraft | null,

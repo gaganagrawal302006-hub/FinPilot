@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseConversationalTransaction, parseConversationalTransactionBatch } from "../src/features/assistant/conversational-transactions.ts";
+import { parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp } from "../src/features/assistant/conversational-transactions.ts";
 
 test("captures a natural-language cashless expense and its category", () => {
   const result = parseConversationalTransaction("I spent ₹45 on tea via UPI", null, "2027-01-01");
@@ -390,4 +390,21 @@ test("records a TV purchase when a Hinglish amount uses hazaar",()=>{
  if(result.kind!=="ready")return;
  assert.equal(result.transaction.description.toLowerCase(),"tv");
  assert.equal(result.transaction.amountMinor,1000000);
+});
+
+
+test("normalizes a completed car purchase as one vehicle entry",()=>{
+ const result=parseConversationalTransaction("I have bought a car worth rupees 2 lakhs",null,"2027-01-02");
+ assert.equal(result.kind,"ready");
+ if(result.kind==="ready"){
+  assert.equal(result.transaction.description,"car purchase");
+  assert.equal(result.transaction.amountMinor,20_000_000);
+ }
+});
+test("recognises a noisy Maruti showroom detail as a seller for the existing car entry",()=>{
+ assert.equal(parsePipMerchantFollowUp("He has bought it from the marutis soroon"),"Maruti showroom");
+ assert.equal(parsePipMerchantFollowUp("from Maruti showroom"),"Maruti showroom");
+});
+test("does not steal a separate amount-bearing expense as a seller follow-up",()=>{
+ assert.equal(parsePipMerchantFollowUp("I spent ₹200 at the Maruti showroom"),null);
 });
