@@ -291,11 +291,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const urgentNeedIntent=isPersonal?detectUrgentCashNeed(prompt):null;
    const urgentStageReply=Boolean(pendingUrgent && (
     pendingUrgent.stage==="classify_transfer" && classifyPersonTransferPurpose(prompt)!=="unknown"
-    || pendingUrgent.stage==="loan_direction" && /\\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|money came in|money went out|paise aaye|paise diye|udhaar? diya|udhaar? liya|maine diya|maine liya)\\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए)/i.test(prompt)
-    || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\\b/i.test(prompt.trim())
-    || pendingUrgent.stage==="repayment" && /\\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
+    || pendingUrgent.stage==="loan_direction" && /\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|money came in|money went out|paise aaye|paise diye|udhaar? diya|udhaar? liya|maine diya|maine liya)\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए)/i.test(prompt)
+    || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\b/i.test(prompt.trim())
+    || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
     || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
-    || pendingUrgent.stage==="goal_review" && /^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\\b|\\b(?:use|touch|protect|delay|reallocate)\\b/i.test(prompt.trim())
+    || pendingUrgent.stage==="goal_review" && /^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\b|\b(?:use|touch|protect|delay|reallocate)\b/i.test(prompt.trim())
     || /^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim())
    ));
    if(pendingUrgent && !urgentStageReply && !urgentNeedIntent){
@@ -356,7 +356,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       monthlyPotentialMinor:plan.monthlySavingsPotentialMinor,
       monthsAtSuggestedSavingsRate:plan.monthsAtSuggestedSavingsRate,
      };
-     answer+="\\n\\n"+(language==="hi"
+     answer+="\n\n"+(language==="hi"
       ?"आपके "+goal.name+" लक्ष्य में "+formatMoney(goal.savedMinor)+" सेव दर्ज हैं। क्या आप इस लक्ष्य को कुछ समय के लिए पीछे करके इसमें से कुछ रकम उपयोग करने का विकल्प देखना चाहेंगे, या इसे सुरक्षित रखना है? यह रकम आपके बैंक बैलेंस में उपलब्ध होने की पुष्टि नहीं है।"
       :"Your "+goal.name+" goal has "+formatMoney(goal.savedMinor)+" marked as saved. Should we explore temporarily reallocating some of it and delaying that goal, or protect it? This tracker amount does not prove the money is currently accessible in your bank account.");
     }else{
@@ -426,7 +426,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       source="Urgent cash · verify payment direction";
      }else{
       const purposeText=purpose==="loan_given"?"loan given":purpose==="purchase"?"purchase or payment":purpose==="gift"?"gift":"own-account transfer";
-      const updatedNote=[transfer.note,"User confirmed transaction purpose: "+purposeText+"."].filter(Boolean).join("\\n");
+      const updatedNote=[transfer.note,"User confirmed transaction purpose: "+purposeText+"."].filter(Boolean).join("\n");
       try{
        await updateTransaction(transfer.id,{note:updatedNote});
        pendingUrgent.transfer={...transfer,note:updatedNote};
@@ -454,7 +454,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       }
      }
     }else if(pendingUrgent?.stage==="loan_direction"&&pendingUrgent.transfer){
-     if(/\\b(?:i lent|i gave|i sent|maine diya|maine bheja|usko diya|unko diya|udhaar? diya|vishal ne mujhse udhaar liya)\\b|(?:मैंने दिया|मैंने भेजा|उसने मुझसे उधार लिया)/i.test(prompt)){
+     if(/\b(?:i lent|i gave|i sent|maine diya|maine bheja|usko diya|unko diya|udhaar? diya|vishal ne mujhse udhaar liya)\b|(?:मैंने दिया|मैंने भेजा|उसने मुझसे उधार लिया)/i.test(prompt)){
       pendingUrgent.stage="classify_transfer";
       answer=language==="hi"?"ठीक है, पैसा आपकी तरफ से गया था। क्या यह उधार था जो वापस मिलेगा, या खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Okay, the money went out from you. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
      }else{
@@ -464,7 +464,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      pendingUrgentCashNeedRef.current=pendingUrgent;
      source="Urgent cash · loan direction";
     }else if(pendingUrgent?.stage==="verify_direction"&&pendingUrgent.transfer){
-     if(/^(?:yes|haan|हाँ|हां|it left|left|sent|debit|outgoing|maine diya|mere account se gaye|money left)\\b/i.test(prompt.trim())){
+     if(/^(?:yes|haan|हाँ|हां|it left|left|sent|debit|outgoing|maine diya|mere account se gaye|money left)\b/i.test(prompt.trim())){
       pendingUrgent.stage="classify_transfer";
       answer=language==="hi"?"ठीक है, रिकॉर्ड में पैसा बाहर गया था। क्या यह उधार था जो वापस मिलेगा, खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Understood — the money went out, matching the saved record. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
      }else{
@@ -473,13 +473,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      }
      source="Urgent cash · verify transaction";
     }else if(pendingUrgent?.stage==="repayment"){
-     const promised=/\\b(?:yes|haan|हाँ|हां|promised|will return|confirmed|tomorrow|today|before)\\b|(?:वादा|लौटा|वापस करेगा|कल|आज)/i.test(prompt);
+     const promised=/\b(?:yes|haan|हाँ|हां|promised|will return|confirmed|tomorrow|today|before)\b|(?:वादा|लौटा|वापस करेगा|कल|आज)/i.test(prompt);
      answer=language==="hi"
       ?(promised?"ठीक है, संभावित वापसी नोट कर ली। फिर भी "+formatMoney(pendingUrgent.transfer?.amountMinor??0)+" को तब तक उपलब्ध न मानें जब तक वह वास्तव में खाते में न आ जाए।":"ठीक है, मैं उस उधार की वापसी को पक्का नहीं मानूँगा।")
       :(promised?"Thanks. Treat that as a possible repayment, not cash you already have. We should count it only after it reaches your account.":"Understood. I won't rely on that repayment in the urgent cash plan.");
      if(pendingUrgent.deadlineDays===null){
       pendingUrgent.stage="deadline";
-      answer+="\\n\\n"+(language==="hi"?"अब बताएं, आपको "+formatMoney(pendingUrgent.amountMinor)+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?":"Now, when do you need "+formatMoney(pendingUrgent.amountMinor)+" — today, tomorrow, or within the next 7 days?");
+      answer+="\n\n"+(language==="hi"?"अब बताएं, आपको "+formatMoney(pendingUrgent.amountMinor)+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?":"Now, when do you need "+formatMoney(pendingUrgent.amountMinor)+" — today, tomorrow, or within the next 7 days?");
       pendingUrgentCashNeedRef.current=pendingUrgent;
       source="Urgent cash · deadline details";
      }else{
@@ -496,7 +496,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       finishUrgentPlan(pendingUrgent);
      }
     }else if(pendingUrgent?.stage==="goal_review"){
-     const yes=/^(?:yes|haan|हाँ|हां|use it|use the goal|reallocate|delay it)\\b/i.test(prompt.trim());
+     const yes=/^(?:yes|haan|हाँ|हां|use it|use the goal|reallocate|delay it)\b/i.test(prompt.trim());
      const goalName=pendingUrgent.goalName??"that savings goal";
      const saved=pendingUrgent.goalSavedMinor??0;
      if(yes){
