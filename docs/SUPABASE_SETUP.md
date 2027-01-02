@@ -96,3 +96,83 @@ The FinPilot login and sign-up screens both include Continue with Google. Before
 The Google button starts the hosted Supabase OAuth flow and returns to /auth/callback. Email/password sign-up also sends its confirmation link to that route. When email confirmation is enabled, users must click the verification link before signing in. Email sign-up needs only an email address and password; a name is not required.
 
 If login still fails, read the exact message shown on the sign-in page. Common causes are a missing .env.local, an incorrect project URL/key, Email not enabled, a missing local redirect URL, an unverified email, or Google not enabled in the Supabase provider settings.
+
+
+## Hosted setup: Supabase, Google OAuth and Vercel
+
+The production site URL currently intended for FinPilot is `https://finpilot-sepia.vercel.app`. Keep the Site URL set to this hosted URL, not localhost. Local development redirects are allowed separately.
+
+### Supabase Auth URL Configuration
+
+In Supabase Dashboard → Authentication → URL Configuration:
+
+- **Site URL:** `https://finpilot-sepia.vercel.app`
+- **Redirect URLs:**
+  - `https://finpilot-sepia.vercel.app/auth/callback`
+  - `https://finpilot-sepia.vercel.app/reset-password`
+  - `http://localhost:5173/auth/callback`
+  - `http://localhost:5173/reset-password`
+  - Optionally add the exact current FinPilot Vercel preview URL paths when testing OAuth from Preview deployments. Use a narrowly scoped wildcard only if the preview hostname pattern is confirmed.
+
+The app sends users to `/auth/callback` after Google sign-in and email confirmation, and to `/reset-password` for password reset. Both paths must be in the Redirect URLs allow-list.
+
+### Google Cloud OAuth client
+
+Create an OAuth 2.0 Client ID with application type **Web application**.
+
+**Authorized JavaScript origins:**
+- `https://finpilot-sepia.vercel.app`
+- `http://localhost:5173` (for local development)
+
+**Authorized redirect URI:**
+- `https://jmpegqihlrmcijppyrax.supabase.co/auth/v1/callback`
+
+The Google redirect URI points to Supabase Auth, not to the application's `/auth/callback` route. After Google returns to Supabase, Supabase redirects to the app route.
+
+Then, in Supabase Dashboard → Authentication → Providers → Google:
+- Enable Google.
+- Paste the Google OAuth Client ID.
+- Paste the Google OAuth Client Secret.
+- Save the provider.
+
+Keep the Google Client Secret in Supabase Auth provider settings only. Do not put it in Vercel, `.env.local`, `.env.example`, frontend source code, or GitHub.
+
+### Vercel project settings
+
+For the existing FinPilot Vite project, expected build settings are:
+- Framework preset: **Vite**
+- Root directory: repository root
+- Install command: `npm ci`
+- Build command: `npm run build`
+- Output directory: `dist`
+- Production branch: keep the current configured production branch. Do not change it to `development` unless intentionally changing the production release workflow.
+
+The repository already contains `vercel.json` with a single-page-app rewrite to `/index.html`; do not add another competing rewrite.
+
+### Vercel environment variables
+
+The frontend reads exactly these two variables from `import.meta.env`:
+
+| Name | Value | Vercel type | Targets |
+| --- | --- | --- | --- |
+| `VITE_SUPABASE_URL` | `https://jmpegqihlrmcijppyrax.supabase.co` | Config | Production, Preview, Development |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | The project's active `sb_publishable_...` key (see `.env.example`) | Config | Production, Preview, Development |
+
+These are public browser configuration values. The `VITE_` prefix deliberately exposes them in built JavaScript, so never put a private key in a `VITE_` variable. The publishable key is safe for browser use because authorization is enforced by RLS.
+
+Do **not** add these as Vercel environment variables:
+- Google OAuth Client Secret — configure it in Supabase Auth → Google.
+- Supabase Secret Key / legacy service-role key — server-side privileged credential; never expose it to the browser. The account-deletion Edge Function uses Supabase's server-side function environment.
+- OpenAI, Gemini, Groq or other inference API keys — FinPilot's assistant does not use a hosted inference API.
+
+For local development, copy `.env.example` to `.env.local`; keep `.env.local` out of Git. Vite must be restarted after changing local environment values.
+
+### Verification checklist
+
+1. Confirm Email is enabled under Supabase Authentication → Providers.
+2. Confirm Google is enabled and the Client ID/Secret are saved in the Google provider settings.
+3. Confirm the Supabase Site URL and all required Redirect URLs above.
+4. Confirm both public Vite variables exist in the Vercel project for Production, Preview and Development.
+5. Test email sign-up, email confirmation, Google sign-in, password reset and sign-out on the hosted site and local `http://localhost:5173`.
+6. After changing Vercel variables, create a new deployment for the affected environment; existing deployments keep their old build-time values.
+7. Keep the personal-data RLS policies and private receipt Storage policies enabled. Do not disable RLS to troubleshoot login or deployment.
