@@ -91,3 +91,34 @@ test("requires an explicitly entered available balance and never substitutes rec
   }, "2027-01-02");
   assert.equal(plan.status, "needs_balance");
 });
+
+test("uses a confirmed bill-payment link even when transaction text differs", () => {
+  const payment = {
+    id: "00000000-0000-4000-8000-000000000099",
+    type: "expense",
+    amountMinor: 50_000,
+    currency: "INR",
+    description: "Monthly autopay",
+    category: "Other",
+    date: "2027-01-02",
+    paymentMethod: "upi",
+    source: "manual",
+    verificationStatus: "user_entered",
+    hasReceipt: false,
+  };
+  const linkedSubscription = {
+    ...subscription,
+    history: [{
+      id: "paid-1",
+      date: payment.date,
+      billedMinor: payment.amountMinor,
+      status: "paid",
+      transactionId: payment.id,
+    }],
+  };
+  const plan = calculatePurchaseAffordability(
+    "PS5", 1_500_000, [payment], [linkedSubscription], [], [], profile, "2027-01-02",
+  );
+  assert.equal(plan.fixedCommitmentsBeforeSalaryMinor, 0);
+  assert.equal(plan.firstDateBelowReserve, null);
+});
