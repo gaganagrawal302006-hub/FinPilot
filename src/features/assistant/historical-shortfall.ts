@@ -21,12 +21,16 @@ function possibleCounterparty(transaction: Transaction): string | null {
   return null;
 }
 
+export function isShortfallQuestion(question: string): boolean {
+  return SHORTFALL_INTENT.test(question);
+}
+
 export function findShortfallMatch(
   question: string,
   transactions: readonly Transaction[],
   today: string,
 ): ShortfallMatch | null {
-  if (!SHORTFALL_INTENT.test(question)) return null;
+  if (!isShortfallQuestion(question)) return null;
   const amountMatch = question.match(AMOUNT);
   const amount = (amountMatch?.[1] ?? amountMatch?.[2])?.replace(/,/g, "");
   const shortfallMinor = amount ? Math.round(Number(amount) * 100) : null;
