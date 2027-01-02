@@ -66,7 +66,9 @@ function amountFromNeedText(text: string): number | null {
 export function detectUrgentCashDeadline(text: string): { days: number | null; label: string | null } {
   if (/\b(?:today|right now|immediately|asap|abhi|aaj)\b|आज|अभी|तुरंत/i.test(text)) return { days: 0, label: "today" };
   if (/\b(?:tomorrow|by tomorrow|kal)\b|कल/i.test(text)) return { days: 1, label: "tomorrow" };
-  const numeric = text.match(/\b(?:in|within|after)\s+(\d{1,2})\s+days?\b/i);
+  if (/\b(?:day after tomorrow|parso)\b|परसों/i.test(text)) return { days: 2, label: "day after tomorrow" };
+  const numeric = text.match(/\b(?:in|within|after)\s+(\d{1,2})\s+days?\b/i)
+    ?? text.match(/\b(\d{1,2})\s*(?:din|dino)\s*(?:me|mein|ke andar)\b/i);
   if (numeric?.[1]) {
     const days = Number(numeric[1]);
     return { days, label: "within " + days + (days === 1 ? " day" : " days") };
