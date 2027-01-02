@@ -291,7 +291,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const urgentNeedIntent=isPersonal?detectUrgentCashNeed(prompt):null;
    const urgentStageReply=Boolean(pendingUrgent && (
     pendingUrgent.stage==="classify_transfer" && classifyPersonTransferPurpose(prompt)!=="unknown"
-    || pendingUrgent.stage==="loan_direction" && /\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|money came in|money went out|paise aaye|paise diye|udhaar? diya|udhaar? liya|maine diya|maine liya)\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए)/i.test(prompt)
+    || pendingUrgent.stage==="loan_direction" && /\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|money came in|money went out|paise aaye|paise diye|udh(?:a)?ar diya|udh(?:a)?ar liya|maine diya|maine liya)\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए)/i.test(prompt)
     || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\b/i.test(prompt.trim())
     || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
     || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
@@ -331,8 +331,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     : null;
    const parsed=isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
-   const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budhaar?\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
-    :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budhaar?\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
+   const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budh(?:a)?ar\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
+    :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budh(?:a)?ar\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
     :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
     :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
     :/\b(?:purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid)\b|(?:खरीद|पेमेंट|भुगतान)/i.test(prompt)?"purchase or payment"
@@ -455,7 +455,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       }
      }
     }else if(pendingUrgent?.stage==="loan_direction"&&pendingUrgent.transfer){
-     if(/\b(?:i lent|i gave|i sent|maine diya|maine bheja|usko diya|unko diya|udhaar? diya|vishal ne mujhse udhaar liya)\b|(?:मैंने दिया|मैंने भेजा|उसने मुझसे उधार लिया)/i.test(prompt)){
+     if(/\b(?:i lent|i gave|i sent|maine diya|maine bheja|usko diya|unko diya|udh(?:a)?ar diya|vishal ne mujhse udhaar liya)\b|(?:मैंने दिया|मैंने भेजा|उसने मुझसे उधार लिया)/i.test(prompt)){
       pendingUrgent.stage="classify_transfer";
       answer=language==="hi"?"ठीक है, पैसा आपकी तरफ से गया था। क्या यह उधार था जो वापस मिलेगा, या खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Okay, the money went out from you. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
      }else{
