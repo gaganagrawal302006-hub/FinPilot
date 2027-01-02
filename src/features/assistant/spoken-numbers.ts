@@ -20,7 +20,7 @@ const NUMBER_WORDS: Record<string, number> = {
 
 const NUMBER_TOKEN_PATTERN = Object.keys(NUMBER_WORDS)
   .sort((a, b) => b.length - a.length)
-  .map((word) => word.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&"))
+  .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
 const NUMBER_SEQUENCE = "(?:" + NUMBER_TOKEN_PATTERN + ")(?:[\\s-]+(?:(?:and|aur|और)[\\s-]+)?(?:" + NUMBER_TOKEN_PATTERN + "))*";
 

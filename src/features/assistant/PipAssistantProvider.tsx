@@ -115,7 +115,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
  const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
- const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
+ const [voiceLanguage,setVoiceLanguageState]=useState<PipLanguage>("en");
+ const setVoiceLanguage=(language:PipLanguage)=>{
+  setVoiceLanguageState(language);
+  setLocalSpeechStatus("checking");
+ };
  const [localSpeechStatus,setLocalSpeechStatus]=useState<SpeechPackStatus>("checking");
  const [isListening,setIsListening]=useState(false);
  const [isSpeaking,setIsSpeaking]=useState(false);
@@ -146,12 +150,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  useEffect(()=>{
   const voiceWindow=window as PipSpeechWindow;
   const Recognition=voiceWindow.SpeechRecognition??voiceWindow.webkitSpeechRecognition;
-  if(!Recognition||typeof Recognition.available!=="function"){
-   setLocalSpeechStatus("unsupported");
-   return undefined;
-  }
+  if(!Recognition||typeof Recognition.available!=="function")return undefined;
   let active=true;
-  setLocalSpeechStatus("checking");
   void Recognition.available({langs:[getLocalSpeechRecognitionLocale(voiceLanguage)],processLocally:true})
    .then((status)=>{if(active)setLocalSpeechStatus(status);})
    .catch(()=>{if(active)setLocalSpeechStatus("error");});
