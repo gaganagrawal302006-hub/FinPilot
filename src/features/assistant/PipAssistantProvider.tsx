@@ -525,7 +525,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        await updateFinancialProfile(updatedProfile);
        pendingUrgentCashNeedRef.current=pendingUrgent;
        finishUrgentPlan(pendingUrgent,updatedProfile);
-      }catch(cause){
+      }catch{
        answer=language==="hi"?"मैं आज का बैलेंस सेव नहीं कर पाया। Settings → Money planning में इसे अपडेट करें, या फिर से बताएं।":"I couldn't save today's available-balance snapshot. Please update it in Settings → Money planning and retry.";
        source="Urgent cash · balance update failed";
        pendingUrgentCashNeedRef.current=pendingUrgent;
