@@ -374,7 +374,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
 
   const updateProfile = useCallback(async (fullName: string) => {
     if (!user) throw new Error("Sign in to update your profile.");
-    const cleanName = fullName.trim().replace(/\\s+/g, " ");
+    const cleanName = fullName.trim().replace(/\s+/g, " ");
     if (!cleanName || cleanName.length > 60) throw new Error("Enter a name between 1 and 60 characters.");
     const { error } = await supabase.auth.updateUser({ data: { full_name: cleanName } });
     if (error) throw error;
