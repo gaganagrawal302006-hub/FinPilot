@@ -23,7 +23,7 @@ test("Pip gives reviewable category budget limits from three months of recorded 
   const result = runMoneyAgentTool("budget_monitor", snapshot);
   assert.ok(result.some((line) => line.includes("Groceries")));
   assert.ok(result.some((line) => line.includes("600") && line.includes("starting limit")));
-  assert.match(buildFallbackMoneyAnswer("Help me plan a monthly budget", snapshot), /three complete months/i);
+  assert.match(buildFallbackMoneyAnswer("Help me plan a monthly budget", snapshot), /3 complete months/i);
 });
 
 test("Pip can explain an early budget estimate from only one week of data", () => {
