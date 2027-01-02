@@ -254,26 +254,33 @@ export function calculatePurchaseAffordability(
   };
 }
 export function parsePurchasePrice(text: string): number | null {
-  const currency = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?/i);
-  const suffix = text.match(/([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs|rs\.?|rupees?)\b/i);
-  const bare = text.trim().match(/^[₹\s]*([\d,]+(?:\.\d{1,2})?)[\s₹]*$/);
-  const match = currency ?? suffix ?? bare;
+  const currency = text.match(/(?:₹|rs\\.?|inr)\\s*([\\d,]+(?:\\.\\d{1,2})?)\\s*(k|thousand|lakh|lac|lakhs|lacs)?/i);
+  const suffix = text.match(/([\\d,]+(?:\\.\\d{1,2})?)\\s*(k|thousand|lakh|lac|lakhs|lacs|rs\\.?|rupees?)\\b/i);
+  const labelled = text.match(/\\b(?:for|at|costs?|priced at|price is|worth)\\s*(?:₹\\s*)?([\\d,]+(?:\\.\\d{1,2})?)\\b/i);
+  const bare = text.trim().match(/^[₹\\s]*([\\d,]+(?:\\.\\d{1,2})?)[\\s₹]*$/);
+  const match = currency ?? suffix ?? labelled ?? bare;
   if (!match) return null;
   const number = Number(match[1].replace(/,/g, ""));
   if (!Number.isFinite(number) || number <= 0) return null;
   const unit = (match[2] ?? "").toLowerCase();
-  const multiplier = ["k", "thousand"].includes(unit) ? 1000 : ["lakh", "lac", "lakhs", "lacs"].includes(unit) ? 100000 : 1;
+  const multiplier = ["k", "thousand"].includes(unit) ? 1000
+    : ["lakh", "lac", "lakhs", "lacs"].includes(unit) ? 100000 : 1;
   return parseRupeesToPaise(String(number * multiplier));
 }
 export function detectFuturePurchaseIdea(text: string): { item: string; amountMinor: number | null } | null {
-  const intent = /\b(?:thinking about buying|thinking of buying|thinking to buy|going to buy|about to buy|want to buy|planning to buy|plan to buy|considering buying|should i buy|can i buy|thinking of getting|want to get|planning to get|purchase a|buy a|buy the|get a)\b|(?:खरीदने का सोच|खरीदने की सोच|लेने का सोच|लेने की सोच|खरीदना चाहता|खरीदना चाहती|लूँ क्या|लूं क्या)/i;
+  const intent = /\\b(?:thinking about buying|thinking of buying|thinking to buy|going to buy|about to buy|want to buy|planning to buy|plan to buy|considering buying|should i buy|can i buy|thinking of getting|want to get|planning to get|purchase a|buy a|buy the|get a)\\b|(?:खरीदने का सोच|खरीदने की सोच|लेने का सोच|लेने की सोच|खरीदना चाहता|खरीदना चाहती|लूँ क्या|लूं क्या)/i;
   const hinglish = /(?:soch rha|soch rahi|soch raha|soch rahe).{0,30}(?:lene|lena|kharid|buy)|(?:lene|lena|kharidne).{0,30}(?:soch rha|soch rahi|soch raha|soch rahe)/i;
   if (!intent.test(text) && !hinglish.test(text)) return null;
   const amountMinor = parsePurchasePrice(text);
-  const item = text.replace(intent, " ")
-    .replace(/[₹]/g, " ").replace(/\b(?:for|at|around|about|price|costing|costs?|worth|rs\.?|inr|rupees?|ka|ki|ke|lene|lena|kharidne|kharidna|soch|raha|rahi|rahe|rha|hu|hoon|hun|hai|hain|main|mein|mai|i|am|a|the|buying|buy|get|thinking|about)\b/gi, " ").replace(/(?:मैं|हूँ|हूं|है|हैं|रहा|रही|रहे|का|की|के|लेने|खरीदने|खरीदना|सोच)/g, " ")
-    .replace(/[\d,]+(?:\.\d+)?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?/gi, " ").replace(/\s+/g, " ")
-    .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "").trim();
+  const item = text
+    .replace(intent, " ")
+    .replace(/(?:₹|rs\\.?|inr)\\s*[\\d,]+(?:\\.\\d{1,2})?\\s*(?:k|thousand|lakh|lac|lakhs|lacs)?/gi, " ")
+    .replace(/\\b[\\d,]+(?:\\.\\d{1,2})?\\s*(?:k|thousand|lakh|lac|lakhs|lacs|rs\\.?|rupees?)\\b/gi, " ")
+    .replace(/\\b(?:for|at|around|about|price|costing|costs?|worth|priced|i['’]?m|i am|i|am|a|the|my|buying|buy|get|thinking|to|going|about|soch|raha|rahi|rahe|rha|rhi|hu|hoon|hun|lene|lena|kharidne|kharidna|ka|ki|ke|main|mein|mai)\\b/gi, " ")
+    .replace(/(?:मैं|हूँ|हूं|है|हैं|रहा|रही|रहे|का|की|के|लेने|खरीदने|खरीदना|सोच)/g, " ")
+    .replace(/[?!.:,;₹]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
   return { item: item.slice(0, 60) || "this purchase", amountMinor };
 }
 export function buildPurchasePlanReply(plan: PurchaseAffordabilityPlan, language: "en" | "hi" = "en"): string {
