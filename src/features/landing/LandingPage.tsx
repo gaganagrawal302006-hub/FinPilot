@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
   CalendarClock,
   CheckCircle2,
   Coins,
@@ -16,6 +18,7 @@ import {
 } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { BrandMark } from "../../components/ui/BrandMark";
+import { QuickEntryModal } from "../../components/transactions/QuickEntryModal";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
@@ -71,7 +74,7 @@ const CASH_EXAMPLES = [
 ];
 
 export function LandingPage() {
-  const { user, preferences, toggleTheme } = useFinPilot();
+  const { user, preferences, toggleTheme, openQuickAdd } = useFinPilot();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -302,6 +305,47 @@ export function LandingPage() {
                 >
                   See how it works
                 </a>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1" aria-label="Quick money actions">
+                <span className="w-full text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">Quick actions</span>
+                {user ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openQuickAdd("income")}
+                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--success)]/30 bg-[var(--success-soft)] px-3.5 text-sm font-semibold text-[var(--success)] transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--success)]/40"
+                    >
+                      <ArrowDownLeft className="h-4 w-4" />
+                      Add money received
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openQuickAdd("expense")}
+                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3.5 text-sm font-semibold text-[var(--danger)] transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)]/40"
+                    >
+                      <ArrowUpRight className="h-4 w-4" />
+                      Add expense
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to="/signup"
+                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--success)]/30 bg-[var(--success-soft)] px-3.5 text-sm font-semibold text-[var(--success)] transition-colors hover:brightness-95"
+                    >
+                      <ArrowDownLeft className="h-4 w-4" />
+                      Add money received
+                    </Link>
+                    <Link
+                      to="/signup"
+                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3.5 text-sm font-semibold text-[var(--danger)] transition-colors hover:brightness-95"
+                    >
+                      <ArrowUpRight className="h-4 w-4" />
+                      Add expense
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
 
@@ -552,6 +596,7 @@ export function LandingPage() {
           </div>
         </div>
       </footer>
+      {user ? <QuickEntryModal /> : null}
     </div>
   );
 }
