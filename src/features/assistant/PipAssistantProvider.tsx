@@ -918,8 +918,12 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     : source==="Transaction details"||source==="Finance action details"||source==="Sign-in required" ? "thinking"
     : getMascotActionForTool(tool);
    triggerMascotAction(finalMascotAction);
-   actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);
-   if(inputMode==="voice")await speakReply(answer,language,prompt);
+   if(inputMode==="voice"){
+    if(actionTimerRef.current!==null){window.clearTimeout(actionTimerRef.current);actionTimerRef.current=null;}
+    await speakReply(answer,language,prompt);
+   }else{
+    actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);
+   }
    const next=[tool,...recentTopics.filter(topic=>topic!==tool)].slice(0,5);
    setRecentTopics(next);
    try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Only non-sensitive topic labels are stored. */}
@@ -949,6 +953,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    completed=true;
    if(speechResolveRef.current===finish)speechResolveRef.current=null;
    setIsSpeaking(false);
+   triggerMascotAction("idle");
    resolve();
   };
   speechResolveRef.current=finish;
