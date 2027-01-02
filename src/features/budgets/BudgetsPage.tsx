@@ -122,7 +122,7 @@ export function BudgetsPage() {
     }
   };
 
-  const useBudgetSuggestion = (suggestion: typeof moneySnapshot.budgetSuggestions[number]) => {
+  const applyBudgetSuggestion = (suggestion: typeof moneySnapshot.budgetSuggestions[number]) => {
     setEditingBudget(null);
     setCategory(suggestion.category);
     setAmountText(formatPaiseForInput(suggestion.suggestedLimitMinor));
@@ -240,7 +240,7 @@ export function BudgetsPage() {
                     Suggested starting limit: {formatMoney(suggestion.suggestedLimitMinor)}
                   </p>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => useBudgetSuggestion(suggestion)}>
+                <Button size="sm" variant="secondary" onClick={() => applyBudgetSuggestion(suggestion)}>
                   Use suggestion
                 </Button>
               </div>
