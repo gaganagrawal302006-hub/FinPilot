@@ -228,7 +228,7 @@ export function SettingsPage() {
       {modelInstalled
         ? <Button variant="danger" size="sm" onClick={() => void handleDeleteLocalModel()}><Trash2 size={15}/>Delete</Button>
         : modelStatus !== "unsupported"
-          ? <Button size="sm" onClick={startLocalModel}><Sparkles size={15}/>Download</Button>
+          ? <Button size="sm" onClick={() => startLocalModel()}><Sparkles size={15}/>Download</Button>
           : null}
       {modelStatus === "ready" ? <p className="text-xs text-[var(--success)]">The optional AI model is downloaded and ready in this browser.</p> : null}
       {modelStatus === "unsupported" ? <p className="text-xs text-[var(--text-muted)]">This browser cannot run the optional model. Pip's instant money help still works normally.</p> : null}
