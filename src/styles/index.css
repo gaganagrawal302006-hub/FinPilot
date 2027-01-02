@@ -683,9 +683,15 @@
 .fp-pip-mascot-stage[data-action="celebrating"] .fp-pip-gold-coin { animation: fp-pip-coin-toss .9s ease-in-out 1; }
 
 .fp-pip-chat-panel { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
-.fp-pip-chat-panel--home { height: min(900px, 88vh); min-height: 620px; max-height: 900px; flex: 0 1 auto; }
+.fp-pip-chat-panel--home { height: min(900px, 90vh); min-height: 620px; max-height: 900px; flex: 0 1 auto; }
 .fp-pip-chat-panel--drawer { height: min(82vh, 800px); }
 .fp-pip-messages { min-height: 0; max-height: 100%; flex: 1 1 0%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+@media (min-width: 1024px) {
+  .fp-pip-chat-panel--home { min-height: 700px; }
+  .fp-pip-messages--home { min-height: 320px; }
+}
+
 
 
 
