@@ -111,7 +111,6 @@ function inferCategory(text: string): string {
 
 export function parseFinancialDocumentText(rawText: string): ParsedFinancialDocument {
   const text = rawText.replace(/\r/g, "\n").replace(/[ \t]+/g, " ").slice(0, 30_000);
-  const lower = text.toLowerCase();
   const paymentProof = /\b(?:phonepe|google\s*pay|gpay|paytm|upi|utr|rrn|transaction\s+id|payment\s+successful|paid\s+to|sent\s+to|received\s+from|transfer)\b/i.test(text);
   const purchaseReceipt = /\b(?:tax\s+invoice|invoice\s*(?:no|number|#)|receipt|bill\s*(?:no|number|#)|gstin|grand\s+total|items?\s+total)\b/i.test(text);
   const documentKind: FinancialDocumentKind = purchaseReceipt && !/\b(?:phonepe|google\s*pay|gpay|paytm|transaction\s+id|utr|rrn)\b/i.test(text)
