@@ -11,6 +11,7 @@ import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, typ
 import { parseConversationalTransaction, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
+import { getPipSpeechDelivery } from "./speech-emotion";
 
 type BrowserSpeechRecognition = {
  lang:string; continuous:boolean; interimResults:boolean; maxAlternatives:number; processLocally?:boolean;
@@ -261,7 +262,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
   const locale=getSpeechRecognitionLocale(language);
+  const delivery=getPipSpeechDelivery(text);
   utterance.lang=locale;
+  utterance.pitch=delivery.pitch;
+  utterance.rate=delivery.rate;
   const voices=window.speechSynthesis.getVoices();
   const selected=voices.find((voice)=>voice.lang.toLowerCase()===locale.toLowerCase())
    ??voices.find((voice)=>voice.lang.toLowerCase().startsWith(language==="hi"?"hi":"en"));
