@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parsePipFinanceAction } from "../src/features/assistant/finance-actions.ts";
+import { findTransactionTarget, parsePipFinanceAction } from "../src/features/assistant/finance-actions.ts";
 
 test("parses an explicit spending budget command", () => {
   const result = parsePipFinanceAction("Set my Groceries budget to ₹5,000 this month", "2027-01-02", "2027-01");
@@ -53,3 +53,37 @@ test("allows the user to cancel an incomplete finance action", () => {
   assert.equal(first.kind, "pending");
   assert.equal(parsePipFinanceAction("cancel", "2027-01-02", "2027-01", first.draft).kind, "cancelled");
 });
+
+
+test("parses an explicit transaction amount correction", () => {
+  const result = parsePipFinanceAction("Update my tea expense to ₹50", "2027-01-02", "2027-01");
+  assert.equal(result.kind, "ready");
+  assert.equal(result.draft.kind, "transaction");
+  assert.equal(result.draft.operation, "update");
+  assert.equal(result.draft.targetName, "tea");
+  assert.equal(result.draft.amountMinor, 5000);
+});
+
+test("updates a transaction category only when the user explicitly asks", () => {
+  const result = parsePipFinanceAction("Change the category of my tea expense to Groceries", "2027-01-02", "2027-01");
+  assert.equal(result.kind, "ready");
+  assert.equal(result.draft.targetName, "tea");
+  assert.equal(result.draft.category, "Groceries");
+  assert.equal(result.draft.amountMinor, undefined);
+});
+
+test("does not guess which repeated transaction to update", () => {
+  const base = {
+    type: "expense", amountMinor: 5000, currency: "INR", description: "Tea stall",
+    merchant: "Tea stall", category: "Food and drinks", paymentMethod: "cash",
+    source: "manual", verificationStatus: "user_entered", hasReceipt: false,
+  };
+  const transactions = [
+    { ...base, id: "tea-1", date: "2027-01-01" },
+    { ...base, id: "tea-2", date: "2027-01-02" },
+  ];
+  const draft = { kind: "transaction", operation: "update", monthKey: "2027-01", targetName: "tea" };
+  assert.equal(findTransactionTarget(draft, transactions), null);
+  assert.equal(findTransactionTarget({ ...draft, recordDate: "2027-01-02" }, transactions)?.id, "tea-2");
+});
+
