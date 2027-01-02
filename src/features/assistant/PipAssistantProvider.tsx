@@ -231,7 +231,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    if(financeActionResult.kind==="not-action" && pendingFinanceActionRef.current){
     pendingFinanceActionRef.current=null;
    }
-   if(isPersonal && couldBeCompletedTransaction(prompt) && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
+   const loanRepaymentIntent=isPersonal?parseLoanRepaymentIntent(prompt,getTodayIsoDate()):null;
+   const matchedRepaymentLoans=loanRepaymentIntent?findOpenLoansForRecipient(transactions,loanRepaymentIntent.recipient):[];
+   const isLoanRepayment=Boolean(loanRepaymentIntent);
+   if(isPersonal && couldBeCompletedTransaction(prompt) && !isLoanRepayment && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await callHostedMoneyCoach("interpret",prompt);
      modelIntent=validateModelIntent(rawIntent,prompt);
@@ -242,10 +245,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }
    if(version!==requestVersionRef.current)return;
    const transactionPrompt=modelIntent?.normalizedText??prompt;
-   const batch=!isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
+   const batch=!isLoanRepayment && !isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
     ? parseConversationalTransactionBatch(transactionPrompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
     : null;
-   const parsed=isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const parsed=isLoanRepayment || isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
    const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budh(?:a)?ar\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
     :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budh(?:a)?ar\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
@@ -290,7 +293,27 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     triggerMascotAction("reviewing");
    };
 
-   if(isMerchantFollowUp&&savedVehicleContext&&merchantFollowUp){
+   if(isLoanRepayment && loanRepaymentIntent){
+    if(!user||!isPersonal){
+     answer="Sign in to match this repayment to your private loan records.";source="Sign-in required";
+    }else if(matchedRepaymentLoans.length===0){
+     answer="I couldn’t find an outstanding loan recorded for "+loanRepaymentIntent.recipient+". I haven’t saved this as income because it may be a loan repayment. Check the recipient or record the original loan first.";source="Loan repayment match";
+    }else if(matchedRepaymentLoans.length>1){
+     answer="I found multiple outstanding loans to "+loanRepaymentIntent.recipient+". Which one is this ₹"+(loanRepaymentIntent.amountMinor/100).toLocaleString("en-IN")+" repayment for? Please mention the original loan date or amount.";source="Loan repayment clarification";
+    }else{
+     const loan=matchedRepaymentLoans[0]!;
+     const outstanding=getLoanOutstandingMinor(loan,transactions);
+     if(loanRepaymentIntent.amountMinor>outstanding){
+      answer="The outstanding amount for "+loan.loanRecipient+" is ₹"+(outstanding/100).toLocaleString("en-IN")+", but you mentioned a repayment of ₹"+(loanRepaymentIntent.amountMinor/100).toLocaleString("en-IN")+". Is there another loan, or is the repayment amount different? I haven’t saved it yet.";source="Loan repayment amount check";
+     }else{
+      const saved=await addTransaction({type:"income",amountMinor:loanRepaymentIntent.amountMinor,currency:"INR",description:"Loan repayment from "+(loan.loanRecipient??loanRepaymentIntent.recipient),category:"Loan repayments",date:loanRepaymentIntent.date,paymentMethod:"other",source:"manual",verificationStatus:"user_entered",hasReceipt:false,relatedLoanTransactionId:loan.id,note:"Linked repayment for loan dated "+loan.date+"."});
+      const remaining=getLoanOutstandingMinor(loan,[...transactions,saved]);
+      setActiveMonth(saved.date.slice(0,7));setMemoryRevision((revision)=>revision+1);
+      answer="Matched this to your loan given to "+(loan.loanRecipient??loanRepaymentIntent.recipient)+" on "+loan.date+". Recorded the ₹"+(saved.amountMinor/100).toLocaleString("en-IN")+" repayment. Outstanding balance: ₹"+(remaining/100).toLocaleString("en-IN")+". The original loan entry remains unchanged.";
+      source="Loan repayment recorded";
+     }
+    }
+   }else if(isMerchantFollowUp&&savedVehicleContext&&merchantFollowUp){
     const noteLines=(savedVehicleContext.note??"").split("\n").filter((line)=>!/^Seller:/i.test(line.trim()));
     noteLines.push("Seller: "+merchantFollowUp);
     await updateTransaction(savedVehicleContext.id,{merchant:merchantFollowUp,note:noteLines.filter(Boolean).join("\n")});
