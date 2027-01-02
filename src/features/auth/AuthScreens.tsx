@@ -81,7 +81,7 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
         : "";
       if (mode === "login" && ["user_not_found", "email_not_found"].includes(authCode)) {
         navigate("/signup", { replace: true, state: { email: email.trim() } });
-      } else if (mode === "login" && /email[\\s_-]*not[\\s_-]*confirmed/i.test(reason)) {
+      } else if (mode === "login" && /email[\s_-]*not[\s_-]*confirmed/i.test(reason)) {
         setConfirmationPending(true);
         setError("Your email address is not verified yet. Open the confirmation email or request a new one below.");
       } else {
