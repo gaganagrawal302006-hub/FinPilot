@@ -13,6 +13,7 @@ export interface MonthlySummary {
   monthKey: string;
   spentMinor: number;
   receivedMinor: number;
+  loanRepaymentsMinor: number;
   cashSpentMinor: number;
   digitalSpentMinor: number;
   budgetTotalMinor: number;
