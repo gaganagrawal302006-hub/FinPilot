@@ -954,18 +954,19 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   setVoiceDisclosure("Connecting to your microphone…");
   void (async()=>{
    try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-    if(!voiceSessionActiveRef.current){stream.getTracks().forEach(track=>track.stop());return;}
     if(typeof window.AudioContext==="undefined")throw new Error("Automatic pause detection is unavailable in this browser. Please use the latest Chrome or Edge.");
     const context=new window.AudioContext();
     audioContextRef.current=context;
     await context.resume();
+    if(!voiceSessionActiveRef.current)return;
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(!voiceSessionActiveRef.current){stream.getTracks().forEach(track=>track.stop());return;}
     const analyser=context.createAnalyser();
     analyser.fftSize=2048;
     context.createMediaStreamSource(stream).connect(analyser);
     mediaStreamRef.current=stream;audioContextRef.current=context;analyserRef.current=analyser;
     setIsListening(true);
-    setVoiceDisclosure("Voice conversation mode is on. Pip transcribes each spoken turn and sends it automatically after about 2 seconds of silence. You can also press Stop voice chat to send the current turn.");
+    setVoiceDisclosure("Your microphone stays active while voice chat is on. Each spoken turn is buffered in your browser and sent to Groq Whisper after about 2 seconds of silence; FinPilot does not save audio files. Press Stop voice chat to send the current turn.");
     const mimeTypes=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].filter(type=>MediaRecorder.isTypeSupported(type));
     const mimeOptions:MediaRecorderOptions|undefined=mimeTypes.length?{mimeType:mimeTypes[0]!}:undefined;
     const audioSamples=new Float32Array(analyser.fftSize);
