@@ -158,16 +158,22 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   if(modelStatus==="loading"||modelStatus==="ready"||modelStatus==="unsupported")return;
   const requestId=++modelStartRequestRef.current;
   workerRef.current?.terminate();workerRef.current=null;setModelStatus("loading");setModelProgress(0);setModelError("");setModelStatusText("Checking your cached model and browser storage…");
+  // Call the persistence API immediately from an explicit Download click, before
+  // any asynchronous cache or GPU checks can consume transient user activation.
+  const storagePromise=options.requestPersistentStorage!==false
+   ?prepareLocalModelStorage()
+   :Promise.resolve(null);
   void (async()=>{
    try{
-    const cachedDtype=await getCachedLocalModelDtype();
-    const dtype=cachedDtype??await getPreferredLocalModelDtype();
+    const [cachedDtype,preferredDtype,storage]=await Promise.all([
+     getCachedLocalModelDtype(),
+     getPreferredLocalModelDtype(),
+     storagePromise
+    ]);
+    const dtype=cachedDtype??preferredDtype;
     if(requestId!==modelStartRequestRef.current)return;
 
-    if(!cachedDtype&&options.requestPersistentStorage!==false){
-     setModelStatusText("Requesting persistent browser storage and checking available space…");
-     const storage=await prepareLocalModelStorage();
-     if(requestId!==modelStartRequestRef.current)return;
+    if(!cachedDtype&&storage){
      const storageMessages:string[]=[];
      if(storage.persistent===true)storageMessages.push("Persistent browser storage is enabled.");
      else if(storage.persistent===false)storageMessages.push("The browser did not grant persistent storage; downloaded files may be evicted automatically.");
