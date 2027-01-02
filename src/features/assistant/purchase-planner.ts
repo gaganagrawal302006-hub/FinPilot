@@ -1,6 +1,8 @@
 import type { Budget, Commitment, SavingsGoal, Transaction } from "../../types/finance";
 import { detectRecurringPayments } from "../../lib/financial-intelligence";
 import { formatMoney, parseRupeesToPaise } from "../../lib/formatters";
+import { expenseCategoryKey, normaliseExpenseCategory } from "../../lib/categories";
+import { normaliseSpokenMoneyAmounts } from "./spoken-numbers";
 
 export interface MoneyPlanningProfile {
   availableBalanceMinor: number | null;
@@ -70,7 +72,7 @@ function median(values: number[]): number {
 }
 function norm(value: string): string { return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
 function paidMatch(tx: Transaction, item: Commitment, due: string): boolean {
-  if (tx.type !== "expense" || tx.category !== item.category || tx.possibleDuplicate) return false;
+  if (tx.type !== "expense" || expenseCategoryKey(tx.category) !== expenseCategoryKey(item.category) || tx.possibleDuplicate) return false;
   const a = day(tx.date), b = day(due);
   if (a === null || b === null || Math.abs(a - b) > 10 * DAY) return false;
   if (Math.abs(tx.amountMinor - item.expectedAmountMinor) > Math.max(2_000, item.expectedAmountMinor * .3)) return false;
@@ -138,7 +140,7 @@ function possibleRecurring(
 ): CashFlowEvent[] {
   const events: CashFlowEvent[] = [];
   for (const candidate of detectRecurringPayments(transactions)) {
-    const known = commitments.some((x) => x.status === "active" && x.category === candidate.category &&
+    const known = commitments.some((x) => x.status === "active" && expenseCategoryKey(x.category) === expenseCategoryKey(candidate.category) &&
       (norm(x.name + " " + (x.merchant ?? "")).includes(norm(candidate.merchant)) || norm(candidate.merchant).includes(norm(x.name))));
     if (known) continue;
     let due = candidate.nextExpectedDate;
@@ -170,14 +172,14 @@ function savingsData(transactions: readonly Transaction[], budgets: readonly Bud
   const d = new Date(Date.parse(month + "-01T00:00:00Z"));
   const months = [1, 2, 3].map((n) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 1)).toISOString().slice(0, 7));
   const opportunities = FLEXIBLE.map((category) => {
-    const average = Math.round(months.reduce((total, key) => total + transactions.filter((x) => x.type === "expense" && x.category === category && x.date.startsWith(key) && !x.possibleDuplicate).reduce((sum, x) => sum + x.amountMinor, 0), 0) / months.length);
+    const average = Math.round(months.reduce((total, key) => total + transactions.filter((x) => x.type === "expense" && expenseCategoryKey(x.category) === expenseCategoryKey(category) && x.date.startsWith(key) && !x.possibleDuplicate).reduce((sum, x) => sum + x.amountMinor, 0), 0) / months.length);
     const percent = ["Shopping", "Entertainment", "Movies & events", "Subscriptions"].includes(category) ? 15 : 10;
     const possibleMonthlySavingMinor = Math.round(average * percent / 100);
     return { category, averageMonthlySpendMinor: average, suggestedCutPercent: percent, possibleMonthlySavingMinor, recommendedMonthlyBudgetMinor: Math.max(0, average - possibleMonthlySavingMinor) };
   }).filter((x) => x.averageMonthlySpendMinor > 0).sort((a, b) => b.possibleMonthlySavingMinor - a.possibleMonthlySavingMinor).slice(0, 4);
   const budgetWarnings = budgets.filter((x) => x.monthKey === month).map((budget) => {
-    const spent = transactions.filter((x) => x.type === "expense" && x.category === budget.category && x.date.startsWith(month) && !x.possibleDuplicate).reduce((sum, x) => sum + x.amountMinor, 0);
-    return { category: budget.category, overByMinor: Math.max(0, spent - budget.limitMinor) };
+    const spent = transactions.filter((x) => x.type === "expense" && expenseCategoryKey(x.category) === expenseCategoryKey(budget.category) && x.date.startsWith(month) && !x.possibleDuplicate).reduce((sum, x) => sum + x.amountMinor, 0);
+    return { category: normaliseExpenseCategory(budget.category), overByMinor: Math.max(0, spent - budget.limitMinor) };
   }).filter((x) => x.overByMinor > 0);
   const goal = goals.find((x) => x.status === "active" && /ps5|playstation|console|game/i.test(x.name));
   return { opportunities, monthly: opportunities.reduce((sum, x) => sum + x.possibleMonthlySavingMinor, 0), budgetWarnings,
@@ -277,15 +279,17 @@ export function calculatePurchaseAffordability(
   };
 }
 export function parsePurchasePrice(text: string): number | null {
-  const currency = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?/i);
-  const suffix = text.match(/([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs|rs\.?|rupees?)\b/i);
-  const labelled = text.match(/\b(?:for|at|costs?|priced at|price is|worth)\s*(?:₹\s*)?([\d,]+(?:\.\d{1,2})?)\b/i);
-  const bare = text.trim().match(/^[₹\s]*([\d,]+(?:\.\d{1,2})?)[\s₹]*$/);
+  const normalized = normaliseSpokenMoneyAmounts(text)
+    .replace(/[०-९]/g, (digit) => String("०१२३४५६७८९".indexOf(digit)))
+    .replace(/\bworld\s+rupees?\b/gi, "rupees");
+  const groupedNumber = "(?:\\d{1,3}(?:[\\s,]\\d{3})+|[\\d,]+(?:\\.\\d{1,2})?)";
+  const currency = normalized.match(new RegExp("(?:₹|rs\\.?|inr|rupees?)\\s*(" + groupedNumber + ")\\s*(k|thousand|lakh|lac|lakhs|lacs)?", "i"));
+  const suffix = normalized.match(new RegExp("(" + groupedNumber + ")\\s*(k|thousand|lakh|lac|lakhs|lacs|rs\\.?|rupees?)\\b", "i"));
+  const labelled = normalized.match(new RegExp("\\b(?:for|at|costs?|priced at|price is|worth)\\s*(?:₹\\s*)?(" + groupedNumber + ")\\b", "i"));
+  const bare = normalized.trim().match(new RegExp("^[₹\\s]*(" + groupedNumber + ")[\\s₹]*$"));
   const match = currency ?? suffix ?? labelled ?? bare;
-  if (!match) return null;
-  const rawAmount = match[1];
-  if (!rawAmount) return null;
-  const number = Number(rawAmount.replace(/,/g, ""));
+  if (!match?.[1]) return null;
+  const number = Number(match[1].replace(/[\s,]/g, ""));
   if (!Number.isFinite(number) || number <= 0) return null;
   const unit = (match[2] ?? "").toLowerCase();
   const multiplier = ["k", "thousand"].includes(unit) ? 1000

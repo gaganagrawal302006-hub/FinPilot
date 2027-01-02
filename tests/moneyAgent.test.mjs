@@ -77,6 +77,22 @@ test("calculates actual plus upcoming budget commitments", () => {
   assert.equal(snapshot.budgets[0]?.remainingAfterCommitmentsMinor, 500000);
 });
 
+test("merges legacy Food & Dining records into the canonical Food and drinks category", () => {
+  const snapshot = buildMoneyAgentSnapshot([
+    moneyTransaction("food-legacy", "2027-01-04", 5000, "Food & Dining", "Cafe"),
+    moneyTransaction("food-current", "2027-01-05", 7000, "Food and drinks", "Coffee"),
+    moneyTransaction("food-last", "2026-12-04", 3000, "Food & Dining", "Cafe"),
+  ], [], [
+    { id: "food-budget", category: "Food and drinks", limitMinor: 10000, monthKey: "2027-01" },
+  ], [], "2027-01");
+
+  assert.equal(snapshot.categories.filter((item) => item.name === "Food and drinks").length, 1);
+  assert.equal(snapshot.categories.find((item) => item.name === "Food and drinks")?.spentMinor, 12000);
+  assert.equal(snapshot.categories.find((item) => item.name === "Food and drinks")?.previousSpentMinor, 3000);
+  assert.equal(snapshot.budgets[0]?.spentMinor, 12000);
+  assert.equal(snapshot.budgets[0]?.remainingMinor, -2000);
+});
+
 test("does not add a scheduled bill twice after a matching payment is recorded", () => {
   const snapshot = buildMoneyAgentSnapshot(
     [moneyTransaction("rent-paid", "2027-01-10", 1000000, "Housing", "Landlord Rent")],

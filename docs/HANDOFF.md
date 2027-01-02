@@ -33,10 +33,12 @@
 ## Zero-API FinPilot Money Agent
 
 - `src/lib/money-agent.ts` contains deterministic finance tools and verified facts.
-- `src/workers/money-agent.worker.ts` runs Qwen 2.5 0.5B Instruct in the browser using Transformers.js, 4-bit quantization and WebGPU.
-- Model files are fetched from Hugging Face on first use and cached in the browser.
+- `src/workers/money-agent.worker.ts` runs Qwen 2.5 0.5B Instruct locally in the browser using Transformers.js and 4-bit quantization.
+- Pip probes for a usable WebGPU adapter and device before selecting GPU inference; the existence of `navigator.gpu` alone is not treated as proof of support.
+- Compatible devices use WebGPU (Q4F16 only when `shader-f16` is supported). Devices without a usable adapter use the default CPU/WASM runtime with Q4 weights. If WebGPU initialization fails inside the worker, it retries through CPU/WASM automatically.
+- Model files are fetched from Hugging Face on first use and cached in the browser. CPU/WASM inference can be significantly slower and still requires the optional model download.
 - The question and finance summary are passed to the local worker only; there is no OpenAI, Gemini, Groq or hosted inference API call.
-- Devices without WebGPU can still use verified deterministic insights.
+- If the optional model cannot run even through CPU/WASM, verified deterministic finance insights remain available.
 - The local model explains figures; it does not calculate financial arithmetic. The verified facts panel is authoritative.
 - No provider API key or AI Edge Function secret is required.
 
@@ -163,3 +165,13 @@ npm run build
 - The large homepage Pip, chat avatar and floating companion share the same action-driven facial expressions. SVG gradient IDs are unique per instance; expression changes and motion use CSS/SVG only, without a video, canvas, animation library or external asset.
 - Validation to complete: unit tests for generic product purchases, Hindi number amounts, transcript-script conversions, finance clarification, typecheck, lint and production build. Browser/device QA is still required for actual microphone, language-pack install, Hindi/English pronunciation and small-screen mascot animation.
 
+## January 2, 2027 — urgent cash planning and improved Pip speech
+
+- Pip recognises urgent cash needs such as "I need 5k urgently" and common Roman-Hindi/Hinglish variants. If the amount or deadline is missing, it asks for that detail instead of inventing one.
+- Before planning, Pip checks for a recent unclassified person-to-person UPI outflow and asks whether it was a purchase/payment, money lent, money borrowed, gift or own-account transfer. Ambiguous loan direction is clarified against the saved transaction direction. Any confirmed annotation preserves the original amount and date.
+- A repayment promise is treated as possible future money, never cash already available. A repayment is counted only after the user records the money actually received.
+- The urgent-cash planner uses the user's available-balance snapshot, minimum reserve, recorded bills/commitments, salary planning inputs, recent flexible-spending patterns and active savings goals. When the available-balance snapshot is missing or stale, Pip says so rather than substituting income minus expenses.
+- Pip lists active savings goals and asks which, if any, the user wants to consider delaying. Goal tracker balances are not treated as liquid cash, and Pip does not move money or change savings-goal balances.
+- Speech synthesis now uses faster, sentence-sized utterances, waits briefly for browser voices to load, selects a matching English/Hindi voice where available, and changes speech rate/pitch plus mascot action for supportive, thoughtful and urgent replies. The browser speech engine still controls the actual voice quality and expressiveness; no paid or hosted speech API is used.
+- Regression tests cover urgent English/Hinglish wording, deadline detection, loan-direction clarification, earmarked goal balances, faster delivery, speech cleanup and chunking.
+- This work is contained in PR #11 on `feature/ps2-final-completion`. Do not merge or deploy until all GitHub quality checks and manual browser/device QA are complete.

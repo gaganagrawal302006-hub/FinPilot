@@ -1,11 +1,11 @@
 type WorkerRequest =
-  | { type: "initialize"; dtype?: "q4" | "q4f16" }
+  | { type: "initialize"; dtype?: "q4" | "q4f16"; device?: "webgpu" | "wasm" }
   | { type: "generate"; prompt: string }
   | { type: "interpret"; prompt: string };
 
 type WorkerResponse =
   | { type: "progress"; status: string; progress?: number; file?: string }
-  | { type: "ready"; dtype: "q4" | "q4f16" }
+  | { type: "ready"; dtype: "q4" | "q4f16"; device: "webgpu" | "wasm" }
   | { type: "answer"; text: string }
   | { type: "interpretation"; text: string }
   | { type: "error"; message: string };
@@ -25,7 +25,7 @@ interface TransformersModule {
     task: "text-generation",
     model: string,
     options: {
-      device: "webgpu";
+      device?: "webgpu";
       dtype: "q4" | "q4f16";
       progress_callback: (event: { status?: string; progress?: number; file?: string }) => void;
     },
@@ -65,8 +65,12 @@ const SYSTEM_PROMPT = [
 let generator: LocalTextGenerator | null = null;
 let generatorPromise: Promise<LocalTextGenerator> | null = null;
 let generatorDtype: "q4" | "q4f16" = "q4";
+let generatorDevice: "webgpu" | "wasm" = "wasm";
 
-async function initialize(requestedDtype: "q4" | "q4f16" = "q4") {
+async function initialize(
+  requestedDtype: "q4" | "q4f16" = "q4",
+  requestedDevice: "webgpu" | "wasm" = "wasm",
+) {
   if (generator) return generator;
   if (generatorPromise) return generatorPromise;
 
@@ -87,22 +91,55 @@ async function initialize(requestedDtype: "q4" | "q4f16" = "q4") {
     };
 
     let loaded: LocalTextGenerator;
-    let activeDtype = requestedDtype;
-    try {
-      loaded = await module.pipeline("text-generation", MODEL_ID, {
-        device: "webgpu",
-        dtype: requestedDtype,
-        progress_callback: reportProgress,
-      });
-    } catch (error) {
-      if (requestedDtype !== "q4f16") throw error;
+    let activeDtype: "q4" | "q4f16" = requestedDevice === "webgpu" ? requestedDtype : "q4";
+    let activeDevice: "webgpu" | "wasm" = requestedDevice;
+
+    if (requestedDevice === "webgpu") {
+      try {
+        if (requestedDtype === "q4f16") {
+          try {
+            loaded = await module.pipeline("text-generation", MODEL_ID, {
+              device: "webgpu",
+              dtype: "q4f16",
+              progress_callback: reportProgress,
+            });
+          } catch {
+            activeDtype = "q4";
+            scope.postMessage({
+              type: "progress",
+              status: "Q4F16 is not supported on this device. Trying the compatible Q4 GPU model…",
+            });
+            loaded = await module.pipeline("text-generation", MODEL_ID, {
+              device: "webgpu",
+              dtype: "q4",
+              progress_callback: reportProgress,
+            });
+          }
+        } else {
+          loaded = await module.pipeline("text-generation", MODEL_ID, {
+            device: "webgpu",
+            dtype: "q4",
+            progress_callback: reportProgress,
+          });
+        }
+      } catch {
+        activeDevice = "wasm";
+        activeDtype = "q4";
+        scope.postMessage({
+          type: "progress",
+          status: "WebGPU could not start on this device. Switching to the CPU/WASM runtime; this may be slower…",
+        });
+        // Omitting the device option selects Transformers.js default browser WASM runtime.
+        loaded = await module.pipeline("text-generation", MODEL_ID, {
+          dtype: "q4",
+          progress_callback: reportProgress,
+        });
+      }
+    } else {
+      // Q4F16 is intended for compatible WebGPU devices. Use Q4 for WASM.
+      activeDevice = "wasm";
       activeDtype = "q4";
-      scope.postMessage({
-        type: "progress",
-        status: "This device could not initialize Q4F16. Switching to the compatible Q4 model…",
-      });
       loaded = await module.pipeline("text-generation", MODEL_ID, {
-        device: "webgpu",
         dtype: "q4",
         progress_callback: reportProgress,
       });
@@ -110,7 +147,8 @@ async function initialize(requestedDtype: "q4" | "q4f16" = "q4") {
 
     generator = loaded;
     generatorDtype = activeDtype;
-    scope.postMessage({ type: "ready", dtype: generatorDtype });
+    generatorDevice = activeDevice;
+    scope.postMessage({ type: "ready", dtype: generatorDtype, device: generatorDevice });
     return loaded;
   })().catch((error: unknown) => {
     generatorPromise = null;
@@ -119,12 +157,11 @@ async function initialize(requestedDtype: "q4" | "q4f16" = "q4") {
 
   return generatorPromise;
 }
-
 scope.addEventListener("message", async (event) => {
   const request = event.data;
   try {
     if (request.type === "initialize") {
-      await initialize(request.dtype ?? "q4");
+      await initialize(request.dtype ?? "q4", request.device ?? "wasm");
       return;
     }
 

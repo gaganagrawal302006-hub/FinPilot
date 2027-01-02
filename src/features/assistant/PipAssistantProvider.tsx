@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { getTodayIsoDate } from "../../lib/dates";
+import type { Transaction } from "../../types/finance";
 import { formatMoney } from "../../lib/formatters";
 import { buildFallbackMoneyAnswer,buildMoneyAgentPrompt,buildMoneyAgentSnapshot,moneyAgentToolLabel,selectMoneyAgentTool,type MoneyAgentTool } from "../../lib/money-agent";
 import { buildPipSampleSnapshot } from "./pip-sample-data";
@@ -11,10 +12,11 @@ import { detectPipLanguage, getLocalSpeechRecognitionLocale, getSpeechRecognitio
 import { formatVoiceTranscript } from "./speech-script";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
-import { deleteCachedLocalModel, getCachedLocalModelDtype, getPreferredLocalModelDtype, prepareLocalModelStorage } from "./local-model-cache";
+import { deleteCachedLocalModel, getCachedLocalModelDtype, getPreferredLocalModelRuntime, prepareLocalModelStorage } from "./local-model-cache";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
-import { getPipSpeechDelivery } from "./speech-emotion";
+import { getPipSpeechDelivery, splitPipSpeechText } from "./speech-emotion";
+import { buildUrgentCashPlanReply, calculateUrgentCashPlan, classifyPersonTransferPurpose, detectUrgentCashDeadline, detectUrgentCashNeed, type UrgentCashGoalOption } from "./urgent-cash-planner";
 import { findPendingPersonOutflow, findShortfallMatch, getSavingsTargetMinor, isSavingsPlanningRequest, isShortfallQuestion } from "./historical-shortfall";
 import { buildPurchasePlanReply, calculatePurchaseAffordability, detectFuturePurchaseIdea, parsePurchasePrice } from "./purchase-planner";
 
@@ -30,9 +32,23 @@ type BrowserSpeechRecognitionConstructor = {
  install?:(options:{langs:string[];processLocally:boolean})=>Promise<boolean>;
 };
 type PipSpeechWindow = Window & {SpeechRecognition?:BrowserSpeechRecognitionConstructor;webkitSpeechRecognition?:BrowserSpeechRecognitionConstructor};
+type PendingUrgentCashNeed = {
+ amountMinor: number | null;
+ deadlineDays: number | null;
+ stage: "amount" | "classify_transfer" | "loan_direction" | "verify_direction" | "repayment" | "deadline" | "available_balance" | "goal_review";
+ transfer: Transaction | null;
+ goalOptions?: UrgentCashGoalOption[];
+ monthlyPotentialMinor?: number;
+ monthsAtSuggestedSavingsRate?: number | null;
+};
+function requireUrgentAmount(need: PendingUrgentCashNeed): number {
+ if (need.amountMinor === null) throw new Error("The urgent cash amount has not been provided yet.");
+ return need.amountMinor;
+}
+
 type WorkerResponse =
  | {type:"progress";status:string;progress?:number;file?:string}
- | {type:"ready";dtype:"q4"|"q4f16"} | {type:"answer";text:string} | {type:"interpretation";text:string} | {type:"error";message:string};
+ | {type:"ready";dtype:"q4"|"q4f16";device:"webgpu"|"wasm"} | {type:"answer";text:string} | {type:"interpretation";text:string} | {type:"error";message:string};
 const RECENT_TOPICS_KEY="finpilot_ask_ai_recent_topics_v1";
 function loadRecentPipTopics(): MoneyAgentTool[] {
  try {
@@ -97,10 +113,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const [loading,setLoading]=useState(false);
  const [mascotAction,setMascotAction]=useState<MascotAction>("idle");
  const [motionKey,setMotionKey]=useState(0);
- const supportsWebGpu=typeof navigator!=="undefined"&&Boolean((navigator as Navigator&{gpu?:unknown}).gpu);
- const [modelStatus,setModelStatus]=useState<PipModelStatus>(supportsWebGpu?"available":"unsupported");
+ const supportsLocalModel=typeof Worker!=="undefined"&&typeof WebAssembly!=="undefined";
+ const [modelStatus,setModelStatus]=useState<PipModelStatus>(supportsLocalModel?"available":"unsupported");
  const [modelProgress,setModelProgress]=useState(0);
- const [modelStatusText,setModelStatusText]=useState(supportsWebGpu?"Optional: download the free model once for more natural answers. It runs on this device.":"WebGPU is not available here. Verified finance calculations still work privately in this browser.");
+ const [modelStatusText,setModelStatusText]=useState(supportsLocalModel?"Optional: download the free model once for more natural answers. It uses WebGPU when compatible and falls back to local CPU/WASM otherwise.":"This browser cannot run the optional local model. Verified finance calculations still work privately in this browser.");
  const [modelError,setModelError]=useState("");
  const [modelInstalled,setModelInstalled]=useState(false);
  const workerRef=useRef<Worker|null>(null);
@@ -113,8 +129,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingBatchActiveRef=useRef(false);
  const pendingBatchSavedCountRef=useRef(0);
  const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
+ const pendingUrgentCashNeedRef=useRef<PendingUrgentCashNeed|null>(null);
  const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
+ const speechResolveRef=useRef<(()=>void)|null>(null);
  const [voiceLanguage,setVoiceLanguageState]=useState<PipLanguage>("en");
  const setVoiceLanguage=(language:PipLanguage)=>{
   setVoiceLanguageState(language);
@@ -136,9 +154,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[]);
 
  useEffect(()=>{
-  const onVisibilityChange=()=>{if(document.hidden){recognitionRef.current?.abort();recognitionRef.current=null;setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();setIsSpeaking(false);}};
+  const onVisibilityChange=()=>{if(document.hidden){recognitionRef.current?.abort();recognitionRef.current=null;setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();setIsSpeaking(false);}};
   document.addEventListener("visibilitychange",onVisibilityChange);
-  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);recognitionRef.current?.abort();recognitionRef.current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();workerRef.current?.terminate();workerRef.current=null;pendingAnswerRef.current?.reject(new Error("The on-device model was closed."));pendingAnswerRef.current=null;if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
+  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);recognitionRef.current?.abort();recognitionRef.current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();workerRef.current?.terminate();workerRef.current=null;pendingAnswerRef.current?.reject(new Error("The on-device model was closed."));pendingAnswerRef.current=null;if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
  },[]);
 
  useEffect(()=>{
@@ -170,15 +188,21 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    :Promise.resolve(null);
   void (async()=>{
    try{
-    const [cachedDtype,preferredDtype,storage]=await Promise.all([
+    const [cachedDtype,runtime,storage]=await Promise.all([
      getCachedLocalModelDtype(),
-     getPreferredLocalModelDtype(),
+     getPreferredLocalModelRuntime(),
      storagePromise
     ]);
-    const dtype=cachedDtype??preferredDtype;
+    // Q4F16 requires a compatible WebGPU adapter. CPU/WASM always uses Q4.
+    // Reuse a cached Q4 model when possible; never force an incompatible cache dtype.
+    const dtype=runtime.device==="wasm"||cachedDtype==="q4"||runtime.dtype==="q4"?"q4":"q4f16";
+    const hasMatchingCachedDtype=cachedDtype===dtype;
+    const runtimeMessage=runtime.device==="wasm"
+     ?" WebGPU is unavailable here, so the model will run locally through CPU/WASM; responses may be slower."
+     :"";
     if(requestId!==modelStartRequestRef.current)return;
 
-    if(!cachedDtype&&storage){
+    if(!hasMatchingCachedDtype&&storage){
      const storageMessages:string[]=[];
      if(storage.persistent===true)storageMessages.push("Persistent browser storage is enabled.");
      else if(storage.persistent===false)storageMessages.push("The browser did not grant persistent storage; downloaded files may be evicted automatically.");
@@ -189,9 +213,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       const estimatedRequiredBytes=dtype==="q4f16"?500*1024*1024:800*1024*1024;
       if(storage.availableBytes<estimatedRequiredBytes)storageMessages.push("Available space may be insufficient for this model download.");
      }
-     setModelStatusText("Preparing the "+dtype.toUpperCase()+" model… "+storageMessages.join(" "));
+     setModelStatusText("Preparing the "+dtype.toUpperCase()+" model… "+storageMessages.join(" ")+runtimeMessage);
     }else{
-     setModelStatusText(cachedDtype?"Loading your complete cached "+dtype.toUpperCase()+" model…":"Preparing the "+dtype.toUpperCase()+" model…");
+     setModelStatusText((hasMatchingCachedDtype?"Loading your complete cached "+dtype.toUpperCase()+" model…":"Preparing the "+dtype.toUpperCase()+" model…")+runtimeMessage);
     }
 
     if(requestId!==modelStartRequestRef.current)return;
@@ -201,13 +225,17 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      if(message.type==="progress"){setModelStatusText(message.status);if(typeof message.progress==="number")setModelProgress(Math.max(0,Math.min(100,message.progress)));}
      else if(message.type==="ready"){
       setModelStatus("ready");setModelInstalled(true);setModelProgress(100);
-      setModelStatusText(message.dtype==="q4f16"?"Ready. Using the smaller Q4F16 model on this device.":"Ready. Using the compatible Q4 model on this device.");
+      setModelStatusText(message.device==="wasm"
+       ?"Ready. Pip is running locally through CPU/WASM. Responses may be slower on this device."
+       :message.dtype==="q4f16"
+        ?"Ready. Using the smaller Q4F16 model with WebGPU."
+        :"Ready. Using the compatible Q4 model with WebGPU.");
      }
      else if(message.type==="answer"||message.type==="interpretation"){pendingAnswerRef.current?.resolve(message.text);pendingAnswerRef.current=null;}
      else{setModelError(message.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(new Error(message.message));pendingAnswerRef.current=null;}
     };
     worker.onerror=event=>{const error=new Error(event.message||"The on-device model failed to load.");setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(error);pendingAnswerRef.current=null;};
-    worker.postMessage({type:"initialize",dtype});
+    worker.postMessage({type:"initialize",dtype,device:runtime.device});
    }catch(cause){
     const error=cause instanceof Error?cause:new Error("The local model could not prepare.");
     setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not prepare. Verified answers are still available.");
@@ -223,7 +251,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   setModelProgress(0);
   setModelStatusText("Cancelling download and clearing incomplete model files…");
   void (modelInstalled ? Promise.resolve() : deleteCachedLocalModel()).catch(()=>{}).finally(()=>{
-   setModelStatus(supportsWebGpu?"available":"unsupported");
+   setModelStatus(supportsLocalModel?"available":"unsupported");
    setModelStatusText("Download cancelled. You can download the model again at any time.");
   });
  };
@@ -235,7 +263,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   await deleteCachedLocalModel();
   setModelInstalled(false);
   setModelProgress(0);
-  setModelStatus(supportsWebGpu?"available":"unsupported");
+  setModelStatus(supportsLocalModel?"available":"unsupported");
   setModelStatusText("The optional AI model was removed from this browser.");
  };
  const askLocalModel=(prompt:string,mode:"generate"|"interpret"="generate")=>new Promise<string>((resolve,reject)=>{
@@ -264,18 +292,43 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const purchaseRecheck=Boolean(pendingPurchase && /\b(check|again|now|safe|updated|update|reassess|saved|done)\b|फिर से|अब बताओ|अब देखो/i.test(prompt));
    const isPurchaseFlow=Boolean(purchaseIdea || pendingPurchase && (purchasePriceReply !== null || availableBalanceReply !== null || purchaseRecheck || /\b(cancel|nevermind|never mind)\b|रद्द/i.test(prompt)));
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
-   const explicitShortfall=isPersonal && isShortfallQuestion(prompt);
-   const financeActionResult=!explicitShortfall && !isPurchaseFlow
+   let pendingUrgent=pendingUrgentCashNeedRef.current;
+   const urgentNeedIntent=isPersonal?detectUrgentCashNeed(prompt):null;
+   const continuesUrgentDeadline=Boolean(
+    pendingUrgent?.stage==="deadline"
+    && pendingUrgent.amountMinor!==null
+    && urgentNeedIntent
+    && (urgentNeedIntent.amountMinor===null || urgentNeedIntent.amountMinor===pendingUrgent.amountMinor)
+    && detectUrgentCashDeadline(prompt).days!==null
+   );
+   const urgentStageReply=Boolean(pendingUrgent && (
+    pendingUrgent.stage==="classify_transfer" && prompt.trim().length>0
+    || pendingUrgent.stage==="loan_direction" && /\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|gave|borrowed|sent me|sent to me|came to me|came in|received from|liya|lia|diya|dii|money came in|money went out|paise aaye|paise diye|udh(?:a)?ar diya|udh(?:a)?ar liya|maine diya|maine liya)\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए|उसने मुझे भेजे|उसने मुझे दिया|मेरे खाते में आए)/i.test(prompt)
+    || pendingUrgent.stage==="verify_direction" && /\b(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|sent me|sent to me|came to me|came in|received from|mere account mein aaye|mere account se gaye|usne mujhe bheje|mere account mein paise aaye)\b|(?:हाँ|नहीं|पैसे आए|मुझे भेजे|खाते में आए)/i.test(prompt.trim())
+    || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
+    || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
+    || pendingUrgent.stage==="amount" && (parsePurchasePrice(prompt)!==null || detectUrgentCashDeadline(prompt).days!==null)
+    || pendingUrgent.stage==="available_balance" && parsePurchasePrice(prompt)!==null
+    || pendingUrgent.stage==="goal_review" && (/^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\b|\b(?:use|touch|protect|delay|reallocate)\b/i.test(prompt.trim()) || Boolean(pendingUrgent.goalOptions?.some((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")))))
+    || /^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim())
+   ));
+   if(pendingUrgent && !urgentStageReply && !urgentNeedIntent){
+    pendingUrgentCashNeedRef.current=null;
+    pendingUrgent=null;
+   }
+   const isUrgentCashFlow=Boolean(urgentNeedIntent||urgentStageReply);
+   const explicitShortfall=isPersonal && !isUrgentCashFlow && isShortfallQuestion(prompt);
+   const financeActionResult=!explicitShortfall && !isPurchaseFlow && !isUrgentCashFlow
     ? parsePipFinanceAction(prompt,getTodayIsoDate(),activeMonth,pendingFinanceActionRef.current,language)
     : {kind:"not-action" as const};
-   const savingsReviewMatch=isPersonal && financeActionResult.kind==="not-action" && !isPurchaseFlow && isSavingsPlanningRequest(prompt)
+   const savingsReviewMatch=isPersonal && financeActionResult.kind==="not-action" && !isPurchaseFlow && !isUrgentCashFlow && isSavingsPlanningRequest(prompt)
     ?findPendingPersonOutflow(transactions,getTodayIsoDate())
     :null;
    const isShortfall=explicitShortfall||Boolean(savingsReviewMatch);
    if(financeActionResult.kind==="not-action" && pendingFinanceActionRef.current){
     pendingFinanceActionRef.current=null;
    }
-   if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow && financeActionResult.kind==="not-action"){
+   if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await askLocalModel(prompt,"interpret");
      modelIntent=validateModelIntent(rawIntent);
@@ -287,18 +340,277 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const batch=!isShortfall && !isPurchaseFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
+   const batch=!isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
     ? parseConversationalTransactionBatch(prompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
     : null;
-   const parsed=isShortfall || isPurchaseFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const parsed=isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
-   const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budhaar?\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
-    :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budhaar?\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
+   const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budh(?:a)?ar\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
+    :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budh(?:a)?ar\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
     :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
     :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
     :/\b(?:purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid)\b|(?:खरीद|पेमेंट|भुगतान)/i.test(prompt)?"purchase or payment"
     :null;
-   if(financeActionResult.kind==="cancelled"){
+   const finishUrgentPlan=(need:PendingUrgentCashNeed,profile=financialProfile)=>{
+    if(need.amountMinor===null||need.amountMinor<=0){
+     pendingUrgentCashNeedRef.current=null;
+     answer=language==="hi"?"कितनी राशि चाहिए? रुपये में बताएं, जैसे ₹5,000।":"How much do you need? Tell me the amount, for example ₹5,000.";
+     source="Urgent cash details";
+     return;
+    }
+    const plan=calculateUrgentCashPlan(
+     need.amountMinor,transactions,commitments,budgets,goals,profile,getTodayIsoDate(),need.deadlineDays,
+    );
+    answer=buildUrgentCashPlanReply(plan,language);
+    source="Urgent cash planning";
+    if(plan.affordability.status==="needs_balance"||plan.affordability.status==="stale_balance"){
+     pendingUrgentCashNeedRef.current={...need,stage:"available_balance",transfer:null};
+     answer+="\n\n"+(language==="hi"
+      ?"अगला जरूरी सवाल: आज आपके बैंक और वॉलेट में कुल कितना पैसा वास्तव में उपलब्ध है? सिर्फ वही बताएं जिसे अभी इस्तेमाल कर सकते हैं। किसी को दिया हुआ उधार या सिर्फ लक्ष्य में दर्ज बचत इसमें न जोड़ें।"
+      :"One important detail before I can judge affordability: how much money is actually available across your bank accounts and wallet today? Include only funds you can access now; don't include money lent to someone or amounts merely shown in a savings-goal tracker.");
+     source="Urgent cash · available balance required";
+     return;
+    }
+    const goalOptions=plan.goalOptions.slice(0,4);
+    if(goalOptions.length){
+     pendingUrgentCashNeedRef.current={
+      ...need,stage:"goal_review",transfer:null,goalOptions,
+      monthlyPotentialMinor:plan.monthlySavingsPotentialMinor,
+      monthsAtSuggestedSavingsRate:plan.monthsAtSuggestedSavingsRate,
+     };
+     const goalSummary=goalOptions.map((goal)=>goal.name+" ("+formatMoney(goal.savedMinor)+" marked saved)").join("; ");
+     answer+="\n\n"+(language==="hi"
+      ?"आपके सक्रिय लक्ष्य: "+goalSummary+"। क्या किसी एक लक्ष्य में दर्ज बचत को अस्थायी रूप से इस्तेमाल करने का विकल्प देखना चाहेंगे, या सभी लक्ष्यों को सुरक्षित रखना है? बताएं कौन-सा लक्ष्य। यह ट्रैकर की रकम है, बैंक में उपलब्ध बैलेंस की पुष्टि नहीं।"
+      :"Your active savings goals are: "+goalSummary+". Would you like to explore temporarily reallocating from one goal, or protect all of them? Tell me which goal. These tracker amounts do not confirm that the money is available in your bank account.");
+    }else{
+     pendingUrgentCashNeedRef.current=null;
+    }
+    triggerMascotAction("reviewing");
+   };
+
+   if(isUrgentCashFlow){
+    const cancelUrgent=/^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim());
+    if(!user||!isPersonal){
+     pendingUrgentCashNeedRef.current=null;
+     answer=language==="hi"?"आपकी निजी आय, खर्च, बिल और बचत लक्ष्यों के आधार पर आपातकालीन रकम की योजना बनाने के लिए पहले साइन इन करें।":"Sign in first so I can use your private transactions, upcoming bills and savings goals to plan this cash need.";
+     source="Sign-in required";
+    }else if(cancelUrgent){
+     pendingUrgentCashNeedRef.current=null;
+     answer=language==="hi"?"ठीक है, ₹ वाली आपातकालीन रकम की योजना रोक दी। कोई रिकॉर्ड नहीं बदला।":"Okay, I've stopped this urgent cash plan. No financial records were changed.";
+     source="Urgent cash planning cancelled";
+    }else if(urgentNeedIntent && !continuesUrgentDeadline){
+     if(urgentNeedIntent.amountMinor===null){
+      const need:PendingUrgentCashNeed={amountMinor:null,deadlineDays:urgentNeedIntent.deadlineDays,stage:"amount",transfer:null};
+      pendingUrgentCashNeedRef.current=need;
+      answer=language==="hi"?"कितनी रकम चाहिए? रुपये में बताएं, जैसे ₹5,000।":"How much do you need? Tell me the amount in rupees, for example ₹5,000.";
+      source="Urgent cash · amount required";
+     }else{
+      const need:PendingUrgentCashNeed={
+       amountMinor:urgentNeedIntent.amountMinor,deadlineDays:urgentNeedIntent.deadlineDays,stage:"deadline",transfer:null,
+      };
+      const recentOutflow=findPendingPersonOutflow(transactions,getTodayIsoDate());
+      if(recentOutflow){
+       need.stage="classify_transfer";
+       need.transfer=recentOutflow.transaction;
+       const dateLabel=new Date(recentOutflow.transaction.date+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+       answer=language==="hi"
+        ?"समझ गया — आपको "+formatMoney(requireUrgentAmount(need))+" की जरूरत है। मुझे "+dateLabel+" को "+(recentOutflow.counterparty?recentOutflow.counterparty+" को ":"")+"भेजे गए "+formatMoney(recentOutflow.transaction.amountMinor)+" का रिकॉर्ड मिला। क्या यह उन्हें दिया हुआ उधार था, कोई खरीदारी/पेमेंट, गिफ्ट या आपके अपने खातों के बीच ट्रांसफर? अभी मैं इसे वापस मिलने वाली रकम नहीं मान रहा।"
+        :"I understand this is urgent. I found a "+formatMoney(recentOutflow.transaction.amountMinor)+" outgoing payment "+(recentOutflow.counterparty?"to "+recentOutflow.counterparty+" ":"")+"dated "+dateLabel+" in your records. Was this money you lent them, a purchase/payment, a gift, or a transfer between your own accounts? I won't count it as recoverable cash until you confirm.";
+       source="Urgent cash · transaction clarification";
+       pendingUrgentCashNeedRef.current=need;
+       triggerMascotAction("reviewing");
+      }else if(need.deadlineDays===null){
+       need.stage="deadline";
+       pendingUrgentCashNeedRef.current=need;
+       answer=language==="hi"
+        ?"आपको "+formatMoney(requireUrgentAmount(need))+" किस समय तक चाहिए — आज, कल या अगले 7 दिनों में?"
+        :"When do you need "+formatMoney(requireUrgentAmount(need))+" — today, tomorrow, or within the next 7 days?";
+       source="Urgent cash · deadline details";
+      }else{
+       finishUrgentPlan(need);
+      }
+     }
+    }else if(pendingUrgent?.stage==="amount"){
+     const amountMinor=parsePurchasePrice(prompt);
+     const suppliedDeadline=detectUrgentCashDeadline(prompt);
+     if(amountMinor===null){
+      if(suppliedDeadline.days!==null){
+       pendingUrgent.deadlineDays=suppliedDeadline.days;
+       answer=language==="hi"?"ठीक है, समय नोट कर लिया। अब कितनी रकम चाहिए? रुपये में बताएं, जैसे ₹5,000।":"Got it, I've noted the deadline. How much money do you need? Enter the amount in rupees.";
+      }else{
+       answer=language==="hi"?"रुपये में सही रकम बताएं, जैसे ₹5,000।":"Please enter a valid amount in rupees, for example ₹5,000.";
+      }
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · amount required";
+     }else{
+      pendingUrgent.amountMinor=amountMinor;
+      if(pendingUrgent.deadlineDays===null&&suppliedDeadline.days!==null)pendingUrgent.deadlineDays=suppliedDeadline.days;
+      if(pendingUrgent.deadlineDays===null){
+       pendingUrgent.stage="deadline";
+       pendingUrgentCashNeedRef.current=pendingUrgent;
+       answer=language==="hi"?"आपको "+formatMoney(amountMinor)+" कब तक चाहिए — आज, कल या कितने दिनों में?":"When do you need "+formatMoney(amountMinor)+" — today, tomorrow or within how many days?";
+       source="Urgent cash · deadline details";
+      }else{
+       finishUrgentPlan(pendingUrgent);
+      }
+     }
+    }else if(pendingUrgent?.stage==="classify_transfer"&&pendingUrgent.transfer){
+     const purpose=classifyPersonTransferPurpose(prompt);
+     const transfer=pendingUrgent.transfer;
+     const recipient=transfer.description||transfer.merchant||"that person";
+     if(purpose==="ambiguous"){
+      answer=language==="hi"
+       ?"मैं गलत दिशा मानकर रिकॉर्ड नहीं बदलना चाहता। क्या आपने "+recipient+" को उधार दिया था (वह आपको लौटाएगा), या आपने उनसे उधार लिया था (आपको लौटाना है)?"
+       :"I don't want to guess the direction. Did you lend money to "+recipient+" (they owe you), or did you borrow from them (you owe them)?";
+      pendingUrgent.stage="loan_direction";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · loan clarification";
+     }else if(purpose==="unknown"){
+      answer=language==="hi"
+       ?"मैं इस भुगतान का उद्देश्य पक्का नहीं समझ पाया। क्या यह खरीदारी/पेमेंट, दिया हुआ उधार, लिया हुआ उधार, गिफ्ट या अपने खातों के बीच ट्रांसफर था? आप अपने शब्दों में भी बता सकते हैं। अभी रकम या तारीख नहीं बदलूँगा।"
+       :"I couldn't confidently classify that payment. Was it a purchase/payment, money you lent, money you borrowed, a gift, or a transfer between your own accounts? You can also describe it in your own words. I won't change its amount or date.";
+      pendingUrgent.stage="classify_transfer";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · transaction clarification";
+     }else if(purpose==="loan_received"){
+      answer=language==="hi"
+       ?"यह सेव रिकॉर्ड आपके खाते से "+recipient+" को पैसा भेजा गया दिखाता है, जबकि 'उधार लिया' का मतलब पैसा आपके पास आना होता है। क्या ₹"+(transfer.amountMinor/100).toLocaleString("en-IN")+" आपके खाते से बाहर गए थे या "+recipient+" ने आपको भेजे थे?"
+       :"The saved entry shows money leaving your account to "+recipient+", but 'I borrowed' normally means money came to you. Did ₹"+(transfer.amountMinor/100).toLocaleString("en-IN")+" leave your account, or did "+recipient+" send it to you?";
+      pendingUrgent.stage="verify_direction";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · verify payment direction";
+     }else{
+      const purposeText=purpose==="loan_given"?"loan given":purpose==="purchase"?"purchase or payment":purpose==="gift"?"gift":"own-account transfer";
+      const updatedNote=[transfer.note,"User confirmed transaction purpose: "+purposeText+"."].filter(Boolean).join("\n");
+      try{
+       await updateTransaction(transfer.id,{note:updatedNote});
+       pendingUrgent.transfer={...transfer,note:updatedNote};
+       if(purpose==="loan_given"){
+        pendingUrgent.stage="repayment";
+        pendingUrgentCashNeedRef.current=pendingUrgent;
+        answer=language==="hi"
+         ?recipient+" को दिया गया "+formatMoney(transfer.amountMinor)+" उधार के रूप में नोट कर लिया है। क्या "+recipient+" ने आपकी जरूरत की तारीख से पहले यह रकम लौटाने का पक्का वादा किया है? जब तक पैसा आपके खाते में नहीं आता, मैं इसे उपलब्ध कैश में नहीं जोड़ूँगा।"
+         :"I've marked the "+formatMoney(transfer.amountMinor)+" to "+recipient+" as a loan you gave. Has "+recipient+" clearly agreed to repay it before you need the money? I won't count it as available cash until it actually reaches your account.";
+        source="Urgent cash · repayment follow-up";
+       }else if(pendingUrgent.deadlineDays===null){
+        pendingUrgent.stage="deadline";
+        pendingUrgentCashNeedRef.current=pendingUrgent;
+        answer=language==="hi"
+         ?"समझ गया। अब बताएं, आपको "+formatMoney(requireUrgentAmount(pendingUrgent))+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?"
+         :"Got it. When do you need "+formatMoney(requireUrgentAmount(pendingUrgent))+" — today, tomorrow, or within the next 7 days?";
+        source="Urgent cash · deadline details";
+       }else{
+        finishUrgentPlan(pendingUrgent);
+       }
+      }catch(cause){
+       answer=language==="hi"?"मैं इस भुगतान का उद्देश्य सेव नहीं कर पाया, इसलिए इसे नहीं बदला। "+(cause instanceof Error?cause.message:"कृपया दोबारा कोशिश करें।"):"I couldn't save that clarification, so I left the transaction unchanged. "+(cause instanceof Error?cause.message:"Please try again.");
+       source="Urgent cash · transaction update failed";
+       pendingUrgentCashNeedRef.current=pendingUrgent;
+      }
+     }
+    }else if(pendingUrgent?.stage==="loan_direction"&&pendingUrgent.transfer){
+     if(/\b(?:i lent|i gave|i sent|maine diya|maine bheja|usko diya|unko diya|udh(?:a)?ar diya|vishal ne mujhse udh(?:a)?ar liya)\b|(?:मैंने दिया|मैंने भेजा|उसने मुझसे उधार लिया)/i.test(prompt)){
+      pendingUrgent.stage="classify_transfer";
+      answer=language==="hi"?"ठीक है, पैसा आपकी तरफ से गया था। क्या यह उधार था जो वापस मिलेगा, या खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Okay, the money went out from you. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
+     }else{
+      pendingUrgent.stage="verify_direction";
+      answer=language==="hi"?"एक बार पुष्टि करें: क्या यह रकम आपके खाते से बाहर गई थी या आपके खाते में आई थी?":"Please confirm one thing: did this amount leave your account or arrive in your account?";
+     }
+     pendingUrgentCashNeedRef.current=pendingUrgent;
+     source="Urgent cash · loan direction";
+    }else if(pendingUrgent?.stage==="verify_direction"&&pendingUrgent.transfer){
+     const outgoing=/\b(?:yes|it left|left|sent|debit|outgoing|maine diya|mere account se gaye|money left|i sent|i gave)\b|(?:मैंने दिया|मेरे खाते से गया|पैसे दिए)/i.test(prompt.trim());
+     const incoming=/\b(?:no|it came|received|credit|sent me|sent to me|came to me|came in|received from|money came|mere account mein aaye|usne mujhe bheje)\b|(?:नहीं|पैसे आए|मुझे भेजे|खाते में आए)/i.test(prompt.trim());
+     if(outgoing&&!incoming){
+      pendingUrgent.stage="classify_transfer";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      answer=language==="hi"?"ठीक है, रिकॉर्ड के अनुसार पैसा आपके खाते से बाहर गया था। अब बताएं, क्या यह उधार था जो वापस मिलेगा, खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Understood — the money left your account, matching the saved record. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
+     }else if(incoming&&!outgoing){
+      answer=language==="hi"?"धन्यवाद, आपने बताया कि पैसा आपके खाते में आया था, जबकि सेव रिकॉर्ड इसे आउटगोइंग दिखा रहा है। मैंने राशि या तारीख नहीं बदली। पहले बैंक स्टेटमेंट से पुष्टि करें; गलत रिकॉर्ड को आय में बदलने से पहले हम उसे सही कर सकते हैं।":"Thanks — you say the money arrived in your account, but the saved record is outgoing. I haven't changed its amount, date or type. Please verify the bank statement before correcting it; I won't turn borrowed money into earned income automatically.";
+      pendingUrgentCashNeedRef.current=null;
+     }else{
+      answer=language==="hi"?"एक बार स्पष्ट करें: क्या पैसा आपके खाते से बाहर गया था या आपके खाते में आया था?":"Please confirm one thing: did the money leave your account, or did it arrive in your account?";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+     }
+     source="Urgent cash · verify transaction";
+    }else if(pendingUrgent?.stage==="repayment"){
+     const promised=/\b(?:yes|haan|हाँ|हां|promised|will return|confirmed|tomorrow|today|before)\b|(?:वादा|लौटा|वापस करेगा|कल|आज)/i.test(prompt);
+     answer=language==="hi"
+      ?(promised?"ठीक है, संभावित वापसी नोट कर ली। फिर भी "+formatMoney(pendingUrgent.transfer?.amountMinor??0)+" को तब तक उपलब्ध न मानें जब तक वह वास्तव में खाते में न आ जाए।":"ठीक है, मैं उस उधार की वापसी को पक्का नहीं मानूँगा।")
+      :(promised?"Thanks. Treat that as a possible repayment, not cash you already have. We should count it only after it reaches your account.":"Understood. I won't rely on that repayment in the urgent cash plan.");
+     if(pendingUrgent.deadlineDays===null){
+      pendingUrgent.stage="deadline";
+      answer+="\n\n"+(language==="hi"?"अब बताएं, आपको "+formatMoney(requireUrgentAmount(pendingUrgent))+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?":"Now, when do you need "+formatMoney(requireUrgentAmount(pendingUrgent))+" — today, tomorrow, or within the next 7 days?");
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · deadline details";
+     }else{
+      finishUrgentPlan(pendingUrgent);
+     }
+    }else if(pendingUrgent?.stage==="deadline"){
+     const deadline=detectUrgentCashDeadline(prompt);
+     if(deadline.days===null){
+      answer=language==="hi"?"समय बताएं: आज, कल या कितने दिनों के भीतर?":"Please give me a timeframe such as today, tomorrow, or within 3 days.";
+      source="Urgent cash · deadline details";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+     }else{
+      pendingUrgent.deadlineDays=deadline.days;
+      finishUrgentPlan(pendingUrgent);
+     }
+
+    }else if(pendingUrgent?.stage==="available_balance"){
+     const availableBalanceMinor=parsePurchasePrice(prompt);
+     if(availableBalanceMinor===null){
+      answer=language==="hi"?"आज वास्तव में उपलब्ध बैलेंस रुपये में बताएं, जैसे ₹8,500।":"Please enter the amount actually available today, for example ₹8,500.";
+      source="Urgent cash · available balance required";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+     }else{
+      const updatedProfile={...financialProfile,availableBalanceMinor,balanceAsOfDate:getTodayIsoDate()};
+      try{
+       await updateFinancialProfile(updatedProfile);
+       pendingUrgentCashNeedRef.current=pendingUrgent;
+       finishUrgentPlan(pendingUrgent,updatedProfile);
+      }catch{
+       answer=language==="hi"?"मैं आज का बैलेंस सेव नहीं कर पाया। Settings → Money planning में इसे अपडेट करें, या फिर से बताएं।":"I couldn't save today's available-balance snapshot. Please update it in Settings → Money planning and retry.";
+       source="Urgent cash · balance update failed";
+       pendingUrgentCashNeedRef.current=pendingUrgent;
+      }
+     }
+    }else if(pendingUrgent?.stage==="goal_review"){
+     const options=pendingUrgent.goalOptions??[];
+     const selectedGoal=options.find((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")));
+     const keepAll=/\b(?:no|nahi|nope|protect all|keep all|don't touch|do not touch|keep them|safe)\b|(?:नहीं|सुरक्षित रखें|नहीं छूना)/i.test(prompt.trim());
+     const keepSelectedGoal=/\b(?:protect|keep|preserve|don't use|do not use|leave|save)\b|(?:सुरक्षित|मत इस्तेमाल|नहीं छूना)/i.test(prompt);
+     const wantsReallocation=/\b(?:yes|haan|हाँ|हां|use|reallocate|delay|touch|goal)\b|(?:इस्तेमाल|उपयोग|लक्ष्य)/i.test(prompt);
+     if(selectedGoal && keepSelectedGoal){
+      answer=language==="hi"
+       ?"ठीक है, "+selectedGoal.name+" लक्ष्य सुरक्षित रखेंगे। हाल के लचीले खर्चों से लगभग "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" प्रति माह बचाने का विकल्प है। कोई लक्ष्य या वित्तीय रिकॉर्ड नहीं बदला गया।"
+       :"Okay, we'll protect the "+selectedGoal.name+" goal. Recent flexible-spending patterns suggest about "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" per month in possible reductions. No goal or financial record was changed.";
+      pendingUrgentCashNeedRef.current=null;
+      source="Urgent cash · goal decision";
+     }else if(selectedGoal || (options.length===1 && wantsReallocation)){
+      const goal=selectedGoal??options[0]!;
+      answer=language==="hi"
+       ?"आपके "+goal.name+" लक्ष्य में "+formatMoney(goal.savedMinor)+" सेव दर्ज हैं। इस लक्ष्य की रकम तभी उपयोग करने पर विचार करें जब वह वास्तव में आपके बैंक/UPI में उपलब्ध हो। इससे लक्ष्य की तारीख आगे बढ़ सकती है। FinPilot पैसा ट्रांसफर नहीं करेगा; अभी कोई रिकॉर्ड नहीं बदला है।"
+       :"Your "+goal.name+" goal shows "+formatMoney(goal.savedMinor)+" marked saved. Consider reallocating from it only if the money is actually available in your bank/UPI account; it may delay this goal. FinPilot will not move the funds, and no records have been changed.";
+      pendingUrgentCashNeedRef.current=null;
+      source="Urgent cash · goal decision";
+     }else if(keepAll){
+      answer=language==="hi"
+       ?"ठीक है, आपके बचत लक्ष्यों को सुरक्षित रखते हैं। हाल के लचीले खर्चों से लगभग "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" प्रति माह बचाने का विकल्प था"+(pendingUrgent.monthsAtSuggestedSavingsRate!==null&&pendingUrgent.monthsAtSuggestedSavingsRate!==undefined?" और अनुमानित समय लगभग "+pendingUrgent.monthsAtSuggestedSavingsRate+" महीने है।":"।")+" यह आज की जरूरत का तुरंत समाधान नहीं है।"
+       :"Okay, we'll protect your savings goals. Your recent flexible-spending pattern suggested about "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" per month in possible reductions"+(pendingUrgent.monthsAtSuggestedSavingsRate!==null&&pendingUrgent.monthsAtSuggestedSavingsRate!==undefined?", with an estimated build-up time of about "+pendingUrgent.monthsAtSuggestedSavingsRate+" months.":".")+" That is not instant emergency cash.";
+      pendingUrgentCashNeedRef.current=null;
+      source="Urgent cash · goal decision";
+     }else if(wantsReallocation && options.length>1){
+      answer=language==="hi"?"किस लक्ष्य पर विचार करें? "+options.map((goal)=>goal.name).join(", ")+" में से एक चुनें।":"Which goal should we explore? Choose one: "+options.map((goal)=>goal.name).join(", ")+".";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · goal choice";
+     }else{
+      answer=language==="hi"?"कृपया किसी एक लक्ष्य का नाम बताएं, या कहें कि सभी लक्ष्यों को सुरक्षित रखना है।":"Please name one goal to explore, or say that you want to protect all goals.";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · goal choice";
+     }
+    }
+   }else if(financeActionResult.kind==="cancelled"){
     pendingFinanceActionRef.current=null;
     answer=language==="hi"?"ठीक है, वित्तीय बदलाव रद्द कर दिया गया। कोई रिकॉर्ड नहीं बदला।":"Okay, I cancelled that finance change. No records were changed.";
     source="Finance action cancelled";
@@ -329,7 +641,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
          ...(draft.paymentMethod?{paymentMethod:draft.paymentMethod}:{}),
         };
         await updateTransaction(target.id,patch);
-        answer="Updated "+target.description+" dated "+target.date+" in your transactions.";
+        answer=language==="hi"
+         ?target.description+" का रिकॉर्ड "+(draft.amountMinor!==undefined?"नई राशि ₹"+(draft.amountMinor/100).toLocaleString("en-IN")+" के साथ ":"")+"अपडेट कर दिया है। मूल तारीख वही रखी है।"
+         :"Updated "+target.description+" dated "+target.date+" in your transactions.";
        }
       }else if(draft.kind==="budget"){
        if(!draft.category||draft.amountMinor===undefined)throw new Error("The budget category or amount is missing.");
@@ -428,7 +742,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       if(pendingPurchase?.awaiting==="balance" && availableBalanceReply!==null){
        profileForPlan={...financialProfile,availableBalanceMinor:availableBalanceReply,balanceAsOfDate:getTodayIsoDate()};
        await updateFinancialProfile(profileForPlan);
-       answer=language==="hi"?"ठीक है, मैं आज के उपलब्ध बैलेंस के रूप में "+formatMoney(availableBalanceReply)+" का उपयोग करूँगा। यह आपकी बताई हुई राशि है, बैंक से सत्यापित नहीं।\\n\\n":"Okay, I’ll use "+formatMoney(availableBalanceReply)+" as your available funds for today. This is the amount you provided, not a bank-verified balance.\\n\\n";
+       answer=language==="hi"?"ठीक है, मैं आज के उपलब्ध बैलेंस के रूप में "+formatMoney(availableBalanceReply)+" का उपयोग करूँगा। यह आपकी बताई हुई राशि है, बैंक से सत्यापित नहीं।\n\n":"Okay, I’ll use "+formatMoney(availableBalanceReply)+" as your available funds for today. This is the amount you provided, not a bank-verified balance.\n\n";
       }else{
        answer="";
       }
@@ -605,41 +919,97 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Pip · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"?"Pip · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Pip · Finance assistant":source==="Sign-in required"?"Pip · Account required":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source.startsWith("Urgent cash")?"Pip · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Pip · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"?"Pip · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Pip · Finance assistant":source==="Sign-in required"?"Pip · Account required":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
-   const finalMascotAction=source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account"||source==="Finance action saved"
+   const finalMascotAction=source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account"||source==="Finance action saved"
     ? "celebrating"
     : source==="Save failed" ? "reviewing"
     : source==="Transaction details"||source==="Finance action details"||source==="Sign-in required" ? "thinking"
     : getMascotActionForTool(tool);
    triggerMascotAction(finalMascotAction);
-   actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);
-   if(inputMode==="voice")await speakReply(answer,language);
+   if(inputMode==="voice"){
+    if(actionTimerRef.current!==null){window.clearTimeout(actionTimerRef.current);actionTimerRef.current=null;}
+    await speakReply(answer,language,prompt);
+   }else{
+    actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);
+   }
    const next=[tool,...recentTopics.filter(topic=>topic!==tool)].slice(0,5);
    setRecentTopics(next);
    try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Only non-sensitive topic labels are stored. */}
   }finally{if(version===requestVersionRef.current)setLoading(false);}
  };
- const speakReply=(text:string,language:PipLanguage)=>new Promise<void>((resolve)=>{
+ const speakReply=(text:string,language:PipLanguage,context="")=>new Promise<void>((resolve)=>{
   if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
-  window.speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(text);
+  const synthesis=window.speechSynthesis;
+  const previousFinish=speechResolveRef.current;
+  speechResolveRef.current=null;
+  previousFinish?.();
+  synthesis.cancel();
+  setIsSpeaking(false);
+  const chunks=splitPipSpeechText(text,280,language);
+  if(!chunks.length){resolve();return;}
   const locale=getSpeechRecognitionLocale(language);
-  const delivery=getPipSpeechDelivery(text);
-  utterance.lang=locale;
-  utterance.pitch=delivery.pitch;
-  utterance.rate=delivery.rate;
-  const voices=window.speechSynthesis.getVoices();
-  const selected=voices.find((voice)=>voice.lang.toLowerCase()===locale.toLowerCase())
-   ??voices.find((voice)=>voice.lang.toLowerCase().startsWith(language==="hi"?"hi":"en"));
-  if(selected)utterance.voice=selected;
-  utterance.onstart=()=>setIsSpeaking(true);
-  utterance.onend=()=>{setIsSpeaking(false);resolve();};
-  utterance.onerror=()=>{setIsSpeaking(false);resolve();};
-  window.speechSynthesis.speak(utterance);
+  const delivery=getPipSpeechDelivery(text+" "+context);
+  const emotionAction:MascotAction=delivery.emotion==="joyful"?"celebrating"
+   :delivery.emotion==="empathetic"?"reviewing"
+   :delivery.emotion==="thinking"?"thinking"
+   :delivery.emotion==="encouraging"?"counting":"idle";
+  triggerMascotAction(emotionAction);
+
+  let completed=false;
+  const finish=()=>{
+   if(completed)return;
+   completed=true;
+   if(speechResolveRef.current===finish)speechResolveRef.current=null;
+   setIsSpeaking(false);
+   triggerMascotAction("idle");
+   resolve();
+  };
+  speechResolveRef.current=finish;
+
+  void (async()=>{
+   let voices=synthesis.getVoices();
+   if(!voices.length){
+    await new Promise<void>((done)=>{
+     let finished=false;
+     const complete=()=>{
+      if(finished)return;
+      finished=true;
+      synthesis.removeEventListener("voiceschanged",onVoicesChanged);
+      window.clearTimeout(timeout);
+      done();
+     };
+     const onVoicesChanged=()=>complete();
+     const timeout=window.setTimeout(complete,700);
+     synthesis.addEventListener("voiceschanged",onVoicesChanged,{once:true});
+    });
+    voices=synthesis.getVoices();
+   }
+   if(completed)return;
+   const languagePrefix=language==="hi"?"hi":"en";
+   const selected=voices.find((voice)=>voice.lang.toLowerCase()===locale.toLowerCase())
+    ??voices.find((voice)=>voice.lang.toLowerCase().startsWith(languagePrefix));
+
+   const speakNext=(index:number)=>{
+    if(completed)return;
+    if(index>=chunks.length){finish();return;}
+    const utterance=new SpeechSynthesisUtterance(chunks[index]??"");
+    utterance.lang=locale;
+    utterance.pitch=delivery.pitch;
+    utterance.rate=delivery.rate;
+    utterance.volume=1;
+    if(selected)utterance.voice=selected;
+    utterance.onstart=()=>{if(!completed)setIsSpeaking(true);};
+    utterance.onend=()=>speakNext(index+1);
+    utterance.onerror=()=>speakNext(index+1);
+    synthesis.speak(utterance);
+   };
+   speakNext(0);
+  })().catch(finish);
  });
  const stopSpeaking=useCallback(()=>{
   if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();
+  speechResolveRef.current?.();
   setIsSpeaking(false);
  },[]);
  const stopVoiceInput=useCallback(()=>{

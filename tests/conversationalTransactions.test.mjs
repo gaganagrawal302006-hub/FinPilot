@@ -16,6 +16,15 @@ test("captures a natural-language cashless expense and its category", () => {
   assert.equal(result.transaction.hasReceipt, false);
 });
 
+test("parses a noisy speech-transcribed currency phrase with spaced thousands", () => {
+  const result = parseConversationalTransaction("I bought a refrigerator World Rupees 15 000", null, "2027-01-02");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.amountMinor, 1_500_000);
+    assert.equal(result.transaction.type, "expense");
+  }
+});
+
 test("asks what an expense was for when the amount is present but purpose is missing", () => {
   const result = parseConversationalTransaction("I spent ₹120", null, "2027-01-01");
   assert.equal(result.kind, "needs-details");

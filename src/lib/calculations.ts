@@ -7,6 +7,7 @@ import type {
 } from "../types/finance";
 import { getMonthKey, shiftMonthKey } from "./dates";
 import { formatMoney } from "./formatters";
+import { normaliseExpenseCategory } from "./categories";
 
 export interface MonthlySummary {
   monthKey: string;
@@ -125,8 +126,9 @@ export function calculateCategoryBreakdown(
 
   const map = new Map<string, { amountMinor: number; count: number }>();
   for (const tx of expenses) {
-    const existing = map.get(tx.category) ?? { amountMinor: 0, count: 0 };
-    map.set(tx.category, {
+    const category = normaliseExpenseCategory(tx.category);
+    const existing = map.get(category) ?? { amountMinor: 0, count: 0 };
+    map.set(category, {
       amountMinor: existing.amountMinor + tx.amountMinor,
       count: existing.count + 1,
     });
@@ -155,14 +157,15 @@ export function calculateBudgetUsage(
 
   const categorySpentMap = new Map<string, number>();
   for (const tx of monthExpenses) {
+    const category = normaliseExpenseCategory(tx.category);
     categorySpentMap.set(
-      tx.category,
-      (categorySpentMap.get(tx.category) ?? 0) + tx.amountMinor
+      category,
+      (categorySpentMap.get(category) ?? 0) + tx.amountMinor
     );
   }
 
   return monthBudgets.map((budget) => {
-    const spentMinor = categorySpentMap.get(budget.category) ?? 0;
+    const spentMinor = categorySpentMap.get(normaliseExpenseCategory(budget.category)) ?? 0;
     const remainingMinor = budget.limitMinor - spentMinor;
     const percentUsed =
       budget.limitMinor > 0

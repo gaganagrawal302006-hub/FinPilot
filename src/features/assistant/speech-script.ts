@@ -65,6 +65,52 @@ export function romaniseHindiTranscript(input: string): string {
 export function devanagariiseHinglishTranscript(input: string): string {
   return mapWords(input, ROMAN_WORDS);
 }
+const HINDI_DATE_NUMBERS = [
+  "", "एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ",
+  "दस", "ग्यारह", "बारह", "तेरह", "चौदह", "पंद्रह", "सोलह", "सत्रह", "अठारह", "उन्नीस",
+  "बीस", "इक्कीस", "बाईस", "तेईस", "चौबीस", "पच्चीस", "छब्बीस", "सत्ताईस", "अट्ठाईस", "उनतीस",
+  "तीस", "इकतीस",
+] as const;
+const HINDI_MONTHS = ["", "जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"] as const;
+
+function hindiYear(year: number): string {
+  if (year >= 2000 && year <= 2031) {
+    const remainder = year - 2000;
+    return remainder === 0 ? "दो हज़ार" : "दो हज़ार " + (HINDI_DATE_NUMBERS[remainder] ?? String(remainder));
+  }
+  return String(year);
+}
+
+/** Formats numeric dates for audio only; chat text remains unchanged. */
+export function formatPipDatesForSpeech(input: string, language: "en" | "hi"): string {
+  const dateLabel = (day: number, month: number, year: number) => language === "hi"
+    ? (HINDI_DATE_NUMBERS[day] ?? String(day)) + " " + (HINDI_MONTHS[month] ?? "") + " " + hindiYear(year) + " को"
+    : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+        .format(new Date(Date.UTC(year, month - 1, day)));
+
+  let text = input.replace(/\b(20\d{2})-(\d{2})-(\d{2})\b/g, (whole, yearText: string, monthText: string, dayText: string) => {
+    const year = Number(yearText), month = Number(monthText), day = Number(dayText);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (month < 1 || month > 12 || day < 1 || day > 31 || date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return whole;
+    return dateLabel(day, month, year);
+  });
+
+  text = text.replace(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/g, (whole, dayText: string, monthText: string, yearText: string) => {
+    const day = Number(dayText), month = Number(monthText), year = Number(yearText);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (month < 1 || month > 12 || day < 1 || day > 31 || date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return whole;
+    return dateLabel(day, month, year);
+  });
+
+  return text.replace(/\b(0?[1-9]|1[0-2])[-/](20\d{2})\b/g, (whole, monthText: string, yearText: string) => {
+    const month = Number(monthText), year = Number(yearText);
+    return language === "hi"
+      ? (HINDI_MONTHS[month] ?? whole) + " " + hindiYear(year)
+      : new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })
+          .format(new Date(Date.UTC(year, month - 1, 1)));
+  });
+}
+
 export function formatVoiceTranscript(input: string, outputLanguage: "en" | "hi"): string {
   return outputLanguage === "en" ? romaniseHindiTranscript(input) : devanagariiseHinglishTranscript(input);
 }

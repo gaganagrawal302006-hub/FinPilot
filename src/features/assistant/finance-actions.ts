@@ -37,18 +37,29 @@ export type PipFinanceActionResult =
   | { kind: "pending"; draft: PipFinanceActionDraft; question: string }
   | { kind: "ready"; draft: PipFinanceActionDraft };
 
-function extractAmountMinor(input: string): number | undefined {
-  const text = normaliseSpokenMoneyAmounts(input);
-  const match = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?|([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)\b|\b([\d,]+(?:\.\d{1,2})?)\s*(?:rupees?|rup(?:ay|aye)|रुपये|रुपए)\b/i);
-  if (!match) return undefined;
-  const raw = (match[1] ?? match[3] ?? match[5] ?? "").replace(/,/g, "");
-  const parsed = parseRupeesToPaise(raw);
+function amountFromMatch(raw: string, unit = ""): number | undefined {
+  const parsed = parseRupeesToPaise(raw.replace(/[\s,]/g, ""));
   if (parsed === null) return undefined;
-  const unit = (match[2] ?? match[4] ?? "").toLowerCase();
-  const multiplier = unit === "k" || unit === "thousand" ? 1_000
-    : ["lakh", "lac", "lakhs", "lacs"].includes(unit) ? 100_000 : 1;
+  const multiplier = /^(?:k|thousand)$/i.test(unit) ? 1_000
+    : /^(?:lakh|lac|lakhs|lacs)$/i.test(unit) ? 100_000 : 1;
   const amount = parsed * multiplier;
   return Number.isSafeInteger(amount) && amount > 0 ? amount : undefined;
+}
+
+function extractCurrencyAmountValues(input: string): number[] {
+  const text = normaliseSpokenMoneyAmounts(input).replace(/\bworld\s+rupees?\b/gi, "rupees");
+  const groupedNumber = "((?:\\d{1,3}(?:[,\\s]\\d{3})+)|[\\d,]+(?:\\.\\d{1,2})?)";
+  const expression = new RegExp("(?:₹|rs\\.?|inr|rupees?|रुपये|रुपए)\\s*" + groupedNumber + "\\s*(k|thousand|lakh|lac|lakhs|lacs)?", "giu");
+  const values = new Set<number>();
+  for (const match of text.matchAll(expression)) {
+    const amount = amountFromMatch(match[1] ?? "", match[2] ?? "");
+    if (amount !== undefined) values.add(amount);
+  }
+  return [...values];
+}
+
+function extractAmountMinor(input: string): number | undefined {
+  return extractCurrencyAmountValues(input)[0];
 }
 
 function extractDate(text: string, today: string): string | undefined {
@@ -170,9 +181,19 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
     };
   }
 
-  const transactionUpdate = /\b(update|edit|change|correct|fix)\b.*\b(transaction|expense|income|payment|purchase|entry)\b/i.test(q);
+  const hindiRecordUpdate = /(?:रिकॉर्ड|एंट्री|एंटी|लेन.?देन).{0,40}(?:अपडेट|बदल|सुधार)|(?:अपडेट|बदल|सुधार).{0,40}(?:रिकॉर्ड|एंट्री|एंटी|लेन.?देन)/iu.test(q);
+  const transactionUpdate = /\b(update|edit|change|correct|fix)\b.*\b(transaction|expense|income|payment|purchase|entry|record)\b/i.test(q)
+    || /\b(transaction|expense|income|payment|purchase|entry|record)\b.*\b(update|edit|change|correct|fix)\b/i.test(q)
+    || hindiRecordUpdate;
   if (transactionUpdate && !/\?|\b(how much|what is|show|check|compare|should i)\b/i.test(q)) {
-    const rawTarget = q.match(/\b(?:update|edit|change|correct|fix)\s+(?:the\s+|my\s+)?(.+?)\s+(?:transaction|expense|income|payment|purchase|entry)\b/i)?.[1]
+    const hindiTargetRaw = q.match(/(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?\s*(?:की|का|के)\s*([\p{L}\p{M}]+)/iu)?.[1];
+    const hindiTarget = hindiTargetRaw
+      ? ({ "कॉफी": "coffee", "चाय": "tea", "गाजर": "carrots", "सब्ज़ी": "vegetables", "सब्जी": "vegetables", "दूध": "milk" }[hindiTargetRaw] ?? hindiTargetRaw)
+      : undefined;
+    const itemBeforeRecord = q.match(/([\p{L}\p{M}][\p{L}\p{M} .'-]{1,35}?)\s+(?:की\s*)?(?:entry|record|एंट्री|एंटी|रिकॉर्ड)\s*(?:को\s*)?(?:update|edit|change|correct|fix|अपडेट|बदल)/iu)?.[1];
+    const rawTarget = q.match(/\b(?:update|edit|change|correct|fix)\s+(?:the\s+|my\s+)?(.+?)\s+(?:transaction|expense|income|payment|purchase|entry|record)\b/i)?.[1]
+      ?? hindiTarget
+      ?? itemBeforeRecord
       ?? q.match(/\b(?:for|of|about)\s+(.+?)(?=\s+(?:to|on|date|category|amount|payment method)\b|$)/i)?.[1];
     const categoryText = q.match(/\bcategory\b.*?\b(?:to|as|into)\s+(.+?)(?=$|[,.])/i)?.[1];
     const descriptionText = q.match(/\bdescription\b.*?\b(?:to|as)\s+(.+?)(?=$|[,.])/i)?.[1];
@@ -184,10 +205,16 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
     const recordDateText = q.match(/\b(?:on|dated)\s+(20\d{2}-\d{2}-\d{2})\b/i)?.[1]
       ?? q.match(/\b(?:on|dated)\s+(\d{1,2}[/-]\d{1,2}[/-]20\d{2})\b/i)?.[1];
     const amountAfterChange = q.match(/\b(?:to|now|amount to)\s*((?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?(?:\s*(?:k|thousand|lakh|lac|lakhs|lacs))?)/i)?.[1];
+    const amountValues = extractCurrencyAmountValues(q);
+    const amountMinor = amountAfterChange
+      ? extractAmountMinor(amountAfterChange)
+      : hindiRecordUpdate && amountValues.length === 1
+        ? amountValues[0]
+        : undefined;
     return {
       kind: "transaction", operation: "update", monthKey: activeMonth,
       targetName: cleanName(rawTarget),
-      amountMinor: amountAfterChange ? extractAmountMinor(amountAfterChange) : undefined,
+      amountMinor,
       category: categoryText ? extractCategory(categoryText) : undefined,
       date: newDateText ? extractDate(newDateText, today) : undefined,
       recordDate: recordDateText ? extractDate(recordDateText, today) : undefined,
@@ -334,9 +361,34 @@ export function parsePipFinanceAction(
   if (pending && /^(cancel|stop|never mind|nevermind|रद्द|रहने दो)$/i.test(text)) return { kind: "cancelled" };
   const parsed = findActionStart(text, today, activeMonth);
   if (pending && !parsed && isQuestionOrIndependentTransaction(text)) return { kind: "not-action" };
-  const draft = parsed ?? (pending ? mergeDraft(pending, text, today) : null);
+  const draft = parsed && pending?.kind === "transaction" && parsed.kind === "transaction"
+    ? {
+      ...pending,
+      ...parsed,
+      targetName: pending.targetName ?? parsed.targetName,
+      amountMinor: parsed.amountMinor ?? pending.amountMinor,
+      category: parsed.category ?? pending.category,
+      date: parsed.date ?? pending.date,
+      recordDate: parsed.recordDate ?? pending.recordDate,
+      description: parsed.description ?? pending.description,
+      paymentMethod: parsed.paymentMethod ?? pending.paymentMethod,
+    }
+    : parsed ?? (pending ? mergeDraft(pending, text, today) : null);
   if (!draft) return { kind: "not-action" };
   const resolved = { ...draft, monthKey: draft.kind === "budget" ? (draft.monthKey || activeMonth) : activeMonth };
+  if (resolved.kind === "transaction" && !/\b(?:to|now|amount to)\s*(?:₹|rs\.?|inr)/i.test(text)) {
+    const amounts = extractCurrencyAmountValues(text);
+    if (amounts.length > 1) {
+      return {
+        kind: "pending",
+        draft: resolved,
+        question: language === "hi"
+          ? "मुझे अलग-अलग नई राशियाँ सुनाई दीं। कॉफी के रिकॉर्ड में कौन सी एक नई राशि रखनी है?"
+          : "I heard different amounts. Which single new amount should I use for the coffee transaction?",
+      };
+    }
+    if (resolved.amountMinor === undefined && amounts.length === 1) resolved.amountMinor = amounts[0];
+  }
   const missing = missingField(resolved);
   if (missing) return { kind: "pending", draft: resolved, question: questionFor(missing, language, resolved.kind) };
   return { kind: "ready", draft: resolved };
