@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { detectPipLanguage, getLocalSpeechRecognitionLocale, getSpeechRecognitionLocale, validateModelIntent } from "../src/features/assistant/conversation-language.ts";
+import { detectPipLanguage, getLocalSpeechRecognitionLocale, getSpeechRecognitionLocale, isBareLoanTopic, validateModelIntent } from "../src/features/assistant/conversation-language.ts";
 
 test("detects Hindi written in Devanagari", () => {
   assert.equal(detectPipLanguage("इस महीने मैंने कितना खर्च किया?"), "hi");
@@ -91,4 +91,14 @@ test("rejects unsupported model normalization fields and languages", () => {
     intent: "record_expense", tool: "monthly_overview", language: "en",
     normalizedText: "I spent 50 on tea", amountMinor: 5000,
   })), null);
+});
+
+
+test("treats a bare loan topic as ambiguous instead of a complete finance question", () => {
+  for (const phrase of ["Loan.", "loans", "udhar", "udhaar", "udhra", "उधार", "लोन"]) {
+    assert.equal(isBareLoanTopic(phrase), true, phrase);
+  }
+  for (const phrase of ["Who borrowed money from me?", "Maine Aman ko udhaar diya", "Loan repayment kitna bacha hai?"]) {
+    assert.equal(isBareLoanTopic(phrase), false, phrase);
+  }
 });
