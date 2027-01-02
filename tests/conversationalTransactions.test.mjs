@@ -221,3 +221,78 @@ test("keeps a question-mark reply from completing the pending transaction", () =
   const pending = { type: "expense", amountMinor: 12000, date: "2027-01-01", paymentMethod: "other" };
   assert.equal(parseConversationalTransaction("tea?", pending, "2027-01-01").kind, "not-transaction");
 });
+
+
+test("asks what a vague 20rs payment was for instead of inventing a purpose", () => {
+  const result = parseConversationalTransaction("Maine aaj ek jagah 20rs idiye", null, "2027-01-02");
+  assert.equal(result.kind, "needs-details");
+  if (result.kind === "needs-details") {
+    assert.equal(result.draft.type, "expense");
+    assert.equal(result.draft.amountMinor, 2000);
+    assert.equal(result.missing, "description");
+  }
+});
+
+test("understands Hinglish tea spending with the rupee suffix after the amount", () => {
+  const result = parseConversationalTransaction("chai pr maine 50 rs kharch kiye", null, "2027-01-02");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.type, "expense");
+    assert.equal(result.transaction.amountMinor, 5000);
+    assert.equal(result.transaction.description, "tea");
+    assert.equal(result.transaction.category, "Food and drinks");
+  }
+});
+
+test("understands casual Hinglish spending slang such as uda diye", () => {
+  const result = parseConversationalTransaction("50rs chai pr uda diye", null, "2027-01-02");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.amountMinor, 5000);
+    assert.equal(result.transaction.description, "tea");
+    assert.equal(result.transaction.category, "Food and drinks");
+  }
+});
+
+test("classifies English-Hindi mixed carrot purchases as groceries", () => {
+  const result = parseConversationalTransaction("I bought gajar for 46 rs", null, "2027-01-02");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.amountMinor, 4600);
+    assert.equal(result.transaction.description, "carrots");
+    assert.equal(result.transaction.category, "Groceries");
+  }
+});
+
+test("understands a Roman-Hindi purchase sentence with no explicit English verb", () => {
+  const result = parseConversationalTransaction("gajar lii maine 46rs ki", null, "2027-01-02");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.amountMinor, 4600);
+    assert.equal(result.transaction.description, "carrots");
+    assert.equal(result.transaction.category, "Groceries");
+  }
+});
+
+test("merges a short Hinglish clarification into the pending expense", () => {
+  const first = parseConversationalTransaction("maine 20rs diye", null, "2027-01-02");
+  assert.equal(first.kind, "needs-details");
+  if (first.kind !== "needs-details") return;
+  const second = parseConversationalTransaction("chai pr", first.draft, "2027-01-02");
+  assert.equal(second.kind, "ready");
+  if (second.kind === "ready") {
+    assert.equal(second.transaction.amountMinor, 2000);
+    assert.equal(second.transaction.description, "tea");
+    assert.equal(second.transaction.category, "Food and drinks");
+  }
+});
+
+test("uses a user's learned item phrase and category when it is repeated", () => {
+  const aliases = [{ phrase: "canteen wali chai", description: "Canteen wali chai", category: "Food and drinks" }];
+  const result = parseConversationalTransaction("I spent 35 rs on canteen wali chai", null, "2027-01-02", undefined, aliases);
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.description, "Canteen wali chai");
+    assert.equal(result.transaction.category, "Food and drinks");
+  }
+});
