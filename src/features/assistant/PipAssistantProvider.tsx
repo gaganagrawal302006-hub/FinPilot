@@ -823,7 +823,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     if(isPersonal){
      try{
       answer=await callHostedMoneyCoach("answer",buildMoneyAgentPrompt(prompt,snapshot,language));
-      source="Qwen 3.8 Flash · hosted AI";
+      source="Hosted AI explanation";
      }catch{
       // Never block Pip's verified finance answer on model availability or free-tier quota.
      }
