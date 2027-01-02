@@ -222,7 +222,7 @@ export function SettingsPage() {
         <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
         <div className="min-w-0">
           <h3 className="font-semibold">Optional AI upgrade</h3>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip already works without downloading anything. You can optionally add a small AI model for more flexible explanations. The first download uses internet data and browser storage, and it needs a compatible device. No hosted AI service or per-message AI API is used.</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip already works without downloading anything. You can optionally add an on-device model for more flexible explanations. The first download uses internet data and browser storage, and it needs a compatible device. The model is saved for this exact browser site address, so a localhost download is separate from your live FinPilot website. No hosted AI service or per-message AI API is used.</p>
         </div>
       </div>
       {modelInstalled
