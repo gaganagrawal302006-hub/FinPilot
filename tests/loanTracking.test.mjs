@@ -57,3 +57,14 @@ test("recognises borrower and uncollected-loan questions without treating spendi
   const repayment = { id: "repayment-full", type: "income", amountMinor: paid.amountMinor, currency: "INR", description: "Loan repayment", category: "Loan repayments", date: "2027-01-08", paymentMethod: "cash", source: "manual", verificationStatus: "user_entered", hasReceipt: false, relatedLoanTransactionId: "loan-paid" };
   assert.deepEqual(findOutstandingLoans([loan, unnamed, paid, repayment]).map((item) => item.id), ["loan-1", "loan-unnamed"]);
 });
+
+
+test("recognises colloquial English, Hindi and misspelled Hinglish questions about who borrowed money", async () => {
+  const { isOutstandingLoanQuestion } = await import("../src/features/assistant/loan-tracking.ts");
+  assert.equal(isOutstandingLoanQuestion("Who borrowed money from me?"), true);
+  assert.equal(isOutstandingLoanQuestion("Who did I lend money to?"), true);
+  assert.equal(isOutstandingLoanQuestion("उधार किसने लिया था?"), true);
+  assert.equal(isOutstandingLoanQuestion("udhar kisne liya tha"), true);
+  assert.equal(isOutstandingLoanQuestion("udhra ksiney lia tha"), true);
+  assert.equal(isOutstandingLoanQuestion("Maine Aman ko kitna udhaar diya?"), true);
+});
