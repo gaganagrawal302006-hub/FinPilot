@@ -83,8 +83,16 @@ export function LandingPage() {
         <div className="fp-landing-money-note fp-landing-money-note--one"><span>₹100</span><span className="fp-landing-money-seal">✦</span></div>
         <div className="fp-landing-money-note fp-landing-money-note--two"><span>₹500</span><span className="fp-landing-money-seal">✦</span></div>
         <div className="fp-landing-money-note fp-landing-money-note--three"><span>₹200</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-money-note fp-landing-money-note--four"><span>₹50</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-money-note fp-landing-money-note--five"><span>₹200</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-money-note fp-landing-money-note--six"><span>₹500</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-money-note fp-landing-money-note--seven"><span>₹100</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-money-note fp-landing-money-note--eight"><span>₹20</span><span className="fp-landing-money-seal">✦</span></div>
         <div className="fp-landing-coin-pile fp-landing-coin-pile--one"><span>₹</span><span>₹</span><span>₹</span><span>₹</span></div>
         <div className="fp-landing-coin-pile fp-landing-coin-pile--two"><span>₹</span><span>₹</span><span>₹</span></div>
+        <div className="fp-landing-coin-pile fp-landing-coin-pile--three"><span>₹</span><span>₹</span><span>₹</span><span>₹</span></div>
+        <div className="fp-landing-coin-pile fp-landing-coin-pile--four"><span>₹</span><span>₹</span><span>₹</span></div>
+        <div className="fp-landing-currency-stamp"><span>₹</span><small>FINPILOT</small></div>
       </div>
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm">

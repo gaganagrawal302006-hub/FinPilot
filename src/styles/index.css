@@ -906,6 +906,44 @@
   scale: .8;
   rotate: 12deg;
 }
+
+/* More currency details frame the full landing page without competing with content. */
+.fp-landing-money-note--four { top: 520px; left: 1.5%; rotate: 9deg; scale: .82; animation-delay: -3s; }
+.fp-landing-money-note--five { top: 1240px; right: 1.2%; rotate: -9deg; scale: .9; animation-delay: -7s; }
+.fp-landing-money-note--six { top: 2050px; left: 2%; rotate: -7deg; scale: .88; animation-delay: -11s; }
+.fp-landing-money-note--seven { top: 2680px; right: 3%; rotate: 12deg; scale: .78; animation-delay: -14s; }
+.fp-landing-money-note--eight { top: 3300px; left: 4%; rotate: -11deg; scale: .76; animation-delay: -17s; }
+.fp-landing-coin-pile--three { top: 1450px; left: 3%; scale: .72; rotate: 14deg; }
+.fp-landing-coin-pile--four { top: 2480px; right: 4%; scale: .86; rotate: -13deg; }
+.fp-landing-currency-stamp {
+  position: absolute; top: 3000px; right: 7%; display: grid; width: 76px; height: 76px;
+  place-content: center; gap: 2px; border: 1px dashed rgba(205,174,112,.42);
+  border-radius: 50%; color: rgba(190,143,65,.48); background: rgba(205,174,112,.035);
+  transform: rotate(12deg); pointer-events: none;
+}
+.fp-landing-currency-stamp span { font-size: 28px; font-weight: 850; line-height: 1; text-align: center; }
+.fp-landing-currency-stamp small { font-size: 7px; font-weight: 800; letter-spacing: .18em; }
+.fp-landing-currency-decor::before,
+.fp-landing-currency-decor::after {
+  position: absolute; left: 18px; right: 18px; height: 1px;
+  border-top: 1px dashed rgba(205,174,112,.12); content: ""; pointer-events: none;
+}
+.fp-landing-currency-decor::before { top: 18px; }
+.fp-landing-currency-decor::after { bottom: 18px; }
+@media (max-width: 640px) {
+  .fp-landing-money-note--four { top: 1480px; left: -34px; }
+  .fp-landing-money-note--five { top: 2060px; right: -38px; }
+  .fp-landing-money-note--six,
+  .fp-landing-money-note--seven,
+  .fp-landing-money-note--eight,
+  .fp-landing-coin-pile--three,
+  .fp-landing-coin-pile--four,
+  .fp-landing-currency-stamp { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-landing-money-note { animation: none !important; }
+}
+
 .fp-landing-cash-card {
   position: relative;
   overflow: hidden;
