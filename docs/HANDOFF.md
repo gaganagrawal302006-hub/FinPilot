@@ -17,8 +17,8 @@
 - Finance tables: profiles, transactions, commitments, budgets and savings_goals. RLS is enabled on each.
 - Private Storage bucket: `finpilot-receipts`, with user-folder policies.
 - Applied migrations: `finpilot_core_user_data`, `finpilot_ai_usage_limits`, `finpilot_service_role_function_access`, `finpilot_ai_usage_service_policy`, `finpilot_remove_hosted_ai_usage`.
-- `ai_usage_events` was removed because hosted AI inference is no longer used.
-- Legacy `money-coach` Edge Function version 8 is retired and returns HTTP 410. It does not call an AI provider.
+- The former `ai_usage_events` table was removed; the hosted AI function currently relies on provider-side free quota controls and a lightweight per-instance request limit.
+- `money-coach` is being reinstated as an authenticated Qwen 3.8 Flash adapter. Store `QWEN_API_KEY` in Supabase Edge Function Secrets; never expose it in the browser or repository.
 
 ## Authentication and persistence
 
@@ -30,17 +30,16 @@
 - The CSV import preview shows all parsed rows, possible duplicates are warnings by default (not silently skipped), and undo removes only the records created by that import after the database confirms deletion.
 - No financial records are stored in localStorage.
 
-## Zero-API FinPilot Money Agent
+## Hosted FinPilot Money Agent
 
-- `src/lib/money-agent.ts` contains deterministic finance tools and verified facts.
-- `src/workers/money-agent.worker.ts` runs Qwen 2.5 0.5B Instruct locally in the browser using Transformers.js and 4-bit quantization.
-- Pip probes for a usable WebGPU adapter and device before selecting GPU inference; the existence of `navigator.gpu` alone is not treated as proof of support.
-- Compatible devices use WebGPU (Q4F16 only when `shader-f16` is supported). Devices without a usable adapter use the default CPU/WASM runtime with Q4 weights. If WebGPU initialization fails inside the worker, it retries through CPU/WASM automatically.
-- Model files are fetched from Hugging Face on first use and cached in the browser. CPU/WASM inference can be significantly slower and still requires the optional model download.
-- The question and finance summary are passed to the local worker only; there is no OpenAI, Gemini, Groq or hosted inference API call.
-- If the optional model cannot run even through CPU/WASM, verified deterministic finance insights remain available.
-- The local model explains figures; it does not calculate financial arithmetic. The verified facts panel is authoritative.
-- No provider API key or AI Edge Function secret is required.
+- `src/lib/money-agent.ts` contains deterministic finance tools, verified facts and the fallback answer path.
+- Signed-in Pip conversations use hosted Qwen 3.8 Flash through the authenticated `money-coach` Supabase Edge Function.
+- The Edge Function authenticates the Supabase user, keeps `QWEN_API_KEY` server-side, limits request size and per-instance request rate, and returns safe fallback errors when Qwen is unavailable or quota-limited.
+- The browser does not download a language model; no WebGPU, WASM inference worker or model cache is required.
+- Qwen helps classify ambiguous completed-transaction wording and explain the deterministic Money Agent snapshot. It cannot calculate authoritative financial values, access Supabase or report a write as successful.
+- The normal parser, amount/date validation, typed action handlers, Supabase RLS and verified calculations remain authoritative and continue when hosted AI is unavailable.
+- Voice recognition and speech synthesis remain browser-managed; they are separate from hosted Qwen.
+- Before using hosted AI, add `QWEN_API_KEY` in Supabase Project → Edge Functions → Secrets. Optionally set `QWEN_BASE_URL` for the workspace-specific Singapore endpoint. Enable Alibaba Model Studio **Free Quota Only** to stop inference when the free quota is exhausted.
 
 ## Local setup
 
@@ -83,16 +82,16 @@ npm run build
 
 - Added the original Pip pig mascot and an Ask AI section to the public landing page.
 - Guest questions use explicitly labelled fictional sample records held in memory only. Signed-in users query their own records after the provider has finished loading.
-- The homepage reuses the deterministic Money Agent tools and the optional Qwen 2.5 0.5B browser worker; the hosted inference API remains unused.
+- The homepage reuses the deterministic Money Agent tools and hosted Qwen for signed-in users; guest/sample data uses the deterministic fallback because the hosted function requires authentication.
 - Only recent topic labels are stored locally to personalise follow-up suggestions. Question text and finance records are not stored for this feature.
 - Voice interaction and English/Hindi spoken replies are planned but are not implemented yet.
 
 ## Pip mascot and cross-page companion (2027-01-01)
 
-- Pip uses one shared Money Guide provider across the homepage and signed-in app pages; conversation state and the optional local model worker stay mounted as users move between finance routes.
+- Pip uses one shared Money Guide provider across the homepage and signed-in app pages; conversation state stays mounted as users move between finance routes. Hosted inference is stateless per request and requires no browser worker.
 - The mascot's idle, note-counting, gold-coin toss, ledger-review and answer-celebration motions are driven by the selected deterministic Money Agent tool.
 - A browser preference controls whether the floating Pip companion appears on other app pages. The homepage mascot remains visible when that preference is off.
-- The companion opens the same assistant panel without navigating away. No new hosted AI provider, database migration or conversation-text persistence was added.
+- The companion opens the same assistant panel without navigating away. Hosted Qwen is called through the existing Supabase project; no finance schema migration or conversation-text persistence was added.
 - Reduced-motion preferences disable continuous and action animations.
 
 - GitHub Actions quality run [53169639628](https://github.com/gaganagrawal302006-hub/FinPilot/actions/runs/53169639628) on development commit 65098c5 passed: 34 tests, TypeScript, ESLint and Vite production build.
@@ -105,15 +104,14 @@ npm run build
 - Verify that two separate accounts cannot read each other's rows.
 - Add and refresh a ₹35 cash expense and an ₹80 auto-rickshaw expense without receipts.
 - Verify optional receipt upload and CSV import.
-- Test on a WebGPU-capable browser: first model download, browser-cache reuse and local answer generation.
-- Test fallback answers on a browser/device without WebGPU.
+- Add the Qwen API key to Supabase Edge Function Secrets and deploy the updated `money-coach` function.
+- Test signed-in hosted Qwen answers, intent classification, timeout/quota failures and deterministic fallback; guest preview must remain read-only and use synthetic data.
 - Test English/Hindi voice recognition, transcript editing, local speech-pack availability and the browser speech-service disclosure fallback, Hindi text-to-speech voice, microphone denial and stop controls.
 - Complete mobile and dark-theme browser QA before merging or deploying.
 
 ## Known limitations
 
-- Local language-model inference requires WebGPU, browser-compatible hardware and a first-time model download. It is optional.
-- A small local model can be less capable than a large hosted model; verified deterministic answers remain available.
+- Hosted Qwen requires an active internet connection and a valid server-side provider key. Free quota, rate limits and expiry apply; deterministic answers remain available if it fails.
 - No automatic bank connections or live statement sync.
 - Text-based bill PDFs are read locally and displayed as review drafts; a one-time bill is saved only after user confirmation. Image-only PDFs and photos are not read automatically, and original files remain temporary browser previews.
 - PDF bank-statement transaction extraction is not implemented; CSV statement import is supported.
