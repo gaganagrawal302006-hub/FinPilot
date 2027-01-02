@@ -53,13 +53,21 @@ function extractDate(text: string, today: string): string | undefined {
   const local = text.match(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/);
   const date = iso ?? (local ? local[3] + "-" + local[2].padStart(2, "0") + "-" + local[1].padStart(2, "0") : undefined);
   if (date) {
-    const [year, month, day] = date.split("-").map(Number);
+    const parts = date.split("-").map(Number);
+    const year = parts[0];
+    const month = parts[1];
+    const day = parts[2];
+    if (year === undefined || month === undefined || day === undefined) return undefined;
     const parsed = new Date(year, month - 1, day);
     return parsed.getFullYear() === year && parsed.getMonth() + 1 === month && parsed.getDate() === day ? date : undefined;
   }
   if (/\b(today|aaj)\b|आज/i.test(text)) return today;
   if (/\b(tomorrow|kal)\b|कल/i.test(text)) {
-    const [year, month, day] = today.split("-").map(Number);
+    const parts = today.split("-").map(Number);
+    const year = parts[0];
+    const month = parts[1];
+    const day = parts[2];
+    if (year === undefined || month === undefined || day === undefined) return undefined;
     const next = new Date(year, month - 1, day + 1);
     return next.getFullYear() + "-" + String(next.getMonth() + 1).padStart(2, "0") + "-" + String(next.getDate()).padStart(2, "0");
   }
@@ -312,7 +320,7 @@ export function findCommitmentTarget(draft: PipFinanceActionDraft, commitments: 
       const normalized = label.toLowerCase().trim();
       return normalized.length >= 2 && (normalized === target || normalized.includes(target) || target.includes(normalized));
     }));
-  return matches.length === 1 ? matches[0] : null;
+  return matches.length === 1 ? matches[0] ?? null : null;
 }
 
 export function findTransactionTarget(draft: PipFinanceActionDraft, transactions: readonly Transaction[]): Transaction | null {
@@ -337,5 +345,5 @@ export function findGoalTarget(draft: PipFinanceActionDraft, goals: readonly Sav
   const target = (draft.targetName ?? draft.name ?? "").toLowerCase().trim();
   if (!target) return null;
   const matches = goals.filter((item) => item.status === "active" && item.name.toLowerCase().includes(target));
-  return matches.length === 1 ? matches[0] : null;
+  return matches.length === 1 ? matches[0] ?? null : null;
 }
