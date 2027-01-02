@@ -25,7 +25,7 @@ export function PipModelDownloadControl({ variant, hidden = false }: PipModelDow
   const progress = Math.max(0, Math.min(100, Math.round(modelProgress)));
   const info = "One-time 0.5–0.8 GB download. Runs in this browser; may improve wording and intent understanding. Core finance tools work without it.";
 
-  if (variant === "dock" && isLoading && minimized) {
+  if (isLoading && minimized) {
     return (
       <div className="fp-pip-model-control fp-pip-model-control--minimized" role="status" aria-live="polite">
         <button type="button" className="fp-pip-model-minimized-main" onClick={() => setMinimized(false)} aria-label="Expand Pip AI download status">
@@ -56,7 +56,7 @@ export function PipModelDownloadControl({ variant, hidden = false }: PipModelDow
           </p>
         </div>
         <button type="button" className="fp-pip-model-icon-button" onClick={() => setInfoOpen((open) => !open)} aria-label="About the Pip AI model download" aria-expanded={infoOpen} title="About this download"><Info size={16}/></button>
-        {isLoading && variant !== "settings" ? <button type="button" className="fp-pip-model-icon-button" onClick={() => setMinimized(true)} aria-label="Minimize download panel" title="Minimize; download continues"><Minimize2 size={16}/></button> : null}
+        {isLoading ? <button type="button" className="fp-pip-model-icon-button" onClick={() => setMinimized(true)} aria-label="Minimize download panel" title="Minimize; download continues"><Minimize2 size={16}/></button> : null}
       </div>
 
       {infoOpen ? <p className="fp-pip-model-info">{info}</p> : null}
@@ -77,12 +77,13 @@ export function PipModelDownloadControl({ variant, hidden = false }: PipModelDow
       {isError ? <p role="status" className="fp-pip-model-error">{modelStatusText || modelError || "The local model could not start. Try again."}</p> : null}
       {isUnsupported ? <p className="fp-pip-model-info">Pip's verified finance calculations and normal chat continue without the model.</p> : null}
 
-      {!isLoading && !isUnsupported && !modelInstalled && (modelStatus === "available" || isError) ? (
+      {!isLoading && !isUnsupported && !isError && !modelInstalled && modelStatus === "available" ? (
         <button type="button" className="fp-pip-model-download-button" onClick={() => { setMinimized(false); startLocalModel(); }}>
-          {isError ? <RefreshCw size={15}/> : <Download size={15}/>}
-          {isError ? "Retry model download" : "Download for better replies"}
+          <Download size={15}/> Download for better replies
         </button>
       ) : null}
+
+      {isError ? <button type="button" className="fp-pip-model-download-button" onClick={() => { setMinimized(false); startLocalModel(); }}><RefreshCw size={15}/> Retry model</button> : null}
 
       {modelInstalled && !isLoading && variant === "settings" ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -90,7 +91,6 @@ export function PipModelDownloadControl({ variant, hidden = false }: PipModelDow
           <button type="button" className="fp-pip-model-secondary-action" onClick={() => void handleDelete()}><Trash2 size={13}/> Delete model</button>
         </div>
       ) : null}
-      {modelInstalled && isError && variant !== "settings" ? <button type="button" className="fp-pip-model-download-button" onClick={() => startLocalModel()}><RefreshCw size={15}/> Retry model</button> : null}
     </section>
   );
 }
