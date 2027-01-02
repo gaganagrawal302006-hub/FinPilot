@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getPipSpeechDelivery } from "../src/features/assistant/speech-emotion.ts";
+import { getPipSpeechDelivery, preparePipSpeechText, splitPipSpeechText } from "../src/features/assistant/speech-emotion.ts";
 
 test("uses a brighter delivery for evidence-based celebration language", () => {
   assert.equal(getPipSpeechDelivery("Hurray! Your savings improved this month.").emotion, "joyful");
   assert.equal(getPipSpeechDelivery("वाह! आपकी बचत बढ़ी है।").emotion, "joyful");
 });
 
-test("uses a slower and softer delivery for setbacks", () => {
+test("uses a warm, clear, conversational pace for stressful situations", () => {
   const delivery = getPipSpeechDelivery("You had a shortfall this month.");
   assert.equal(delivery.emotion, "empathetic");
-  assert.ok(delivery.rate < 1);
-  assert.ok(delivery.pitch < 1);
+  assert.ok(delivery.rate >= 1.08);
+  assert.ok(delivery.pitch >= 0.95);
 });
 
 test("uses a thoughtful delivery for investigation", () => {
@@ -24,4 +24,21 @@ test("uses an encouraging delivery for supportive messages", () => {
 
 test("keeps ordinary transaction confirmations calm", () => {
   assert.equal(getPipSpeechDelivery("Done! ₹50 for tea has been added as expense.").emotion, "calm");
+});
+
+test("speaks ordinary replies faster than the previous slow default", () => {
+  assert.ok(getPipSpeechDelivery("Your ₹50 tea expense has been recorded.").rate >= 1.1);
+});
+
+test("cleans markdown and line breaks before speech", () => {
+  assert.equal(
+    preparePipSpeechText("**Good news**\\n\\n- You saved ₹500."),
+    "Good news. You saved ₹500.",
+  );
+});
+
+test("splits long answers into manageable speech chunks", () => {
+  const chunks = splitPipSpeechText("First sentence. " + "A detailed explanation ".repeat(30));
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((chunk) => chunk.length <= 280));
 });
