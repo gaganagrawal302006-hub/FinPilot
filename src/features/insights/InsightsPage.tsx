@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Bot, CalendarDays, CheckCircle2, ClipboardList, Cpu, Download, LockKeyhole, Repeat2, Send, ShieldCheck, Sparkles, Target, TrendingUp, UserRound, WalletCards, WifiOff } from "lucide-react";
+import { AlertTriangle, Bot, CalendarDays, CheckCircle2, ClipboardList, LockKeyhole, Repeat2, Send, ShieldCheck, Sparkles, Target, TrendingUp, UserRound, WalletCards } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { ProgressBar } from "../../components/ui/ProgressBar";
 import { formatMonthLabel } from "../../lib/dates";
 import { formatMoney } from "../../lib/formatters";
+import { supabase } from "../../lib/supabase";
 import {
   buildFallbackMoneyAnswer,
   buildMoneyAgentPrompt,
@@ -20,16 +20,9 @@ interface Message {
   id: string;
   role: "user" | "assistant";
   text: string;
-  source: "local-model" | "verified-rules";
+  source: "hosted-ai" | "verified-rules";
   tool?: string;
 }
-
-type ModelStatus = "checking" | "available" | "unsupported" | "loading" | "ready" | "error";
-type WorkerResponse =
-  | { type: "progress"; status: string; progress?: number; file?: string }
-  | { type: "ready" }
-  | { type: "answer"; text: string }
-  | { type: "error"; message: string };
 
 const SUGGESTIONS = [
   "Which subscriptions might be recurring?",
@@ -37,6 +30,15 @@ const SUGGESTIONS = [
   "Forecast my expenses for next month",
   "Which bills are coming up?",
 ];
+
+async function callHostedMoneyCoach(prompt:string):Promise<string>{
+  const {data,error}=await supabase.functions.invoke("money-coach",{body:{mode:"answer",prompt}});
+  if(error)throw new Error(error.message||"Hosted Pip AI is unavailable.");
+  if(!data||typeof data!=="object"||typeof (data as {answer?:unknown}).answer!=="string")throw new Error("Hosted Pip AI returned an invalid response.");
+  const answer=(data as {answer:string}).answer.trim();
+  if(!answer)throw new Error("Hosted Pip AI returned an empty response.");
+  return answer;
+}
 
 function ForecastIllustration() {
   return (
@@ -75,7 +77,7 @@ function goalStatusLabel(status: string): string {
 }
 
 export function InsightsPage() {
-  const { transactions, commitments, budgets, goals, activeMonth } = useFinPilot();
+  const { user, transactions, commitments, budgets, goals, activeMonth } = useFinPilot();
   const snapshot = useMemo(
     () => buildMoneyAgentSnapshot(transactions, commitments, budgets, goals, activeMonth),
     [transactions, commitments, budgets, goals, activeMonth],
@@ -85,18 +87,6 @@ export function InsightsPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
-  const supportsWebGpu = typeof navigator !== "undefined"
-    && Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
-  const [modelStatus, setModelStatus] = useState<ModelStatus>(supportsWebGpu ? "available" : "unsupported");
-  const [modelProgress, setModelProgress] = useState(0);
-  const [modelStatusText, setModelStatusText] = useState(
-    supportsWebGpu
-      ? "Your browser can run the free on-device model."
-      : "WebGPU is not available here. Private money insights still work without the language model.",
-  );
-  const [modelError, setModelError] = useState("");
-  const workerRef = useRef<Worker | null>(null);
-  const pendingAnswerRef = useRef<{ resolve: (value: string) => void; reject: (reason: Error) => void } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -176,34 +166,25 @@ export function InsightsPage() {
 
     const selectedTool = moneyAgentToolLabel(selectMoneyAgentTool(prompt));
     const verifiedAnswer = buildFallbackMoneyAnswer(prompt, snapshot);
-    try {
-      if (modelStatus === "ready") {
-        const answer = await askLocalModel(buildMoneyAgentPrompt(prompt, snapshot));
-        setMessages((previous) => [...previous, {
-          id: crypto.randomUUID(), role: "assistant", text: answer, source: "local-model", tool: selectedTool,
-        }]);
-      } else {
-        setMessages((previous) => [...previous, {
-          id: crypto.randomUUID(), role: "assistant", text: verifiedAnswer, source: "verified-rules", tool: selectedTool,
-        }]);
+    let answer = verifiedAnswer;
+    let source: Message["source"] = "verified-rules";
+    if (user) {
+      try {
+        answer = await callHostedMoneyCoach(buildMoneyAgentPrompt(prompt, snapshot));
+        source = "hosted-ai";
+      } catch {
+        // Verified local answers remain available when hosted AI is unavailable or out of quota.
       }
-    } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : "The local model is unavailable.";
-      setModelError(reason);
-      setModelStatus("error");
-      setMessages((previous) => [...previous, {
-        id: crypto.randomUUID(), role: "assistant", text: verifiedAnswer, source: "verified-rules", tool: selectedTool,
-      }]);
-    } finally {
-      setLoading(false);
     }
+    setMessages((previous) => [...previous, {
+      id: crypto.randomUUID(), role: "assistant", text: answer, source, tool: selectedTool,
+    }]);
+    setLoading(false);
   };
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
-
-  const canDownload = modelStatus === "available" || modelStatus === "error";
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -212,40 +193,18 @@ export function InsightsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]"><Sparkles size={19}/></span>
             <h2 className="text-2xl font-bold tracking-tight">Your AI money guide</h2>
-            <span className="rounded-full bg-[var(--success-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--success)]">Free · On-device</span>
+            <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--primary)]">Hosted Qwen · fallback included</span>
           </div>
           <p className="max-w-2xl text-sm text-[var(--text-secondary)]">A friendly view of where your money goes, which payments may repeat, and what could be coming up in {formatMonthLabel(activeMonth)}.</p>
         </div>
         <ForecastIllustration />
       </section>
 
-      <Card className="space-y-3 border-[var(--success)]/25 bg-[var(--success-soft)]">
-        <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-[var(--success)]"/><p className="text-sm font-semibold">No paid AI API. No token charges.</p></div>
-        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">FinPilot calculates your financial figures locally. The optional language model downloads on first use and runs on your device; the browser caches its files for reuse. Your question and finance summary are not sent to OpenAI, Gemini, Groq or another inference API.</p>
-      </Card>
-
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]"><Cpu size={18}/></span>
-            <div><p className="text-sm font-semibold">Optional on-device AI</p><p className="text-[11px] text-[var(--text-muted)]">A small language model that runs on this device</p></div>
-          </div>
-          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${modelStatus === "ready" ? "bg-[var(--success-soft)] text-[var(--success)]" : modelStatus === "error" || modelStatus === "unsupported" ? "bg-[var(--warning-soft)] text-[var(--warning)]" : "bg-[var(--surface-soft)] text-[var(--text-secondary)]"}`}>
-            {modelStatus === "ready" ? "Ready on this device" : modelStatus === "loading" ? "Downloading" : modelStatus === "unsupported" ? "GPU not available" : modelStatus === "error" ? "Fallback active" : "Not downloaded"}
-          </span>
-        </div>
-        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{modelStatusText}</p>
-        {modelStatus === "loading" && <ProgressBar value={modelProgress} label="Model download progress"/>}
-        {modelError && <p role="status" className="text-xs text-[var(--warning)]">{modelError}</p>}
-        {canDownload && <Button size="sm" variant="primary" magnetic onClick={startModel}><Download size={15}/> {modelStatus === "error" ? "Try downloading again" : "Download free AI model"}</Button>}
-        {modelStatus === "loading" && <p className="text-[11px] text-[var(--text-muted)]">The first download uses your internet data. The browser caches model files for later use; clearing site data may require downloading them again.</p>}
-      </Card>
-
       <Card padding="none" className="overflow-hidden">
         <div className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><Bot size={19}/></span>
           <div><p className="text-sm font-semibold">FinPilot Money Agent</p><p className="text-[11px] text-[var(--text-muted)]">Spending · bills · budgets · savings</p></div>
-          <span className="ml-auto flex items-center gap-1.5 text-[10px] font-semibold text-[var(--success)]"><LockKeyhole size={13}/> AI runs on this device</span>
+          <span className="ml-auto flex items-center gap-1.5 text-[10px] font-semibold text-[var(--primary)]"><LockKeyhole size={13}/> Hosted AI · verified calculations</span>
         </div>
 
         <div ref={scrollRef} className="max-h-[min(52vh,540px)] min-h-[260px] space-y-4 overflow-y-auto p-4 sm:p-5">
@@ -258,11 +217,11 @@ export function InsightsPage() {
             {message.role === "assistant" && <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"><Bot size={15}/></span>}
             <div className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "bg-[var(--chat-user-bg)] text-[var(--chat-user-text)]" : "border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-primary)]"}`}>
               <p className="whitespace-pre-wrap">{message.text}</p>
-              {message.role === "assistant" && <p className="mt-2 text-[10px] text-[var(--text-muted)]">Tool: {message.tool ?? "Monthly overview"} · {message.source === "local-model" ? "Explained by your on-device model; figures calculated by FinPilot" : "Calculated locally from your saved records"}</p>}
+              {message.role === "assistant" && <p className="mt-2 text-[10px] text-[var(--text-muted)]">Tool: {message.tool ?? "Monthly overview"} · {message.source === "hosted-ai" ? "Explained by hosted Qwen; figures calculated by FinPilot" : "Verified deterministic answer from your saved records"}</p>}
             </div>
             {message.role === "user" && <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--surface-hover)] text-[var(--text-secondary)]"><UserRound size={15}/></span>}
           </div>)}
-          {loading && <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/><span>Working with your local finance data…</span></div>}
+          {loading && <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/><span>Checking your financial records…</span></div>}
         </div>
 
         <div className="border-t border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
@@ -428,7 +387,7 @@ export function InsightsPage() {
         <ul className="space-y-2">{verifiedFacts.slice(0, 7).map((fact, index) => <li key={index} className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]"><span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]"/>{fact}</li>)}</ul>
       </Card>
 
-      <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--text-muted)]"><WifiOff size={14} className="mt-0.5 shrink-0"/> The model files are downloaded from Hugging Face and cached in your browser. This uses internet data and your device's compute, but no paid inference API. Your questions and finance records stay in this browser for AI processing. Supabase still stores and syncs your account records. AI explanations can be wrong; use the verified figures above for exact amounts.</p>
+      <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--text-muted)]"><ShieldCheck size={14} className="mt-0.5 shrink-0"/> FinPilot calculates the figures shown above. For signed-in AI explanations, your question and relevant verified financial summary are sent to the configured hosted AI provider. Use synthetic records in public demos. If hosted AI is unavailable or out of quota, verified deterministic answers remain available.</p>
     </div>
   );
 }
