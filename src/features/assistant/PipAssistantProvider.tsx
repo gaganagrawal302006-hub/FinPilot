@@ -771,7 +771,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        ?"ठीक है, "+savedMerchantDetail.merchant+" को आपकी कार खरीद की दुकान के रूप में जोड़ दिया है। नई खर्च एंट्री नहीं बनाई गई।"
        :"Added "+savedMerchantDetail.merchant+" as the seller for your car purchase. I updated the existing entry and did not create another expense.";
       source="Transaction detail saved";
-     }catch(cause){
+     }catch{
       answer=language==="hi"
        ?"दुकान का नाम सेव नहीं हो पाया। आपकी पुरानी कार एंट्री और राशि नहीं बदली। कृपया दोबारा बताएं।"
        :"I couldn't save the seller name. Your original car entry and amount are unchanged. Please try that detail again.";
