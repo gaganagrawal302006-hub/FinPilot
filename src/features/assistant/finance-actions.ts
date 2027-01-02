@@ -167,6 +167,7 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       targetName: operation === "create" ? undefined : targetName,
       amountMinor: extractAmountMinor(q),
       commitmentKind: kind,
+      category: extractCategory(q),
       frequency: extractFrequency(q),
       dueDate: extractDate(q, today),
     };
