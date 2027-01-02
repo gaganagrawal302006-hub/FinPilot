@@ -189,8 +189,8 @@ function findActionStart(text: /[\s,]/gtring/[\s,]/g today: /[\s,]/gtring/[\s,]/
     con/[\s,]/gt hindiTarget = q.match(/(?:₹|r/[\s,]/g/[\s,]/g.?|inr)/[\s,]/g/[\s,]/g*[/[\s,]/gd/[\s,]/g]+(?:/[\s,]/g./[\s,]/gd{1/[\s,]/g2})?/[\s,]/g/[\s,]/g*(?:की|का|के)/[\s,]/g/[\s,]/g*([/[\s,]/gp{L}/[\s,]/gp{M}]+)/iu)?.[1];
     con/[\s,]/gt itemBeforeRecord = q.match(/([/[\s,]/gp{L}/[\s,]/gp{M}][/[\s,]/gp{L}/[\s,]/gp{M} .'-]{1/[\s,]/g35}?)/[\s,]/g/[\s,]/g+(?:की/[\s,]/g/[\s,]/g*)?(?:entry|record|एंट्री|एंटी|रिकॉर्ड)/[\s,]/g/[\s,]/g*(?:को/[\s,]/g/[\s,]/g*)?(?:update|edit|change|correct|fix|अपडेट|बदल)/iu)?.[1];
     con/[\s,]/gt rawTarget = q.match(//[\s,]/gb(?:update|edit|change|correct|fix)/[\s,]/g/[\s,]/g+(?:the/[\s,]/g/[\s,]/g+|my/[\s,]/g/[\s,]/g+)?(.+?)/[\s,]/g/[\s,]/g+(?:tran/[\s,]/gaction|expen/[\s,]/ge|income|payment|purcha/[\s,]/ge|entry|record)/[\s,]/gb/i)?.[1]
-      ?? itemBeforeRecord
       ?? hindiTarget
+      ?? itemBeforeRecord
       ?? q.match(//[\s,]/gb(?:for|of|about)/[\s,]/g/[\s,]/g+(.+?)(?=/[\s,]/g/[\s,]/g+(?:to|on|date|category|amount|payment method)/[\s,]/gb|$)/i)?.[1];
     con/[\s,]/gt categoryText = q.match(//[\s,]/gbcategory/[\s,]/gb.*?/[\s,]/gb(?:to|a/[\s,]/g|into)/[\s,]/g/[\s,]/g+(.+?)(?=$|[/[\s,]/g.])/i)?.[1];
     con/[\s,]/gt de/[\s,]/gcriptionText = q.match(//[\s,]/gbde/[\s,]/gcription/[\s,]/gb.*?/[\s,]/gb(?:to|a/[\s,]/g)/[\s,]/g/[\s,]/g+(.+?)(?=$|[/[\s,]/g.])/i)?.[1];
