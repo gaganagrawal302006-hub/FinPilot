@@ -264,7 +264,7 @@ export function DocumentsPage() {
     const pdfFiles = selectedFiles.filter((file) =>
       file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
     );
-    setIsScanningBills(pdfFiles.length > 0);
+    setIsScanningBills(selectedFiles.length > 0);
 
     try {
       for (const file of selectedFiles) {
@@ -284,7 +284,7 @@ export function DocumentsPage() {
           relatedTransactionId: relatedTxId || undefined,
           previewNote: isPdf
             ? "PDF selected for private, on-device bill reading."
-            : "Selected locally for preview. Image text reading is not enabled.",
+            : "Selected for local OCR and review. The original image is not uploaded.",
         });
 
         if (!isPdf) {
@@ -341,8 +341,8 @@ export function DocumentsPage() {
         tone: "info",
         title: "Files ready to review",
         description: pdfFiles.length > 0
-          ? "Bill text was checked on this device. Review the details before adding anything to Bills."
-          : "Files are available as local previews. They have not been uploaded.",
+          ? "PDF bill text was checked on this device. Review the details before adding anything to Bills."
+          : "Image text was read locally. Review the extracted clues; nothing has been saved or uploaded.",
       });
     } finally {
       setIsScanningBills(false);
