@@ -33,7 +33,7 @@ export function getPipFinancialState(snapshot: Pick<MoneyAgentSnapshot, "incomeM
   if (cashFlowPressure || budgetPressure) {
     return {
       mood: "pressure",
-      expression: "concerned",
+      expression: "curious",
       outfit: "saver",
       caption: "Pip is helping you keep a closer eye on spending.",
     };
