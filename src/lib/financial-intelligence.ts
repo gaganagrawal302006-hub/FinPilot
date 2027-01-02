@@ -563,7 +563,7 @@ export function projectSavingsGoals(
     );
     const hasRecords = monthTransactions.length > 0;
     const income = monthTransactions
-      .filter((item) => item.type === "income" && !item.relatedLoanTransactionId)
+      .filter((item) => item.type === "income" && !item.relatedLoanTransactionId && item.category !== "Loan repayments")
       .reduce((sum, item) => sum + item.amountMinor, 0);
     const expenses = monthTransactions
       .filter((item) => item.type === "expense")
