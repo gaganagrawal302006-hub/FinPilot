@@ -190,6 +190,7 @@ function cleanDescription(value: string): string {
   return value
     .replace(/\b(?:today|yesterday|tomorrow|kal|aaj|parso|parson|via|using|cash|upi|gpay|google pay|phonepe|paytm|card|debit card|credit card|bank transfer|neft|imps)\b/gi, " ")
     .replace(/\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*,?\s+20\d{2}\b/gi, " ")
+    .replace(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+20\d{2}\b/gi, " ")
     .replace(/\b(?:i|we|maine|mainee|humne|hum|aaj|ek)\b/gi, " ")
     .replace(/\b(?:have|has|spent|spend|expended|expend|expenditure|paid|pay|bought|buying|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|kharida|kharidi|kharide|khareeda|khareedi|khareede|hua|hui)\b/gi, " ")
     .replace(/(?:₹\s*[\d,]+(?:\.\d{1,2})?|\b[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rup(?:ay|aye)|रुपये|रुपए))/gi, " ")
