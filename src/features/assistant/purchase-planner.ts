@@ -222,6 +222,7 @@ export function calculatePurchaseAffordability(
     matchingGoal: null, warnings: [],
   };
   if (!Number.isFinite(price) || price <= 0) return { ...base, warnings: ["Enter a valid purchase amount."] };
+  const amount = Math.round(price);
   const savings = savingsData(transactions, budgets, goals, today.slice(0, 7));
   const todayMs = day(today), balanceDate = profile.balanceAsOfDate ? day(profile.balanceAsOfDate) : null;
   if (profile.availableBalanceMinor === null || todayMs === null || balanceDate === null || balanceDate > todayMs) {
@@ -252,7 +253,8 @@ export function calculatePurchaseAffordability(
   const safeAfterPayday = afterPayday !== null && afterPayday.firstBelow === null;
   const status: PurchaseAffordabilityPlan["status"] = safeNow ? "safe_now" : safeAfterPayday ? "wait_for_salary" : "not_safe";
   const gap = Math.max(0, profile.minimumReserveMinor - now.minimum);
-  const fixedBeforeSalary = salary.date ? commitmentsDue.filter((x) => x.date > today && x.date < salary.date).reduce((sum, x) => sum + x.amountMinor, 0) : commitmentsDue.reduce((sum, x) => sum + x.amountMinor, 0);
+  const salaryDate = salary.date;
+  const fixedBeforeSalary = salaryDate ? commitmentsDue.filter((x) => x.date > today && x.date < salaryDate).reduce((sum, x) => sum + x.amountMinor, 0) : commitmentsDue.reduce((sum, x) => sum + x.amountMinor, 0);
   const warnings = [
     daily === null ? "There is not enough recent spending history to estimate day-to-day spending before payday." : "Day-to-day spending is estimated from recent complete months and is not a fixed bill.",
     salary.source === "history" ? "The next payday and salary amount are inferred from repeated salary entries, not confirmed by an employer." : "",
@@ -260,13 +262,14 @@ export function calculatePurchaseAffordability(
     salary.source === "unknown" ? "No reliable monthly salary date and amount are available, so no future salary is counted." : "",
     recurring.length ? "Possible recurring payments are estimates and are shown separately from confirmed bills." : "",
   ].filter(Boolean);
+  const paydayBalance = afterPayday?.paydayBalance ?? null;
   return {
     ...base, status, adjustedBalanceMinor: Math.round(adjusted), balanceAgeDays: age,
     immediateBalanceAfterPurchaseMinor: Math.round(adjusted - price), minimumProjectedBalanceNowMinor: Math.round(now.minimum),
     firstDateBelowReserve: now.firstBelow, nextSalaryDate: salary.date, expectedSalaryMinor: salary.amount,
     fixedCommitmentsBeforeSalaryMinor: fixedBeforeSalary, usualDailySpendMinor: daily,
-    balanceOnNextSalaryBeforePurchaseMinor: afterPayday?.paydayBalance === null || afterPayday?.paydayBalance === undefined ? null : Math.round(afterPayday.paydayBalance),
-    balanceAfterPurchaseOnSalaryDateMinor: afterPayday?.paydayBalance === null || afterPayday?.paydayBalance === undefined ? null : Math.round(afterPayday.paydayBalance - price),
+    balanceOnNextSalaryBeforePurchaseMinor: paydayBalance === null ? null : Math.round(paydayBalance),
+    balanceAfterPurchaseOnSalaryDateMinor: paydayBalance === null ? null : Math.round(paydayBalance - price),
     gapToSafePurchaseMinor: Math.round(gap), monthlySavingsPotentialMinor: savings.monthly,
     monthsToSave: savings.monthly > 0 && gap > 0 ? Math.ceil(gap / savings.monthly) : null,
     savingsOpportunities: savings.opportunities, budgetWarnings: savings.budgetWarnings, matchingGoal: savings.matchingGoal,
