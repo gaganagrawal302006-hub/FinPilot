@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Moon, MoreHorizontal, Search, Settings, Sun, UserRound } from "lucide-react";
+import { Home, LogOut, Moon, MoreHorizontal, Search, Settings, Sun, UserRound } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { formatMonthLabel } from "../../lib/dates";
 import { BrandMark } from "../ui/BrandMark";
@@ -66,7 +66,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="no-print sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xl">
           <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <Link to="/app/overview" className="lg:hidden"><BrandMark size={32}/></Link>
+              <Link
+                to="/"
+                aria-label="Go to FinPilot home page"
+                title="Home"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+              >
+                <Home size={16}/>
+                <span>Home</span>
+              </Link>
               <div className="min-w-0"><p className="hidden text-[10px] font-semibold uppercase tracking-[0.13em] text-[var(--text-muted)] sm:block">FinPilot</p><h1 className="truncate text-base font-semibold">{pageMeta.label}</h1></div>
             </div>
             <div className="flex items-center gap-2">
