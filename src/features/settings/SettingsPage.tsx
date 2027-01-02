@@ -31,6 +31,8 @@ export function SettingsPage() {
   const [isSavingMoneyPlan, setIsSavingMoneyPlan] = useState(false);
 
   useEffect(() => {
+    // This effect intentionally mirrors asynchronously loaded profile data into editable form fields.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setBalanceInput(financialProfile.availableBalanceMinor === null ? "" : String(financialProfile.availableBalanceMinor / 100));
     setBalanceDateInput(financialProfile.balanceAsOfDate ?? getTodayIsoDate());
     setReserveInput(String(financialProfile.minimumReserveMinor / 100));
@@ -81,10 +83,15 @@ export function SettingsPage() {
     }
   };
 
+  const userId = user?.id;
+  const avatarPath = user?.user_metadata?.avatar_path;
+
   useEffect(() => {
     let active = true;
-    const path = user?.user_metadata?.avatar_path;
-    if (!user || typeof path !== "string" || !path.startsWith(user.id + "/")) {
+    const path = avatarPath;
+    if (!userId || typeof path !== "string" || !path.startsWith(userId + "/")) {
+      // Clear an avatar URL when the signed-in account has no valid private avatar path.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setAvatarUrl("");
       return;
     }
@@ -92,7 +99,7 @@ export function SettingsPage() {
       if (active) setAvatarUrl(error ? "" : data.signedUrl);
     });
     return () => { active = false; };
-  }, [user?.id, user?.user_metadata?.avatar_path]);
+  }, [userId, avatarPath]);
 
   const saveProfile = async () => {
     setIsSavingProfile(true);
