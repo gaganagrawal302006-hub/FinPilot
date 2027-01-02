@@ -205,7 +205,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      const progressText=language==="hi"
       ? "मैं समझ गया: "+amountLabel+" "+purposeLabel+(isExpense?" पर खर्च हुए।":" से आय हुई।")+" अभी एंट्री सेव कर रहा हूँ।"
       : "Got it: "+amountLabel+(isExpense?" spent on ":" received from ")+purposeLabel+". I'm adding it to your FinPilot records now.";
-     setMessages(previous=>[...previous,{id:crypto.randomUUID(),role:"assistant",text:progressText,source:"Saving transaction",tool:"Pip · Transaction assistant"}].slice(-7));
+     const progressMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:progressText,source:"Saving transaction",tool:"Pip · Transaction assistant"};
+     setMessages(previous=>[...previous,progressMessage].slice(-7));
      try{
       const saveAndSpeech=await Promise.allSettled([
        addTransaction(parsed.transaction),
