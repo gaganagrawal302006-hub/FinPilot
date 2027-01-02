@@ -96,6 +96,6 @@ export function buildCommitmentPaymentEntry(
     billedMinor: transaction.amountMinor,
     status: "paid",
     transactionId: transaction.id,
-    amountChanged: transaction.amountMinor !== commitment.expectedAmountMinor,
+    amountChanged: commitment.amountMode === "fixed" && transaction.amountMinor !== commitment.expectedAmountMinor,
   };
 }
