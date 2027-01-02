@@ -64,7 +64,15 @@ function normaliseText(value: string): string {
     .trim();
 }
 
-const EXPENSE_INTENT = /\b(spent|spend|expense|expenses|paid|pay|bought|purchase|purchased|debited|debit|sent|transferred|transfer|gave|given|lent|loaned|kharch|kharcha|kharch kiya|kharch kiye|kharida|kharidi|kharide|diye|de diye|de diya|diya|di|uda diye|uda diya|uda|lag gaye|lagaye|lagaya|liya|liye|lii|cost me)\b|(?:खर्च|खर्चा|खर्च किए|खर्च किये|खरीदा|खरीदी|खरीदे|दिए|दिया|भेजे|भेजा|उधार|ली|लिया|भुगतान|चुकाया|पैसे दिए|उड़ा दिए|खाया|पीया|पिया|पी)/i;
+export function isReferencedTransactionRequest(input: string): boolean {
+  const text = normaliseText(input);
+  const asksToAdd = /\\b(?:add|save|record|enter|include|log)\\b/i.test(text);
+  const namesAnEntry = /\\b(?:entry|transaction|expense|payment|record)\\b/i.test(text);
+  const refersBack = /\\b(?:provided|mentioned|shared|said|told|earlier|above|previous|specified|same)\\b|\\b(?:pehle|pichhli|pichhle)\\b|पहले|पिछली|पिछले|ऊपर/i.test(text);
+  return asksToAdd && namesAnEntry && refersBack;
+}
+
+const EXPENSE_INTENT = /\b(spent|spend|expended|expend|expenditure|expense|expenses|paid|pay|bought|purchase|purchased|debited|debit|sent|transferred|transfer|gave|given|lent|loaned|kharch|kharcha|kharch kiya|kharch kiye|kharida|kharidi|kharide|diye|de diye|de diya|diya|di|uda diye|uda diya|uda|lag gaye|lagaye|lagaya|liya|liye|lii|cost me)\b|(?:खर्च|खर्चा|खर्च किए|खर्च किये|खरीदा|खरीदी|खरीदे|दिए|दिया|भेजे|भेजा|उधार|ली|लिया|भुगतान|चुकाया|पैसे दिए|उड़ा दिए|खाया|पीया|पिया|पी)/i;
 const INCOME_INTENT = /\b(income|received|receive|got|earned|salary|stipend|allowance|credited|credit|refund|gift|kamaya|kamaye|mila|mili|aaye|aayi|paise mile|paisa aaya)\b|(?:कमाई|कमाया|कमाए|मिला|मिली|आया|आई|आयी|सैलरी|वेतन|जमा हुए|क्रेडिट हुआ)/i;
 const QUESTION_OR_INTENTION = /\b(how much|how many|how did i|what did i|what have i|where did i|when did i|why did i|did i|have i|show me|tell me|can you tell me|should i|should we|can i|could i|would i|what if|planning to|plan to|want to|need to|going to|will|tomorrow|next week|next month|later today|intend to|budget for|can afford|afford|compare|forecast|predict|will i|kitna kharch|kitne paise)\b|(?:कितना खर्च|कितने पैसे|क्या मैंने|क्या मुझे|मैंने कितना|मैंने कितने|कितना खर्च किया|किस पर खर्च|कब खर्च किया|कैसे बचाऊँ|कितना बचा|करूँगा|करूंगा|करेंगे|करूँगी|दूँगा|दूँगी|करना है|आने वाले)/i;
 const PAYMENT_METHODS: Array<[RegExp, PaymentMethod]> = [
@@ -182,7 +190,7 @@ function cleanDescription(value: string): string {
   return value
     .replace(/\b(?:today|yesterday|tomorrow|kal|aaj|parso|parson|via|using|cash|upi|gpay|google pay|phonepe|paytm|card|debit card|credit card|bank transfer|neft|imps)\b/gi, " ")
     .replace(/\b(?:i|we|maine|mainee|humne|hum|aaj|ek)\b/gi, " ")
-    .replace(/\b(?:have|has|spent|spend|paid|pay|bought|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|kharida|kharidi|kharide|khareeda|khareedi|khareede|hua|hui)\b/gi, " ")
+    .replace(/\b(?:have|has|spent|spend|expended|expend|expenditure|paid|pay|bought|buying|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|kharida|kharidi|kharide|khareeda|khareedi|khareede|hua|hui)\b/gi, " ")
     .replace(/(?:₹\s*[\d,]+(?:\.\d{1,2})?|\b[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rup(?:ay|aye)|रुपये|रुपए))/gi, " ")
     .replace(/\b[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?\b/gi, " ")
     .replace(/\b(?:on|for|of|as|a|an|the|my|ek|ka|ki|ke|par|pe|pr|mein|me|ko|se|ke liye)\b/gi, " ")
