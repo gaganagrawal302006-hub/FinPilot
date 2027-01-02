@@ -379,7 +379,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }else if(isOptionalDetailAffirmation&&pendingOptionalDetail){
     answer=language==="hi"?"ज़रूर। कौन-सी जानकारी जोड़नी है?":"Sure. What detail would you like me to add?";
     source="Transaction details";
-   }else if(pendingOptionalDetail&&!isExplicitFinancialQuestion(prompt)){
+   }else if(pendingOptionalDetail&&!optionalDetailUpdate&&!isExplicitFinancialQuestion(prompt)){
     pendingOptionalEntryDetailRef.current=null;
     answer=language==="hi"
      ?"कोई बात नहीं — आपकी "+getPipPurposeLabel(pendingOptionalDetail.description,language)+" वाली एंट्री सेव है।"
