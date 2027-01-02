@@ -40,7 +40,7 @@ function LandingEntry() {
     }
   });
 
-  if (!welcomeComplete) {
+  if (!welcomeComplete && !user) {
     return (
       <CinematicWelcome
         onStart={() => {
