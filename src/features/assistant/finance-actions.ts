@@ -135,7 +135,7 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
     };
   }
 
-  const goalAction = /\b(create|add|set|start|update|change|increase|reduce|contribute|put)\b.*\b(goal|savings goal|emergency fund)\b|\b(goal|savings goal)\b.*\b(create|add|set|update|change|target|contribute)\b|लक्ष्य.*(?:बनाओ|जोड़ो|बदलो)|बचत.*(?:लक्ष्य|जोड़ो)/i.test(q);
+  const goalAction = /\b(create|add|set|start|update|change|increase|reduce|raise|lower|contribute|put)\b.*\b(goal|savings goal|emergency fund)\b|\b(goal|savings goal)\b.*\b(create|add|set|update|change|target|contribute)\b|लक्ष्य.*(?:बनाओ|जोड़ो|बदलो)|बचत.*(?:लक्ष्य|जोड़ो)/i.test(q);
   if (goalAction && !/\?|\b(how much|what is|show|check|track|can i reach)\b/i.test(q)) {
     const operation = /\b(contribute|put|add)\b.*\b(to|towards|into)\b/i.test(q) && /\b(goal|savings|fund)\b/i.test(q)
       ? "contribute"
