@@ -703,7 +703,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   if(localSpeechStatus==="checking")setVoiceError("Checking for the free offline speech pack. Tap Speak to Pip again in a moment.");
   else if(localSpeechStatus==="downloading")setVoiceError("The offline speech pack is still being prepared. Try again after it finishes.");
   else setVoiceError("This browser does not provide on-device speech recognition for "+(voiceLanguage==="hi"?"Hindi":"English")+". FinPilot will not send audio to a remote speech service. You can type instead.");
- },[voiceLanguage,localSpeechStatus]);
+ },[voiceLanguage,localSpeechStatus,setLocalSpeechStatus]);
 
  const personalLink=isPersonal?"/app/insights":"/login";
  const modeLabel=!authReady?"Getting Pip ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
