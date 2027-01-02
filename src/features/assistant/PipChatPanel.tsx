@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Paperclip, Send, X } from "lucide-react";
+import { PipMascot } from "./PipMascot";
 import { usePipAssistant } from "./PipAssistantContext";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { extractImageText } from "../../lib/imageOcr";
@@ -10,7 +11,7 @@ import { getTodayIsoDate } from "../../lib/dates";
 interface PipChatPanelProps { variant?: "home" | "drawer"; onClose?: () => void; }
 
 export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
-  const { messages, question, setQuestion, questionInputMode, setQuestionInputMode, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, voiceLanguage, setVoiceLanguage, isListening, isSpeaking, voiceError, voiceDisclosure, startVoiceInput, stopVoiceInput, stopSpeaking } = usePipAssistant();
+  const { messages, question, setQuestion, questionInputMode, setQuestionInputMode, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, mascotAction, motionKey, financialState, voiceLanguage, setVoiceLanguage, isListening, isSpeaking, voiceError, voiceDisclosure, startVoiceInput, stopVoiceInput, stopSpeaking } = usePipAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   const { addTransaction, uploadReceipt, setActiveMonth } = useFinPilot();
   const [documentScan, setDocumentScan] = useState<{ file: File; text: string; confidence: number; details: ReturnType<typeof parseFinancialDocumentText> } | null>(null);
