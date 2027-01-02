@@ -214,7 +214,7 @@ export function SettingsPage() {
           <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip uses Qwen 3.8 Flash through a protected server function. There is no model download or GPU requirement. FinPilot still owns all financial calculations, validations and database writes.</p>
         </div>
       </div>
-      <p className="text-xs leading-relaxed text-[var(--text-muted)]">For signed-in chats, Pip sends your question and the relevant financial summary to Alibaba Cloud Model Studio to generate an explanation. Do not use real account details in public demos. Alibaba's standard API policy retains prompts and responses for up to 30 days and says business data is not used to train its foundation models.</p>
+      <p className="text-xs leading-relaxed text-[var(--text-muted)]">For signed-in chats, Pip sends your question and the relevant financial summary to the configured AI provider. With the default Alibaba Model Studio setup, prompts and responses are normally retained for up to 30 days (subject to legal/security exceptions); Zero Data Retention is an enterprise option. Use synthetic data in public demos.</p>
       {learnedAliases.length > 0 ? <button type="button" onClick={clearLearnedAliases} className="w-fit text-xs font-medium text-[var(--primary)] hover:underline">Clear Pip's saved words ({learnedAliases.length})</button> : null}
     </Card>
     <Card className="space-y-4">
