@@ -65,7 +65,7 @@ function numericTokens(input: string): string[] {
  * Parses an untrusted local-model classification. Only intent/tool labels are
  * accepted; numerical values, dates and arbitrary fields are rejected.
  */
-export function validateModelIntent(raw: string): ValidatedPipModelIntent | null {
+export function validateModelIntent(raw: string, originalText?: string): ValidatedPipModelIntent | null {
   const text = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -81,7 +81,7 @@ export function validateModelIntent(raw: string): ValidatedPipModelIntent | null
     if (record.language !== undefined && record.language !== "en" && record.language !== "hi") return null;
     if (record.normalizedText !== undefined) {
       if (typeof record.normalizedText !== "string" || !record.normalizedText.trim() || record.normalizedText.length > 2_000) return null;
-      if (JSON.stringify(numericTokens(raw)) !== JSON.stringify(numericTokens(record.normalizedText))) return null;
+      if (!originalText || JSON.stringify(numericTokens(originalText)) !== JSON.stringify(numericTokens(record.normalizedText))) return null;
     }
     return { intent: record.intent as PipConversationIntent, tool: record.tool,
       ...(record.language === "en" || record.language === "hi" ? { language: record.language } : {}),

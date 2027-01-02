@@ -213,7 +213,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    if(isPersonal && couldBeCompletedTransaction(prompt) && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await callHostedMoneyCoach("interpret",prompt);
-     modelIntent=validateModelIntent(rawIntent);
+     modelIntent=validateModelIntent(rawIntent,prompt);
      if(modelIntent){tool=modelIntent.tool as MoneyAgentTool;if(modelIntent.language)language=modelIntent.language;}
     }catch{
      // The deterministic transaction parser remains the fallback when hosted AI is unavailable.

@@ -69,7 +69,7 @@ test("accepts safe language normalization when all numeric tokens are unchanged"
   assert.deepEqual(validateModelIntent(JSON.stringify({
     intent: "record_expense", tool: "monthly_overview", language: "hi",
     normalizedText: "Maine chai par 50 rs kharch kiye",
-  })), {
+  }), "Maine chai par 50 rs kharch kiye"), {
     intent: "record_expense", tool: "monthly_overview", language: "hi",
     normalizedText: "Maine chai par 50 rs kharch kiye",
   });
@@ -79,7 +79,7 @@ test("rejects normalization that changes or invents a transaction amount", () =>
   assert.equal(validateModelIntent(JSON.stringify({
     intent: "record_expense", tool: "monthly_overview", language: "hi",
     normalizedText: "Maine chai par 500 rs kharch kiye",
-  })), null);
+  }), "Maine chai par 50 rs kharch kiye"), null);
 });
 
 test("rejects unsupported model normalization fields and languages", () => {
