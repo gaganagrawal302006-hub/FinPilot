@@ -223,5 +223,5 @@ test("answers the exact monthly comparison questions with increase and decrease 
   assert.doesNotMatch(increasedAnswer, /Groceries \(\+₹200\)/);
 
   const hindiAnswer = buildFallbackMoneyAnswer("इस महीने पिछले महीने से कौन से खर्च बढ़े?", snapshot, "hi");
-  assert.match(hindiAnswer, /Food and drinks \(\+₹200\)|खर्च/);
+  assert.match(hindiAnswer, /Food and drinks \(\+₹200\)/);
 });
