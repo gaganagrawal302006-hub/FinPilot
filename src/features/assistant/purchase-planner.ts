@@ -255,7 +255,7 @@ export function calculatePurchaseAffordability(
 }
 export function parsePurchasePrice(text: string): number | null {
   const currency = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?/i);
-  const suffix = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs|rs\.?|rupees?)\b/i);
+  const suffix = text.match(/([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs|rs\.?|rupees?)\b/i);
   const bare = text.trim().match(/^[₹\s]*([\d,]+(?:\.\d{1,2})?)[\s₹]*$/);
   const match = currency ?? suffix ?? bare;
   if (!match) return null;
@@ -271,7 +271,7 @@ export function detectFuturePurchaseIdea(text: string): { item: string; amountMi
   if (!intent.test(text) && !hinglish.test(text)) return null;
   const amountMinor = parsePurchasePrice(text);
   const item = text.replace(intent, " ")
-    .replace(/[₹]/g, " ").replace(/\b(?:for|at|around|about|price|costing|costs?|worth|rs\.?|inr|rupees?|ka|ki|ke|lene|lena|kharidne|kharidna|soch|raha|rahi|rahe|rha|hu|hoon|hun|hai|hain|main|mein|mai|i|am|a|the|buying|buy|get|thinking|about)\b/gi, " ")
+    .replace(/[₹]/g, " ").replace(/\b(?:for|at|around|about|price|costing|costs?|worth|rs\.?|inr|rupees?|ka|ki|ke|lene|lena|kharidne|kharidna|soch|raha|rahi|rahe|rha|hu|hoon|hun|hai|hain|main|mein|mai|i|am|a|the|buying|buy|get|thinking|about)\b/gi, " ").replace(/(?:मैं|हूँ|हूं|है|हैं|रहा|रही|रहे|का|की|के|लेने|खरीदने|खरीदना|सोच)/g, " ")
     .replace(/[\d,]+(?:\.\d+)?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?/gi, " ").replace(/\s+/g, " ")
     .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "").trim();
   return { item: item.slice(0, 60) || "this purchase", amountMinor };
@@ -292,7 +292,7 @@ export function buildPurchasePlanReply(plan: PurchaseAffordabilityPlan, language
     : `The lowest projected balance over the next 60 days is ${m(plan.minimumProjectedBalanceNowMinor ?? 0)} against your reserve of ${m(plan.minimumReserveMinor)}. Buying now looks manageable from the records available.`);
   else if (plan.status === "wait_for_salary") lines.push(language === "hi"
     ? `अभी खरीदने पर ${plan.firstDateBelowReserve} को रिज़र्व से नीचे जा सकते हैं। अगली सैलरी ${plan.nextSalaryDate} को लगभग ${m(plan.expectedSalaryMinor ?? 0)} है। उसके बाद खरीदने पर लगभग ${m(plan.balanceAfterPurchaseOnSalaryDateMinor ?? 0)} बचेंगे।`
-    : `Buying now would dip below your reserve on ${plan.firstDateBelowReserve}. Your next expected salary is ${m(plan.expectedSalaryMinor ?? 0)} on ${plan.nextSalaryDate}; buying after it would leave about ${m(plan.balanceAfterPurchaseOnSalaryDateMinor ?? 0)}.`);
+    : `Buying now would dip below your reserve on ${plan.firstDateBelowReserve}, leaving a gap of about ${m(plan.gapToSafePurchaseMinor)} before payday. Your next expected salary is ${m(plan.expectedSalaryMinor ?? 0)} on ${plan.nextSalaryDate}; buying after it would leave about ${m(plan.balanceAfterPurchaseOnSalaryDateMinor ?? 0)}.`);
   else lines.push(language === "hi"
     ? `अभी खरीदने पर ${plan.firstDateBelowReserve ?? "आने वाले दिनों"} में रिज़र्व से नीचे जा सकते हैं और अगली सैलरी के बाद भी खरीद सुरक्षित नहीं दिखती। अभी लगभग ${m(plan.gapToSafePurchaseMinor)} अतिरिक्त चाहिए।`
     : `Buying now would fall below your reserve on ${plan.firstDateBelowReserve ?? "an upcoming day"}, and waiting until the next expected payday still does not make it safe. You need about ${m(plan.gapToSafePurchaseMinor)} more.`);
