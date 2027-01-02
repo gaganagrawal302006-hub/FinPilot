@@ -149,3 +149,8 @@ This document is the target contract. Existing code already contains determinist
 ## Implemented bill-payment matching
 
 The Bills screen can now match a user-selected existing expense to a commitment. Candidate expenses are limited to the selected month, exclude possible duplicates and transactions already linked to another commitment, and are ranked by merchant/name, category and amount similarity. The user must confirm the match. The selected transaction ID, amount and date are stored in the commitment's existing JSONB history field, so this requires no new table or schema migration. A confirmed paid-history entry takes precedence over the older heuristic when calculating unpaid commitments for budget headroom. A transaction is never duplicated by the matching workflow.
+
+
+## Implemented history-based budget suggestions
+
+Pip and the Budgets screen can suggest starting category limits when the three immediately preceding complete calendar months each contain recorded activity for that category. The suggested amount is the average recorded category spend rounded up to the next ₹100. Categories with an existing budget for the selected month are not repeated. The user must review the suggestion and explicitly save it. The suggestion is not an assessment of affordability because it does not replace a full review of income, fixed obligations, reserves and savings goals.

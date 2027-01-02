@@ -122,6 +122,14 @@ export function BudgetsPage() {
     }
   };
 
+  const useBudgetSuggestion = (suggestion: typeof moneySnapshot.budgetSuggestions[number]) => {
+    setEditingBudget(null);
+    setCategory(suggestion.category);
+    setAmountText(formatPaiseForInput(suggestion.suggestedLimitMinor));
+    setError("");
+    setModalOpen(true);
+  };
+
   const handleRemove = async (budget: Budget) => {
     if (removingBudgetId) return;
     setRemovingBudgetId(budget.id);
@@ -212,11 +220,40 @@ export function BudgetsPage() {
         </Card>
       </section>
 
+      {moneySnapshot.budgetSuggestions.length > 0 && (
+        <Card className="space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Suggested starting limits</h3>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+              Based on recorded spending in the three previous complete months. These are optional tracking targets, not an affordability assessment. Review them against your income, bills and savings needs before saving.
+            </p>
+          </div>
+          <div className="divide-y divide-[var(--border)]">
+            {moneySnapshot.budgetSuggestions.map((suggestion) => (
+              <div key={suggestion.category} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">{suggestion.category}</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    Average recorded spend: {formatMoney(suggestion.averageMonthlySpendMinor)}/month · {suggestion.monthsObserved} months
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
+                    Suggested starting limit: {formatMoney(suggestion.suggestedLimitMinor)}
+                  </p>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => useBudgetSuggestion(suggestion)}>
+                  Use suggestion
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {usages.length === 0 ? (
         <EmptyState
           icon={<Wallet className="h-5 w-5" />}
           title={`No budgets set for ${formatMonthLabel(activeMonth)}`}
-          description="FinPilot never guesses your limits. Add a budget for groceries, food, transport, or bills to see how much room you have left."
+          description="Add a limit yourself or choose a history-based starting suggestion when enough previous-month spending records are available."
           action={
             <Button variant="primary" onClick={openAdd}>
               <Plus className="h-4 w-4" />

@@ -185,3 +185,12 @@ npm run build
 - Budget commitment calculations now prefer a confirmed paid-history entry over the legacy text/amount heuristic, preventing a confirmed bill from remaining counted as upcoming.
 - A selected transaction is linked, never copied; the workflow cannot create a duplicate expense.
 - Validation: GitHub Actions quality workflow to run on this branch update. Browser interaction and Supabase persistence still require manual verification before release.
+
+
+## January 2, 2027 — evidence-based budget starting limits
+
+- Added optional budget suggestions to Pip's budget response, monthly review and the Budgets page.
+- Suggestions are based on category spending recorded in each of the three preceding complete calendar months, exclude possible duplicates and current-month budgets, and round up to a ₹100 increment.
+- The user must choose "Use suggestion" and save the prefilled form; no spending limit is created automatically.
+- The UI and assistant explain that recorded spending history is not a full affordability assessment. Users should review income, bills and savings needs before adopting a limit.
+- The fixed/variable bill reconciliation flag now reports an amount difference only for fixed commitments; fluctuations in variable bills are not labelled unexpected.
