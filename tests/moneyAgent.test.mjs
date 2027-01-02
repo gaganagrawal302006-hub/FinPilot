@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   selectMoneyAgentTool,
+  runMoneyAgentTool,
   buildFallbackMoneyAnswer,
   buildMoneyAgentSnapshot,
   buildMonthlyReview,
@@ -201,4 +202,26 @@ test("keeps detected recurring payments distinct from confirmed subscriptions", 
   assert.match(answer, /Netflix/);
   assert.match(answer, /Possible recurring payments to review/);
   assert.match(answer, /Spotify/);
+});
+
+
+test("answers the exact monthly comparison questions with increase and decrease directions", () => {
+  const snapshot = buildMoneyAgentSnapshot([
+    moneyTransaction("food-last", "2026-12-10", 80000, "Food and drinks", "Cafe"),
+    moneyTransaction("groceries-last", "2026-12-12", 50000, "Groceries", "Market"),
+    moneyTransaction("food-now", "2027-01-10", 100000, "Food and drinks", "Cafe"),
+    moneyTransaction("groceries-now", "2027-01-12", 30000, "Groceries", "Market"),
+  ], [], [], [], "2027-01");
+
+  const comparison = runMoneyAgentTool("category_comparison", snapshot);
+  assert.ok(comparison.some((line) => /Highest spending category: Food and drinks at ₹1,000/.test(line)));
+  assert.ok(comparison.some((line) => /Food and drinks: spending increased by ₹200/.test(line)));
+  assert.ok(comparison.some((line) => /Groceries: spending decreased by ₹200/.test(line)));
+
+  const increasedAnswer = buildFallbackMoneyAnswer("What expenses increased compared with last month?", snapshot);
+  assert.match(increasedAnswer, /Food and drinks \(\+₹200\)/);
+  assert.doesNotMatch(increasedAnswer, /Groceries \(\+₹200\)/);
+
+  const hindiAnswer = buildFallbackMoneyAnswer("इस महीने पिछले महीने से कौन से खर्च बढ़े?", snapshot, "hi");
+  assert.match(hindiAnswer, /Food and drinks \(\+₹200\)|खर्च/);
 });
