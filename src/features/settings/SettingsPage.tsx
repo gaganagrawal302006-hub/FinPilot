@@ -75,7 +75,7 @@ export function SettingsPage() {
         salaryPaydayDay,
         expectedSalaryMinor,
       });
-      pushToast({ tone: "success", title: "Money-planning details saved", description: "Pip can now compare purchases with your available funds, bills and expected payday." });
+      pushToast({ tone: "success", title: "Money-planning details saved", description: "Piggy can now compare purchases with your available funds, bills and expected payday." });
     } catch (cause) {
       pushToast({ tone: "error", title: "Money-planning details not saved", description: cause instanceof Error ? cause.message : "Please try again." });
     } finally {
@@ -195,7 +195,7 @@ export function SettingsPage() {
       <Button variant="secondary" size="sm" loading={isSigningOut} loadingLabel="Signing out…" onClick={() => void handleSignOut()}><LogOut size={15}/> Sign out</Button>
     </Card>
     <Card className="space-y-4 border-[var(--primary)]/20">
-      <div><h3 className="font-semibold">Money planning</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Give Pip a recent available-funds figure and your payday details. These are user-entered planning inputs, not a live bank connection.</p></div>
+      <div><h3 className="font-semibold">Money planning</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Give Piggy a recent available-funds figure and your payday details. These are user-entered planning inputs, not a live bank connection.</p></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1.5"><span className="text-xs font-semibold text-[var(--text-secondary)]">Available funds today (₹)</span><input type="number" min="0" step="0.01" value={balanceInput} onChange={(event) => setBalanceInput(event.target.value)} placeholder="e.g. 15100" className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"/></label>
         <label className="space-y-1.5"><span className="text-xs font-semibold text-[var(--text-secondary)]">Balance is accurate as of</span><input type="date" max={getTodayIsoDate()} value={balanceDateInput} onChange={(event) => setBalanceDateInput(event.target.value)} disabled={!balanceInput.trim()} className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)] disabled:opacity-50"/></label>
@@ -203,7 +203,7 @@ export function SettingsPage() {
         <label className="space-y-1.5"><span className="text-xs font-semibold text-[var(--text-secondary)]">Usual salary day (1–31)</span><input type="number" min="1" max="31" step="1" value={salaryDayInput} onChange={(event) => setSalaryDayInput(event.target.value)} placeholder="e.g. 5" className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"/></label>
         <label className="space-y-1.5 sm:col-span-2"><span className="text-xs font-semibold text-[var(--text-secondary)]">Expected monthly salary (₹, optional)</span><input type="number" min="0" step="0.01" value={salaryInput} onChange={(event) => setSalaryInput(event.target.value)} placeholder="Leave blank to infer from recorded salary entries" className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"/></label>
       </div>
-      <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">Pip uses confirmed salary transactions to infer a payday when there is enough history. Entering a day and amount here overrides that estimate. Update available funds whenever your real balance changes; this field does not sync with your bank.</p>
+      <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">Piggy uses confirmed salary transactions to infer a payday when there is enough history. Entering a day and amount here overrides that estimate. Update available funds whenever your real balance changes; this field does not sync with your bank.</p>
       <div><Button size="sm" loading={isSavingMoneyPlan} loadingLabel="Saving money plan…" onClick={() => void saveMoneyPlan()}>Save money-planning details</Button></div>
     </Card>
     <Card className="space-y-4 border-[var(--primary)]/25">
@@ -211,11 +211,11 @@ export function SettingsPage() {
         <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
         <div className="min-w-0">
           <h3 className="font-semibold">Hosted AI assistant</h3>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip uses hosted Qwen 3.8 Flash by default through a protected server function. A compatible provider can be selected server-side. There is no model download or GPU requirement. FinPilot still owns all financial calculations, validations and database writes.</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Piggy uses hosted Qwen 3.8 Flash by default through a protected server function. A compatible provider can be selected server-side. There is no model download or GPU requirement. FinPilot still owns all financial calculations, validations and database writes.</p>
         </div>
       </div>
-      <p className="text-xs leading-relaxed text-[var(--text-muted)]">For signed-in chats, Pip sends your question and the relevant financial summary to the configured AI provider. With the default Alibaba Model Studio setup, prompts and responses are normally retained for up to 30 days (subject to legal/security exceptions); Zero Data Retention is an enterprise option. Use synthetic data in public demos.</p>
-      {learnedAliases.length > 0 ? <button type="button" onClick={clearLearnedAliases} className="w-fit text-xs font-medium text-[var(--primary)] hover:underline">Clear Pip's saved words ({learnedAliases.length})</button> : null}
+      <p className="text-xs leading-relaxed text-[var(--text-muted)]">For signed-in chats, Piggy sends your question and the relevant financial summary to the configured AI provider. With the default Alibaba Model Studio setup, prompts and responses are normally retained for up to 30 days (subject to legal/security exceptions); Zero Data Retention is an enterprise option. Use synthetic data in public demos.</p>
+      {learnedAliases.length > 0 ? <button type="button" onClick={clearLearnedAliases} className="w-fit text-xs font-medium text-[var(--primary)] hover:underline">Clear Piggy's saved words ({learnedAliases.length})</button> : null}
     </Card>
     <Card className="space-y-4">
       <div><h3 className="font-semibold">Appearance</h3><p className="mt-1 text-xs text-[var(--text-muted)]">Choose the look that feels comfortable.</p></div>
@@ -228,15 +228,15 @@ export function SettingsPage() {
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
-          <div className="min-w-0"><h3 className="font-semibold">Pip companion</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Let Pip follow you across dashboard, activity, bills, budgets and other finance pages. The homepage mascot always remains visible.</p></div>
+          <div className="min-w-0"><h3 className="font-semibold">Piggy companion</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Let Piggy follow you across dashboard, activity, bills, budgets and other finance pages. The homepage mascot always remains visible.</p></div>
         </div>
-        <button type="button" role="switch" aria-checked={preferences.showPipOnAppPages} aria-label="Show Pip on other pages"
+        <button type="button" role="switch" aria-checked={preferences.showPipOnAppPages} aria-label="Show Piggy on other pages"
           onClick={() => updatePreferences({ showPipOnAppPages: !preferences.showPipOnAppPages })}
           className={"relative h-7 w-12 shrink-0 rounded-full border transition-colors " + (preferences.showPipOnAppPages ? "border-[var(--primary)] bg-[var(--primary)]" : "border-[var(--border-strong)] bg-[var(--surface-hover)]")}>
           <span className={"absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform " + (preferences.showPipOnAppPages ? "translate-x-[22px]" : "translate-x-0.5")}/>
         </button>
       </div>
-      <p className="text-xs text-[var(--text-muted)]">{preferences.showPipOnAppPages ? "Pip is available on your finance pages." : "Pip is hidden on finance pages; the homepage assistant remains available."}</p>
+      <p className="text-xs text-[var(--text-muted)]">{preferences.showPipOnAppPages ? "Piggy is available on your finance pages." : "Piggy is hidden on finance pages; the homepage assistant remains available."}</p>
     </Card>
     <Card className="space-y-3">
       <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-[var(--success)]"/><h3 className="font-semibold">Privacy and security</h3></div>
