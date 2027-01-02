@@ -10,7 +10,7 @@ import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { formatVoiceTranscript } from "./speech-script";
-import { getPipVoiceAudioLevel, PIP_VOICE_RMS_THRESHOLD, PIP_VOICE_SILENCE_MS, shouldAutoSendPipVoice } from "./voice-conversation";
+import { getPipVoiceAudioLevel, PIP_VOICE_RMS_THRESHOLD, shouldAutoSendPipVoice } from "./voice-conversation";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
