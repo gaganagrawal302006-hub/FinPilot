@@ -8,7 +8,7 @@ export interface ShortfallMatch {
 }
 
 const SHORTFALL_INTENT = /\b(?:short|shortfall|missing|lagging|less by|kam pad|kam pad rahe|kam pad raha|kami|short ho|kam hain|kam hai)\b|(?:कम पड़|कम पड़ रहे|कम पड़ रहा|कम हैं|कम है|कमी|पैसे गायब)/i;
-const SAVINGS_INTENT = /\b(?:save|saving|savings|put aside|set aside|build savings|save up|reach my savings target|bach|bacha|bachaa|bachat|bachana|bachane|bachao|bach sakta|bach sakti|bacha skta|bacha sakta|bacha sakti|jama kar|jald se jald)\b|(?:बचत|बचाना|बचाने|बचाऊँ|बचाऊं|बचा सकता|बचा सकती|बचा सकूं|जमा करना|जल्दी बचा)/i;
+const SAVINGS_INTENT = /\b(?:save|saving|savings|put aside|set aside|build savings|save up|reach my savings target|bach|bacha|bachaa|bachat|bachana|bachane|bachao|bach sakta|bach sakti|bacha skta|bacha sakta|bacha sakti|jama kar|jald se jald|jod|jodna|jod paana|jama|jama karna|ikhatta|ikhatta karna)\b|(?:बचत|बचाना|बचाने|बचाऊँ|बचाऊं|बचा सकता|बचा सकती|बचा सकूं|जमा करना|जल्दी बचा|जोड़ना|जोड़ सकूं|इकट्ठा करना)/i;
 const AMOUNT = /(?:₹\s*|rs\.?\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|hazaar|hazar|hajar|हजार|हज़ार|lakh|lac|लाख)?|([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|hazaar|hazar|hajar|हजार|हज़ार|lakh|lac|लाख)\b|\b([\d,]+(?:\.\d{1,2})?)\s*(?:rupees?|rup(?:ay|aye)|रुपये|रुपए)\b/i;
 
 function possibleCounterparty(transaction: Transaction): string | null {
@@ -35,8 +35,8 @@ export function isSavingsPlanningRequest(question: string): boolean {
 export function getSavingsTargetMinor(question: string): number | null {
   const text = normaliseSpokenMoneyAmounts(question);
   const match = text.match(AMOUNT)
-    ?? text.match(/\b(?:save|saving|savings|bach|bacha|bachaa|bachao|bachana|bachane|बचत|बचाना|बचाने|बचा)\s+(?:about\s+|around\s+|लगभग\s+)?([\d,]+(?:\.\d{1,2})?)\b/i)
-    ?? text.match(/\b([\d,]+(?:\.\d{1,2})?)\s+(?:(?:kaise|jaldi|jald|soon|quickly|asap|कैसे|जल्दी|जल्द)\s+){0,4}(?:bach|bacha|bachaa|bachana|bachane|save|saving|बचत|बचाने|बचा)\b/i)
+    ?? text.match(/\b(?:save|saving|savings|put aside|set aside|bach|bacha|bachaa|bachao|bachana|bachane|jod|jodna|jama|ikhatta|बचत|बचाना|बचाने|बचा|जोड़ना|जमा|इकट्ठा)\s+(?:about\s+|around\s+|लगभग\s+)?([\d,]+(?:\.\d{1,2})?)\b/i)
+    ?? text.match(/\b([\d,]+(?:\.\d{1,2})?)\s+(?:(?:kaise|jaldi|jald|soon|quickly|asap|कैसे|जल्दी|जल्द)\s+){0,4}(?:bach|bacha|bachaa|bachana|bachane|jod|jodna|jama|ikhatta|save|saving|put aside|set aside|बचत|बचाने|बचा|जोड़ना|जमा|इकट्ठा)\b/i)
     ?? text.match(/([\d,]+(?:\.\d{1,2})?)\s*(?=(?:rupees?|rs\.?|inr|रुपये|रुपए|की बचत|बचाने|बचत|बचा|bach|bacha|save|saving))/i);
   if (!match) return null;
   const raw = (match[1] ?? match[3] ?? match[5])?.replace(/,/g, "");
