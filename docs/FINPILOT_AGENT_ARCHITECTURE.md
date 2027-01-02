@@ -10,15 +10,22 @@ FinPilot is a decision-support product, not an investment, credit, tax or legal 
 
 Use one optional language model, a deterministic finance engine and a validated action layer. Do not chain multiple LLMs for every message.
 
-- **Conversation and intent layer:** Pip understands English, Hindi and Hinglish. The current optional Qwen 2.5 0.5B browser model can help classify ambiguous intent and phrase explanations when explicitly enabled. It is not required to run the application and must never be required for calculations or writes.
+- **Conversation and intent layer:** Pip understands English, Hindi and Hinglish. Hosted Qwen 3.8 Flash is the primary language-model adapter for signed-in conversations. It can classify transaction intent and phrase explanations from the verified context assembled by FinPilot.
+- **Deterministic fallback:** When the hosted API is unconfigured, offline, rate-limited or out of free quota, Pip continues with its local transaction parser and verified finance answers. No Qwen download is required.
 - **Deterministic finance engine:** TypeScript owns money arithmetic, categorisation rules, comparisons, recurring-payment signals, budget headroom, forecasts and goal calculations.
 - **Tool/action layer:** A typed router maps a request to a small read or write operation. Every write is validated against an explicit schema and the current user's permissions.
 - **Persistence layer:** Existing Supabase data access and Row Level Security remain authoritative. No model receives service-role credentials or direct database access.
 - **Voice layer:** Browser speech recognition and speech synthesis remain the default. A voice input is treated like typed text after transcription; the same validation and action pipeline applies.
 
-### Why not make Gemini the required runtime?
+### Hosted inference and privacy
 
-A free hosted API is not an unlimited service. Quotas and terms can change, and a hackathon demo should not fail when a quota is reached. FinPilot should not send private financial records to an unpaid hosted AI tier. A hosted provider can be evaluated later as an optional adapter only after its current terms, data handling, rate limits and fallback behavior are verified. No provider key belongs in browser code.
+- The primary model is Alibaba Cloud Model Studio `qwen3.8-flash` in the Singapore / International service scope.
+- The browser calls the authenticated `money-coach` Supabase Edge Function. `QWEN_API_KEY` is stored only as an Edge Function secret; it must never appear in React code, Vite environment variables or Git.
+- The function accepts only `answer` and `interpret` modes, authenticates the Supabase user, applies a per-instance request limit, caps prompt/output size and uses a timeout.
+- The model receives the user's message and the minimum verified finance summary required to answer. Use synthetic records in public demos and do not send credentials, card numbers, bank login information or other highly sensitive details.
+- Qwen output is explanatory/classificatory only. It cannot access Supabase or execute a write. The typed local validators and existing authenticated app actions remain authoritative.
+- The Singapore free quota is time- and token-limited. Configure Alibaba's **Free Quota Only** switch before use; the Edge Function also falls back when the provider returns an error or quota response.
+- Keep provider terms, data-retention policy and quotas under review. No model is described as unlimited or guaranteed free.
 
 ## Request lifecycle
 
