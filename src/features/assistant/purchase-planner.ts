@@ -235,7 +235,7 @@ export function calculatePurchaseAffordability(
 }
 export function parsePurchasePrice(text: string): number | null {
   const currency = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?/i);
-  const suffix = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)\b/i);
+  const suffix = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs|rs\.?|rupees?)\b/i);
   const bare = text.trim().match(/^[₹\s]*([\d,]+(?:\.\d{1,2})?)[\s₹]*$/);
   const match = currency ?? suffix ?? bare;
   if (!match) return null;
@@ -246,12 +246,12 @@ export function parsePurchasePrice(text: string): number | null {
   return parseRupeesToPaise(String(number * multiplier));
 }
 export function detectFuturePurchaseIdea(text: string): { item: string; amountMinor: number | null } | null {
-  const intent = /\b(?:thinking about buying|thinking of buying|want to buy|planning to buy|plan to buy|considering buying|should i buy|can i buy|thinking of getting|want to get|planning to get|purchase a|buy a|buy the|get a)\b|(?:खरीदने का सोच|खरीदने की सोच|लेने का सोच|लेने की सोच|खरीदना चाहता|खरीदना चाहती|लूँ क्या|लूं क्या)/i;
+  const intent = /\b(?:thinking about buying|thinking of buying|thinking to buy|want to buy|planning to buy|plan to buy|considering buying|should i buy|can i buy|thinking of getting|want to get|planning to get|purchase a|buy a|buy the|get a)\b|(?:खरीदने का सोच|खरीदने की सोच|लेने का सोच|लेने की सोच|खरीदना चाहता|खरीदना चाहती|लूँ क्या|लूं क्या)/i;
   const hinglish = /(?:soch rha|soch rahi|soch raha|soch rahe).{0,30}(?:lene|lena|kharid|buy)|(?:lene|lena|kharidne).{0,30}(?:soch rha|soch rahi|soch raha|soch rahe)/i;
   if (!intent.test(text) && !hinglish.test(text)) return null;
   const amountMinor = parsePurchasePrice(text);
-  const item = text.replace(intent, " ").replace(hinglish, " ")
-    .replace(/\b(?:for|at|around|about|price|costing|costs?|worth|rs\.?|inr|rupees?|ka|ki|ke|lene|lena|kharidne|kharidna|soch|raha|rahi|rahe|rha|hu|hoon|hun|hai|hain|main|mein|i|am|a|the|buying|buy|get|thinking|about)\b/gi, " ")
+  const item = text.replace(intent, " ")
+    .replace(/\b(?:for|at|around|about|price|costing|costs?|worth|rs\.?|inr|rupees?|ka|ki|ke|lene|lena|kharidne|kharidna|soch|raha|rahi|rahe|rha|hu|hoon|hun|hai|hain|main|mein|mai|i|am|a|the|buying|buy|get|thinking|about)\b/gi, " ")
     .replace(/[\d,]+(?:\.\d+)?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?/gi, " ").replace(/\s+/g, " ")
     .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "").trim();
   return { item: item.slice(0, 60) || "this purchase", amountMinor };
