@@ -152,6 +152,12 @@ Deno.serve(async (request: Request) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
   try {
+    const isGroqGptOss = endpointUrl.hostname === "api.groq.com" && model.startsWith("openai/gpt-oss-");
+    const tokenLimit = mode === "interpret" ? 160 : 420;
+    const messages = isGroqGptOss
+      // Groq recommends putting instructions in the user message for reasoning models.
+      ? [{ role: "user", content: systemPrompt + "\n\n" + prompt }]
+      : [{ role: "system", content: systemPrompt }, { role: "user", content: prompt }];
     const upstream = await fetch(endpointUrl, {
       method: "POST",
       headers: {
@@ -160,12 +166,11 @@ Deno.serve(async (request: Request) => {
       },
       body: JSON.stringify({
         model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: prompt },
-        ],
-        temperature: mode === "interpret" ? 0 : 0.25,
-        max_tokens: mode === "interpret" ? 120 : 420,
+        messages,
+        temperature: isGroqGptOss ? 0.2 : mode === "interpret" ? 0 : 0.25,
+        ...(isGroqGptOss
+          ? { max_completion_tokens: tokenLimit, reasoning_effort: "low", include_reasoning: false }
+          : { max_tokens: tokenLimit }),
         ...(endpointUrl.hostname.endsWith("aliyuncs.com") ? { enable_thinking: false } : {}),
         stream: false,
       }),
@@ -175,14 +180,14 @@ Deno.serve(async (request: Request) => {
     if (!upstream.ok) {
       if (upstream.status === 429 || upstream.status === 403) {
         return jsonResponse({
-          error: "Qwen's free quota or request limit may have been reached. Pip is using its verified answer fallback.",
+          error: "The hosted AI provider's free quota or request limit may have been reached. Pip is using its verified answer fallback.",
           code: "QWEN_QUOTA_OR_RATE_LIMIT",
         }, 429);
       }
       return jsonResponse({
         error: upstream.status >= 500
-          ? "Qwen is temporarily unavailable. Pip is using its verified answer fallback."
-          : "Qwen could not process this request. Pip is using its verified answer fallback.",
+          ? "The hosted AI provider is temporarily unavailable. Pip is using its verified answer fallback."
+          : "The hosted AI provider could not process this request. Pip is using its verified answer fallback.",
         code: "QWEN_UPSTREAM_ERROR",
       }, 503);
     }
@@ -190,7 +195,7 @@ Deno.serve(async (request: Request) => {
     const text = extractMessageContent(await upstream.json());
     if (!text) {
       return jsonResponse({
-        error: "Qwen returned an empty response. Pip is using its verified answer fallback.",
+        error: "The hosted AI provider returned an empty response. Pip is using its verified answer fallback.",
         code: "QWEN_EMPTY_RESPONSE",
       }, 502);
     }
@@ -200,7 +205,7 @@ Deno.serve(async (request: Request) => {
       : jsonResponse({ answer: text.slice(0, 3_500) });
   } catch {
     return jsonResponse({
-      error: "Qwen could not be reached. Pip is using its verified answer fallback.",
+      error: "The hosted AI provider could not be reached. Pip is using its verified answer fallback.",
       code: "QWEN_NETWORK_ERROR",
     }, 503);
   } finally {
