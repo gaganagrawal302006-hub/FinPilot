@@ -27,7 +27,8 @@ export function findShortfallMatch(
   today: string,
 ): ShortfallMatch | null {
   if (!SHORTFALL_INTENT.test(question)) return null;
-  const amount = question.match(AMOUNT)?.[1]?.replace(/,/g, "");
+  const amountMatch = question.match(AMOUNT);
+  const amount = (amountMatch?.[1] ?? amountMatch?.[2])?.replace(/,/g, "");
   const shortfallMinor = amount ? Math.round(Number(amount) * 100) : null;
   const todayMs = Date.parse(today + "T12:00:00Z");
   const candidates = transactions
