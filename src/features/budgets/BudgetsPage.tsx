@@ -225,7 +225,7 @@ export function BudgetsPage() {
           <div>
             <h3 className="text-sm font-semibold text-[var(--text-primary)]">Suggested starting limits</h3>
             <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Based on recorded spending in the three previous complete months. These are optional tracking targets, not an affordability assessment. Review them against your income, bills and savings needs before saving.
+              Pip uses three complete months when available. With only 7–28 days of records, it can show an early 30-day estimate instead. Short histories may include one-off purchases, so review limits against income, bills and savings before saving.
             </p>
           </div>
           <div className="divide-y divide-[var(--border)]">
@@ -234,7 +234,7 @@ export function BudgetsPage() {
                 <div>
                   <p className="text-sm font-semibold text-[var(--text-primary)]">{suggestion.category}</p>
                   <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                    Average recorded spend: {formatMoney(suggestion.averageMonthlySpendMinor)}/month · {suggestion.monthsObserved} months
+                    Estimated monthly spend: {formatMoney(suggestion.averageMonthlySpendMinor)} · {suggestion.basis === "three_month_history" ? "3 complete months" : suggestion.observedDays + " recorded days · early estimate"}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
                     Suggested starting limit: {formatMoney(suggestion.suggestedLimitMinor)}
@@ -253,7 +253,7 @@ export function BudgetsPage() {
         <EmptyState
           icon={<Wallet className="h-5 w-5" />}
           title={`No budgets set for ${formatMonthLabel(activeMonth)}`}
-          description="Add a limit yourself or choose a history-based starting suggestion when enough previous-month spending records are available."
+          description="You can add a limit now. Pip can suggest an early starting estimate after 7 days of recorded expenses, or a steadier estimate with three complete months."
           action={
             <Button variant="primary" onClick={openAdd}>
               <Plus className="h-4 w-4" />

@@ -277,6 +277,13 @@ export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
     facts.push(`${item.category} budget: ${formatMoney(item.spentMinor)} already spent plus ${formatMoney(item.upcomingCommitmentsMinor)} in unpaid commitments due this month means ${formatMoney(item.committedMinor)} is committed; ${formatMoney(item.remainingAfterCommitmentsMinor)} remains after those commitments.`);
   });
 
+  snapshot.budgetSuggestions.slice(0, 5).forEach((item) => {
+    const basis = item.basis === "three_month_history"
+      ? "three complete months"
+      : item.observedDays + " days of recorded activity";
+    facts.push(`Optional starting budget for ${item.category}: estimated monthly spending ${formatMoney(item.averageMonthlySpendMinor)}; suggested limit ${formatMoney(item.suggestedLimitMinor)}, based on ${basis}. Short-history estimates may be distorted by one-off purchases and are not an affordability assessment.`);
+  });
+
   snapshot.bills.slice(0, 5).forEach((bill) => {
     facts.push(`${bill.kind === "subscription" ? "Confirmed subscription" : "Recorded commitment"} — ${bill.name}: expected ${formatMoney(bill.expectedMinor)}, next due ${bill.dueDate}.`);
     if (bill.latestBilledMinor !== null) {
@@ -424,11 +431,14 @@ export function runMoneyAgentTool(
         return item.category + ": " + formatMoney(item.spentMinor) + " spent out of " + formatMoney(item.limitMinor) +
           "; upcoming bills " + formatMoney(item.upcomingCommitmentsMinor) + ". " + status;
       });
-      const suggestions = snapshot.budgetSuggestions.map((item) =>
-        "Optional starting limit for " + item.category + ": average recorded spend " +
-        formatMoney(item.averageMonthlySpendMinor) + " per month; suggested cap " +
-        formatMoney(item.suggestedLimitMinor) + ", based on three preceding complete months.",
-      );
+      const suggestions = snapshot.budgetSuggestions.map((item) => {
+        const basis = item.basis === "three_month_history"
+          ? "three complete months"
+          : item.observedDays + " days of recorded activity (early estimate)";
+        return "Optional starting limit for " + item.category + ": estimated monthly spend " +
+          formatMoney(item.averageMonthlySpendMinor) + "; suggested cap " +
+          formatMoney(item.suggestedLimitMinor) + ", based on " + basis + ".";
+      });
       return [
         ...currentBudgets,
         ...(suggestions.length ? ["History-based starting limits for categories without a budget (review before saving):", ...suggestions] : []),
@@ -548,17 +558,7 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
     ).join("\n");
   }
   if (tool === "budget_monitor") {
-    if (!snapshot.budgets.length) {
-      const suggestions = snapshot.budgetSuggestions.map((item) =>
-        "• " + item.category + ": तीन पिछले पूरे महीनों का औसत " +
-        formatMoney(item.averageMonthlySpendMinor) + "/माह; शुरुआती सीमा " +
-        formatMoney(item.suggestedLimitMinor) + ".",
-      );
-      return suggestions.length
-        ? "आपके रिकॉर्ड से कुछ शुरुआती बजट सीमाएँ:\n" + suggestions.join("\n") + "\nये खर्च के इतिहास पर आधारित सुझाव हैं, पूरी भुगतान क्षमता का आकलन नहीं। सेव करने से पहले जाँचें।"
-        : "इस महीने अभी कोई बजट सीमा तय नहीं है और शुरुआती सुझाव देने के लिए तीन पूरे महीनों का पर्याप्त रिकॉर्ड भी नहीं है।";
-    }
-    return "आपके बजट का आसान हाल:\n" + snapshot.budgets.map((item) => {
+    const budgetLines = snapshot.budgets.map((item) => {
       const remaining = item.remainingAfterCommitmentsMinor;
       const status = remaining < 0
         ? "बजट " + formatMoney(Math.abs(remaining)) + " से पार हो रहा है।"
@@ -568,7 +568,21 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
       return "• " + item.category + ": " + formatMoney(item.limitMinor) + " की सीमा में " +
         formatMoney(item.spentMinor) + " खर्च हुए। आने वाले बिल " +
         formatMoney(item.upcomingCommitmentsMinor) + " हैं। " + status;
-    }).join("\n");
+    });
+    const suggestions = snapshot.budgetSuggestions.map((item) => {
+      const basis = item.basis === "three_month_history"
+        ? "तीन पूरे महीने"
+        : item.observedDays + " दिनों का शुरुआती रिकॉर्ड";
+      return "• " + item.category + ": अनुमानित मासिक खर्च " +
+        formatMoney(item.averageMonthlySpendMinor) + "; शुरुआती सीमा " +
+        formatMoney(item.suggestedLimitMinor) + " (" + basis + " के आधार पर)।";
+    });
+    if (!budgetLines.length && !suggestions.length) return "अभी कोई बजट तय नहीं है और शुरुआती सीमा सुझाने के लिए कम-से-कम सात दिनों का खर्च रिकॉर्ड चाहिए।";
+    return [
+      ...(budgetLines.length ? ["आपके बजट का आसान हाल:", ...budgetLines] : ["अभी कोई बजट सीमा तय नहीं है।"]),
+      ...(suggestions.length ? ["रिकॉर्ड पर आधारित वैकल्पिक शुरुआती सीमाएँ:", ...suggestions] : []),
+      "कम दिनों का अनुमान एक बार की खरीद से बदल सकता है। सेव करने से पहले इसे अपनी आय, बिल और बचत के हिसाब से जाँचें।",
+    ].join("\n");
   }
   if (tool === "savings_planner") {
     const goalLines = snapshot.goals.map((goal) =>
@@ -674,17 +688,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
   }
 
   if (selectedTool === "budget_monitor") {
-    if (!snapshot.budgets.length) {
-      const suggestions = snapshot.budgetSuggestions.map((item) =>
-        "• " + item.category + ": average recorded spend " +
-        formatMoney(item.averageMonthlySpendMinor) + "/month; suggested starting limit " +
-        formatMoney(item.suggestedLimitMinor) + ".",
-      );
-      return suggestions.length
-        ? "Possible starting limits based on the previous three complete months:\n" + suggestions.join("\n") + "\nThese are based on recorded spending, not a full affordability assessment. Review them against income, bills and savings needs before saving."
-        : "You haven't set monthly limits yet, and there isn't enough recorded category history to suggest starting amounts.";
-    }
-    return "Here is your budget in simple terms:\n" + snapshot.budgets.map((item) => {
+    const budgetLines = snapshot.budgets.map((item) => {
       const remaining = item.remainingAfterCommitmentsMinor;
       const status = remaining < 0
         ? "You are " + formatMoney(Math.abs(remaining)) + " over this limit."
@@ -694,7 +698,21 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
       return "• " + item.category + ": " + formatMoney(item.spentMinor) + " spent out of " +
         formatMoney(item.limitMinor) + ". Upcoming bills: " + formatMoney(item.upcomingCommitmentsMinor) +
         ". " + status;
-    }).join("\n");
+    });
+    const suggestions = snapshot.budgetSuggestions.map((item) => {
+      const basis = item.basis === "three_month_history"
+        ? "3 complete months"
+        : item.observedDays + " days of recorded activity (early estimate)";
+      return "• " + item.category + ": estimated monthly spend " +
+        formatMoney(item.averageMonthlySpendMinor) + "; suggested starting limit " +
+        formatMoney(item.suggestedLimitMinor) + " (" + basis + ").";
+    });
+    if (!budgetLines.length && !suggestions.length) return "You haven't set monthly limits yet. After at least 7 days of recorded expenses, Pip can suggest an early estimate.";
+    return [
+      ...(budgetLines.length ? ["Here is your budget in simple terms:", ...budgetLines] : ["You haven't set monthly budgets yet."]),
+      ...(suggestions.length ? ["Optional starting limits:", ...suggestions] : []),
+      "Short-history estimates can be skewed by one-off purchases. Review them against income, bills and savings needs before saving.",
+    ].join("\n");
   }
 
   if (selectedTool === "savings_planner") {
@@ -820,13 +838,15 @@ export function buildMonthlyReview(snapshot: MoneyAgentSnapshot): MonthlyReview 
   }
 
   for (const suggestion of snapshot.budgetSuggestions.slice(0, 3)) {
+    const basis = suggestion.basis === "three_month_history"
+      ? "three complete months"
+      : suggestion.observedDays + " days of recorded activity";
     observations.push(
-      suggestion.category + " averages " + formatMoney(suggestion.averageMonthlySpendMinor) +
-      " per month across the three preceding complete months with recorded activity; an optional starting limit is " +
-      formatMoney(suggestion.suggestedLimitMinor) + ".",
+      suggestion.category + " has estimated monthly spending of " + formatMoney(suggestion.averageMonthlySpendMinor) +
+      " based on " + basis + "; an optional starting limit is " + formatMoney(suggestion.suggestedLimitMinor) + ".",
     );
     actionItems.push(
-      "Review the history-based " + suggestion.category.toLowerCase() + " limit of " +
+      "Review the " + suggestion.category.toLowerCase() + " starting limit of " +
       formatMoney(suggestion.suggestedLimitMinor) + " in Budgets before saving it.",
     );
   }
