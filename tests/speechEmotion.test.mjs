@@ -33,7 +33,7 @@ test("speaks ordinary replies faster than the previous slow default", () => {
 test("cleans markdown and line breaks before speech", () => {
   assert.equal(
     preparePipSpeechText("**Good news**\n\n- You saved ₹500."),
-    "Good news. You saved ₹500.",
+    "Good news. You saved five hundred rupees.",
   );
 });
 
@@ -53,4 +53,14 @@ test("uses an empathetic profile when the user sounds stressed or anxious", () =
   const delivery = getPipSpeechDelivery("I'm anxious and stressed. I urgently need help.");
   assert.equal(delivery.emotion, "empathetic");
   assert.ok(delivery.rate >= 1.15);
+});
+
+
+test("converts rupee figures to spoken words before preparing a reply",()=>{
+ assert.equal(preparePipSpeechText("You need ₹200 today."),"You need two hundred rupees today.");
+ assert.equal(preparePipSpeechText("आपको ₹200 चाहिए।","hi"),"आपको दो सौ रुपये चाहिए।");
+});
+test("uses a more fluent pace for spoken replies",()=>{
+ assert.ok(getPipSpeechDelivery("Your ₹200 expense has been recorded.").rate>=1.25);
+ assert.ok(getPipSpeechDelivery("You had a shortfall this month.").rate>=1.2);
 });
