@@ -1,21 +1,10 @@
 import { ArrowRight } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { BrandMark } from "../../components/ui/BrandMark";
 
 /** First-visit cinematic entry shown once per browser tab session. */
-export function CinematicWelcome() {
-  const { user, authReady } = useFinPilot();
-  const navigate = useNavigate();
-
-  const handleStart = () => {
-    try {
-      window.sessionStorage.setItem("finpilot_cinematic_welcome_seen", "1");
-    } catch {
-      // Continue normally when browser storage is unavailable.
-    }
-    navigate(user ? "/" : "/login", { replace: true });
-  };
+export function CinematicWelcome({ onStart }: { onStart: () => void }) {
+  const { authReady } = useFinPilot();
 
   return (
     <main className="fp-cinematic-intro" aria-label="Welcome to FinPilot">
@@ -33,7 +22,7 @@ export function CinematicWelcome() {
         <button
           type="button"
           className="fp-intro-enter"
-          onClick={handleStart}
+          onClick={onStart}
           disabled={!authReady}
         >
           {authReady ? "Start with FinPilot" : "Getting things ready…"}
