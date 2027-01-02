@@ -161,3 +161,44 @@ test("returns a Hindi verified fallback for Hindi questions without using the mo
   assert.match(answer, /खर्च|आय/);
   assert.doesNotMatch(answer, /I have|You recorded/);
 });
+
+function subscriptionCommitment() {
+  return {
+    id: "netflix-subscription",
+    name: "Netflix",
+    kind: "subscription",
+    category: "Subscriptions",
+    expectedAmountMinor: 49900,
+    amountMode: "fixed",
+    frequency: "monthly",
+    nextDueDate: "2027-01-20",
+    status: "active",
+    merchant: "Netflix",
+    history: [],
+  };
+}
+
+test("answers which-subscriptions questions with confirmed subscriptions, not only detected patterns", () => {
+  const snapshot = buildMoneyAgentSnapshot([], [subscriptionCommitment()], [], [], "2027-01");
+  const answer = buildFallbackMoneyAnswer("Which subscriptions am I paying for?", snapshot);
+
+  assert.match(answer, /Confirmed subscriptions/);
+  assert.match(answer, /Netflix/);
+  assert.match(answer, /₹499/);
+  assert.doesNotMatch(answer, /No confirmed subscriptions are recorded/);
+});
+
+test("keeps detected recurring payments distinct from confirmed subscriptions", () => {
+  const transactions = [
+    moneyTransaction("spotify-oct", "2026-10-10", 11900, "Subscriptions", "Spotify"),
+    moneyTransaction("spotify-nov", "2026-11-10", 11900, "Subscriptions", "Spotify"),
+    moneyTransaction("spotify-dec", "2026-12-10", 11900, "Subscriptions", "Spotify"),
+  ];
+  const snapshot = buildMoneyAgentSnapshot(transactions, [subscriptionCommitment()], [], [], "2027-01");
+  const answer = buildFallbackMoneyAnswer("Which subscriptions am I paying for?", snapshot);
+
+  assert.match(answer, /Confirmed subscriptions/);
+  assert.match(answer, /Netflix/);
+  assert.match(answer, /Possible recurring payments to review/);
+  assert.match(answer, /Spotify/);
+});
