@@ -10,6 +10,7 @@ import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { formatVoiceTranscript } from "./speech-script";
+import { getPipVoiceAudioLevel, PIP_VOICE_RMS_THRESHOLD, PIP_VOICE_SILENCE_MS, shouldAutoSendPipVoice } from "./voice-conversation";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
@@ -124,11 +125,21 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const mediaStreamRef=useRef<MediaStream|null>(null);
  const recordedChunksRef=useRef<Blob[]>([]);
  const recordingTimeoutRef=useRef<number|null>(null);
+ const audioContextRef=useRef<AudioContext|null>(null);
+ const analyserRef=useRef<AnalyserNode|null>(null);
+ const voiceMonitorRef=useRef<number|null>(null);
+ const voiceSessionActiveRef=useRef(false);
+ const voiceProcessingRef=useRef(false);
+ const voiceSpeechDetectedRef=useRef(false);
+ const voiceLastSpeechAtRef=useRef(0);
+ const voiceDiscardRef=useRef(false);
+ const askRef=useRef<(value:string,inputMode?:PipInputMode)=>Promise<void>>(async()=>{});
  const speechResolveRef=useRef<(()=>void)|null>(null);
  const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
  const [isTranscribing,setIsTranscribing]=useState(false);
  const [isListening,setIsListening]=useState(false);
  const [isSpeaking,setIsSpeaking]=useState(false);
+ const [voiceTranscript,setVoiceTranscript]=useState("");
  const [voiceError,setVoiceError]=useState("");
  const [voiceDisclosure,setVoiceDisclosure]=useState("Voice recordings are sent to Groq Whisper through FinPilot’s authenticated Supabase function. FinPilot does not save the audio file; Groq’s data-use terms apply.");
  const clearLearnedAliases=()=>{
@@ -142,10 +153,20 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[]);
 
  useEffect(()=>{
-  const stopRecorder=()=>{const recorder=mediaRecorderRef.current;if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch{/* already stopping */}}else{mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;}};
+  const stopRecorder=()=>{
+   voiceSessionActiveRef.current=false;
+   voiceDiscardRef.current=true;
+   if(voiceMonitorRef.current!==null){window.cancelAnimationFrame(voiceMonitorRef.current);voiceMonitorRef.current=null;}
+   if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
+   const recorder=mediaRecorderRef.current;
+   if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch{/* already stopping */}}
+   mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+   const context=audioContextRef.current;audioContextRef.current=null;analyserRef.current=null;
+   if(context&&context.state!=="closed")void context.close();
+  };
   const onVisibilityChange=()=>{if(document.hidden){stopRecorder();setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();setIsSpeaking(false);}};
   document.addEventListener("visibilitychange",onVisibilityChange);
-  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);stopRecorder();if(recordingTimeoutRef.current!==null)window.clearTimeout(recordingTimeoutRef.current);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
+  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);stopRecorder();if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
  },[]);
 
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
@@ -828,6 +849,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Only non-sensitive topic labels are stored. */}
   }finally{if(version===requestVersionRef.current)setLoading(false);}
  };
+ askRef.current=ask;
  const speakReply=(text:string,language:PipLanguage,context="")=>new Promise<void>((resolve)=>{
   if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
   const synthesis=window.speechSynthesis;
@@ -902,51 +924,136 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   speechResolveRef.current?.();
   setIsSpeaking(false);
  },[]);
- const stopVoiceInput=useCallback(()=>{
-  const recorder=mediaRecorderRef.current;
-  if(recorder&&recorder.state!=="inactive")recorder.stop();
-  else{mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;setIsListening(false);}
+ const releaseVoiceResources=useCallback(()=>{
+  voiceSessionActiveRef.current=false;
+  if(voiceMonitorRef.current!==null){window.cancelAnimationFrame(voiceMonitorRef.current);voiceMonitorRef.current=null;}
+  if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
+  const context=audioContextRef.current;audioContextRef.current=null;analyserRef.current=null;
+  if(context&&context.state!=="closed")void context.close();
+  mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+  mediaRecorderRef.current=null;
+  setIsListening(false);
  },[]);
+ const stopVoiceInput=useCallback(()=>{
+  voiceSessionActiveRef.current=false;
+  if(voiceMonitorRef.current!==null){window.cancelAnimationFrame(voiceMonitorRef.current);voiceMonitorRef.current=null;}
+  stopSpeaking();
+  const recorder=mediaRecorderRef.current;
+  if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch{/* already stopping */}return;}
+  if(!voiceProcessingRef.current)releaseVoiceResources();
+ },[releaseVoiceResources,stopSpeaking]);
  const startVoiceInput=useCallback(()=>{
-  setVoiceError("");setQuestionInputMode("voice");
+  if(voiceSessionActiveRef.current)return;
+  setVoiceError("");setVoiceTranscript("");setQuestionInputMode("voice");
   if(!user||!isPersonal){setVoiceError("Sign in to use hosted voice transcription. You can still type in the sample workspace.");return;}
   if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setVoiceError("This browser does not support microphone recording. Use the latest Chrome or Edge, or type your message.");return;}
+  voiceDiscardRef.current=false;
+  voiceProcessingRef.current=false;
+  voiceSessionActiveRef.current=true;
   void (async()=>{
    try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(!voiceSessionActiveRef.current){stream.getTracks().forEach(track=>track.stop());return;}
+    if(typeof window.AudioContext==="undefined")throw new Error("Automatic pause detection is unavailable in this browser. Please use the latest Chrome or Edge.");
+    const context=new window.AudioContext();
+    await context.resume();
+    const analyser=context.createAnalyser();
+    analyser.fftSize=2048;
+    context.createMediaStreamSource(stream).connect(analyser);
+    mediaStreamRef.current=stream;audioContextRef.current=context;analyserRef.current=analyser;
+    setIsListening(true);
+    setVoiceDisclosure("Voice conversation mode is on. Pip transcribes each spoken turn and sends it automatically after about 2 seconds of silence. You can also press Stop voice chat to send the current turn.");
     const mimeTypes=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].filter(type=>MediaRecorder.isTypeSupported(type));
-    const recorder=new MediaRecorder(stream,mimeTypes.length?{mimeType:mimeTypes[0]}:undefined);
-    mediaStreamRef.current=stream;recordedChunksRef.current=[];
-    recorder.ondataavailable=event=>{if(event.data.size>0)recordedChunksRef.current.push(event.data);};
-    recorder.onerror=()=>{setVoiceError("Microphone recording failed. Check permission and try again.");setIsListening(false);stream.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;mediaRecorderRef.current=null;};
-    recorder.onstop=async()=>{
-     mediaRecorderRef.current=null;setIsListening(false);
-     if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
-     const blob=new Blob(recordedChunksRef.current,{type:recorder.mimeType||"audio/webm"});recordedChunksRef.current=[];
-     stream.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
-     if(!blob.size){setVoiceError("No speech was recorded. Please try again.");return;}
-     if(blob.size>10_000_000){setVoiceError("Recording exceeds 10 MB. Record a shorter message.");return;}
-     setIsTranscribing(true);
-     setVoiceDisclosure("Transcribing with Groq Whisper. Audio is sent through FinPilot’s authenticated Supabase function; FinPilot does not save the recording file.");
-     try{
-      const extension=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";
-      const form=new FormData();form.append("file",new File([blob],"pip-voice."+extension,{type:blob.type||"audio/webm"}));
-      const {data,error}=await supabase.functions.invoke("money-coach",{body:form});
-      if(error)throw new Error(error.message||"Groq Whisper could not transcribe this recording.");
-      const transcript=data&&typeof data==="object"?(data as {transcript?:unknown}).transcript:null;
-      if(typeof transcript!=="string"||!transcript.trim())throw new Error("Whisper returned no text. Please try again or type to Pip.");
-      setQuestion(formatVoiceTranscript(transcript.trim(),detectPipLanguage(transcript)));setQuestionInputMode("voice");setVoiceError("");
-     }catch(cause){setVoiceError(cause instanceof Error?cause.message:"Voice transcription failed. You can type instead.");}
-     finally{setIsTranscribing(false);}
+    const mimeOptions:MediaRecorderOptions|undefined=mimeTypes.length?{mimeType:mimeTypes[0]}:undefined;
+    const audioSamples=new Float32Array(analyser.fftSize);
+    const startMonitoring=()=>{
+     if(!voiceSessionActiveRef.current||!analyserRef.current)return;
+     if(voiceMonitorRef.current!==null)window.cancelAnimationFrame(voiceMonitorRef.current);
+     const monitor=()=>{
+      const activeAnalyser=analyserRef.current;
+      if(!voiceSessionActiveRef.current||!activeAnalyser||voiceProcessingRef.current){voiceMonitorRef.current=null;return;}
+      activeAnalyser.getFloatTimeDomainData(audioSamples);
+      const now=performance.now();
+      if(getPipVoiceAudioLevel(audioSamples)>=PIP_VOICE_RMS_THRESHOLD){
+       voiceSpeechDetectedRef.current=true;
+       voiceLastSpeechAtRef.current=now;
+      }else if(shouldAutoSendPipVoice(voiceSpeechDetectedRef.current,voiceLastSpeechAtRef.current,now)){
+       voiceProcessingRef.current=true;
+       voiceMonitorRef.current=null;
+       const activeRecorder=mediaRecorderRef.current;
+       if(activeRecorder&&activeRecorder.state!=="inactive"){try{activeRecorder.stop();}catch{voiceProcessingRef.current=false;}}
+       else voiceProcessingRef.current=false;
+       return;
+      }
+      voiceMonitorRef.current=window.requestAnimationFrame(monitor);
+     };
+     voiceMonitorRef.current=window.requestAnimationFrame(monitor);
     };
-    mediaRecorderRef.current=recorder;recorder.start(500);setIsListening(true);
-    setVoiceDisclosure("Recording on this device. When you stop, audio is sent to Groq Whisper through the authenticated Supabase function. FinPilot does not save the recording file.");
-    recordingTimeoutRef.current=window.setTimeout(()=>{if(recorder.state==="recording"){setVoiceError("Recording stopped at 90 seconds. Transcribing now.");recorder.stop();}},90_000);
-   }catch(cause){mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;setIsListening(false);setVoiceError(cause instanceof Error?cause.message:"Microphone access unavailable. Check browser permissions.");}
+    const startRecorder=()=>{
+     if(!voiceSessionActiveRef.current)return;
+     recordedChunksRef.current=[];voiceSpeechDetectedRef.current=false;voiceLastSpeechAtRef.current=0;
+     const recorder=new MediaRecorder(stream,mimeOptions);
+     mediaRecorderRef.current=recorder;
+     recorder.ondataavailable=event=>{if(event.data.size>0)recordedChunksRef.current.push(event.data);};
+     recorder.onerror=()=>{
+      setVoiceError("Microphone recording failed. Check permission and try again.");
+      if(recorder.state!=="inactive"){try{recorder.stop();}catch{/* handled by browser recorder */}}
+     };
+     recorder.onstop=async()=>{
+      if(mediaRecorderRef.current===recorder)mediaRecorderRef.current=null;
+      if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
+      const speechDetected=voiceSpeechDetectedRef.current;voiceSpeechDetectedRef.current=false;
+      const blob=new Blob(recordedChunksRef.current,{type:recorder.mimeType||"audio/webm"});recordedChunksRef.current=[];
+      if(voiceDiscardRef.current){
+       voiceProcessingRef.current=false;
+       mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+       const activeContext=audioContextRef.current;audioContextRef.current=null;analyserRef.current=null;
+       if(activeContext&&activeContext.state!=="closed")void activeContext.close();
+       return;
+      }
+      voiceProcessingRef.current=true;
+      try{
+       if(!speechDetected||!blob.size)return;
+       if(blob.size>10_000_000)throw new Error("That spoken turn exceeded 10 MB. Please speak in shorter turns.");
+       setIsTranscribing(true);
+       setVoiceDisclosure("Transcribing your last sentence with Groq Whisper. Your audio is sent through FinPilot’s authenticated Supabase function; FinPilot does not save the recording file.");
+       const extension=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";
+       const form=new FormData();form.append("file",new File([blob],"pip-voice."+extension,{type:blob.type||"audio/webm"}));
+       const {data,error}=await supabase.functions.invoke("money-coach",{body:form});
+       if(error)throw new Error(error.message||"Groq Whisper could not transcribe this recording.");
+       const transcript=data&&typeof data==="object"?(data as {transcript?:unknown}).transcript:null;
+       if(typeof transcript!=="string"||!transcript.trim())throw new Error("Whisper returned no text. Please try speaking again.");
+       const formattedTranscript=formatVoiceTranscript(transcript.trim(),detectPipLanguage(transcript));
+       setVoiceTranscript(formattedTranscript);
+       setVoiceError("");
+       await askRef.current(formattedTranscript,"voice");
+      }catch(cause){
+       setVoiceError(cause instanceof Error?cause.message:"Voice transcription failed. You can type instead.");
+      }finally{
+       setIsTranscribing(false);
+       voiceProcessingRef.current=false;
+       if(voiceSessionActiveRef.current){startRecorder();startMonitoring();}
+       else releaseVoiceResources();
+      }
+     };
+     recorder.start(250);
+     recordingTimeoutRef.current=window.setTimeout(()=>{
+      if(recorder.state==="recording"){setVoiceError("This spoken turn reached 90 seconds and is being sent to Pip.");recorder.stop();}
+     },90_000);
+    };
+    startRecorder();startMonitoring();
+   }catch(cause){
+    voiceSessionActiveRef.current=false;
+    mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+    const context=audioContextRef.current;audioContextRef.current=null;analyserRef.current=null;
+    if(context&&context.state!=="closed")void context.close();
+    setIsListening(false);
+    setVoiceError(cause instanceof Error?cause.message:"Microphone access unavailable. Check browser permissions.");
+   }
   })();
- },[user,isPersonal]);
+ },[user,isPersonal,releaseVoiceResources]);
 
  const personalLink=isPersonal?"/app/insights":"/login";
  const modeLabel=!authReady?"Getting Pip ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
- return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isTranscribing,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
+ return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isTranscribing,isSpeaking,voiceTranscript,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
 }
