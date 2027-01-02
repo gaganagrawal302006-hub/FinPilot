@@ -186,7 +186,10 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
     || /\b(transaction|expense|income|payment|purchase|entry|record)\b.*\b(update|edit|change|correct|fix)\b/i.test(q)
     || hindiRecordUpdate;
   if (transactionUpdate && !/\?|\b(how much|what is|show|check|compare|should i)\b/i.test(q)) {
-    const hindiTarget = q.match(/(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?\s*(?:की|का|के)\s*([\p{L}\p{M}]+)/iu)?.[1];
+    const hindiTargetRaw = q.match(/(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?\s*(?:की|का|के)\s*([\p{L}\p{M}]+)/iu)?.[1];
+    const hindiTarget = hindiTargetRaw
+      ? ({ "कॉफी": "coffee", "चाय": "tea", "गाजर": "carrots", "सब्ज़ी": "vegetables", "सब्जी": "vegetables", "दूध": "milk" }[hindiTargetRaw] ?? hindiTargetRaw)
+      : undefined;
     const itemBeforeRecord = q.match(/([\p{L}\p{M}][\p{L}\p{M} .'-]{1,35}?)\s+(?:की\s*)?(?:entry|record|एंट्री|एंटी|रिकॉर्ड)\s*(?:को\s*)?(?:update|edit|change|correct|fix|अपडेट|बदल)/iu)?.[1];
     const rawTarget = q.match(/\b(?:update|edit|change|correct|fix)\s+(?:the\s+|my\s+)?(.+?)\s+(?:transaction|expense|income|payment|purchase|entry|record)\b/i)?.[1]
       ?? hindiTarget
