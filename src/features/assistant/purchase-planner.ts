@@ -266,7 +266,7 @@ export function parsePurchasePrice(text: string): number | null {
   return parseRupeesToPaise(String(number * multiplier));
 }
 export function detectFuturePurchaseIdea(text: string): { item: string; amountMinor: number | null } | null {
-  const intent = /\b(?:thinking about buying|thinking of buying|thinking to buy|want to buy|planning to buy|plan to buy|considering buying|should i buy|can i buy|thinking of getting|want to get|planning to get|purchase a|buy a|buy the|get a)\b|(?:खरीदने का सोच|खरीदने की सोच|लेने का सोच|लेने की सोच|खरीदना चाहता|खरीदना चाहती|लूँ क्या|लूं क्या)/i;
+  const intent = /\b(?:thinking about buying|thinking of buying|thinking to buy|going to buy|about to buy|want to buy|planning to buy|plan to buy|considering buying|should i buy|can i buy|thinking of getting|want to get|planning to get|purchase a|buy a|buy the|get a)\b|(?:खरीदने का सोच|खरीदने की सोच|लेने का सोच|लेने की सोच|खरीदना चाहता|खरीदना चाहती|लूँ क्या|लूं क्या)/i;
   const hinglish = /(?:soch rha|soch rahi|soch raha|soch rahe).{0,30}(?:lene|lena|kharid|buy)|(?:lene|lena|kharidne).{0,30}(?:soch rha|soch rahi|soch raha|soch rahe)/i;
   if (!intent.test(text) && !hinglish.test(text)) return null;
   const amountMinor = parsePurchasePrice(text);
