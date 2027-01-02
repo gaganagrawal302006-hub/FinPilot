@@ -9,6 +9,8 @@ const HINDI_CUES = new Set([
   "mujhe", "mera", "meri", "mere", "maine", "mein", "mila", "mili",
   "paise", "paisa", "rupaye", "rupay", "se", "tha", "thi",
   "bataiye", "dikhao", "chahiye", "kam", "zyada", "kitni",
+  "chai", "chay", "gajar", "gaajar", "sabji", "sabzi", "diye", "diya",
+  "de", "liya", "liye", "lii", "kharch", "kharcha", "uda", "rupaye",
 ]);
 
 export function detectPipLanguage(input: string): PipLanguage {

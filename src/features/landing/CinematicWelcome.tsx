@@ -3,27 +3,13 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, SkipForward } from "lucide-react";
 import { BrandMark } from "../../components/ui/BrandMark";
 
-const INTRO_KEY = "finpilot_intro_seen_v2";
-
 export function CinematicWelcome() {
   const skipButtonRef = useRef<HTMLButtonElement>(null);
   const enterLinkRef = useRef<HTMLAnchorElement>(null);
-  const [visible, setVisible] = useState(() => {
-    if (new URLSearchParams(window.location.search).get("intro") === "1") return true;
-    try {
-      return window.localStorage.getItem(INTRO_KEY) !== "1";
-    } catch {
-      // Storage restrictions must never hide the welcome experience.
-      return true;
-    }
-  });
+  // Play once for every fresh app load. Never persist dismissal across visits.
+  const [visible, setVisible] = useState(true);
 
   const dismiss = useCallback(() => {
-    try {
-      window.localStorage.setItem(INTRO_KEY, "1");
-    } catch {
-      // The welcome layer can still be dismissed when storage is unavailable.
-    }
     setVisible(false);
   }, []);
 
@@ -63,7 +49,7 @@ export function CinematicWelcome() {
   useEffect(() => {
     if (!visible) return undefined;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timeout = window.setTimeout(dismiss, reducedMotion ? 900 : 6000);
+    const timeout = window.setTimeout(dismiss, reducedMotion ? 450 : 1800);
     return () => window.clearTimeout(timeout);
   }, [dismiss, visible]);
 

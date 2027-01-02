@@ -9,7 +9,11 @@ import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { parseConversationalTransaction, type ConversationalTransactionDraft } from "./conversational-transactions";
-import { PipAssistantContext,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
+import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
+import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
+import { getPipSpeechDelivery } from "./speech-emotion";
+import { findShortfallMatch, isShortfallQuestion } from "./historical-shortfall";
+import { buildPurchasePlanReply, calculatePurchaseAffordability, detectFuturePurchaseIdea, parsePurchasePrice } from "./purchase-planner";
 
 type BrowserSpeechRecognition = {
  lang:string; continuous:boolean; interimResults:boolean; maxAlternatives:number; processLocally?:boolean;
@@ -52,7 +56,14 @@ const FOLLOW_UPS:Partial<Record<MoneyAgentTool,MoneyAgentTool[]>>={
  spending_forecast:["bill_tracker","budget_monitor","savings_planner"]
 };
 const PROMPT_BY_TOOL=new Map(SUGGESTIONS.map(item=>[item.tool,item.text]));
-const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Pip! You can ask in English or हिन्दी. Tell me about income you received or an expense you made (for example, “I spent ₹45 on tea via UPI”), or ask about bills, budgets, savings and future spending. I'll ask when an important detail is missing."};
+const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Pip! Ask in English, हिन्दी or Hinglish. You can say “Maine chai par 50 rs kharch kiye”, “46 rs gajar li”, or simply “20 rs diye” — I’ll ask what’s missing before saving. Typed messages get text replies; voice messages get spoken replies."};
+const HINDI_PURPOSE_LABELS:Record<string,string>={
+ "tea":"चाय","coffee":"कॉफी","carrots":"गाजर","vegetables":"सब्ज़ी","fruit":"फल",
+ "milk":"दूध","auto":"ऑटो","groceries":"किराना","samosa":"समोसा","snacks":"नाश्ता"
+};
+function getPipPurposeLabel(description:string,language:PipLanguage):string{
+ return language==="hi"?(HINDI_PURPOSE_LABELS[description]??description):description;
+}
 function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
  const ordered=[...(FOLLOW_UPS[topics[0]??"monthly_overview"]??[]),...SUGGESTIONS.map(item=>item.tool)];
  const used=new Set(topics.slice(0,2)); const result:PipSuggestion[]=[];
@@ -61,7 +72,7 @@ function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
 }
 
 export function PipAssistantProvider({children}:{children:ReactNode}) {
- const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,setActiveMonth}=useFinPilot();
+ const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,updateTransaction,setActiveMonth,financialProfile,updateFinancialProfile}=useFinPilot();
  const sample=useMemo(()=>buildPipSampleSnapshot(activeMonth),[activeMonth]);
  const snapshot=useMemo(()=>{
   if(!authReady)return null;
@@ -72,7 +83,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const isPersonal=Boolean(user&&dataReady);
  const financialState=useMemo(()=>getPipFinancialState(isPersonal?snapshot:null),[isPersonal,snapshot]);
  const [question,setQuestion]=useState("");
+ const [questionInputMode,setQuestionInputMode]=useState<PipInputMode>("text");
  const [messages,setMessages]=useState<PipMessage[]>([WELCOME]);
+ const [memoryRevision,setMemoryRevision]=useState(0);
+ const userId=user?.id;
+ const learnedAliases=useMemo(()=>userId?loadPipMemory(userId):[],[userId,memoryRevision]);
  const [recentTopics,setRecentTopics]=useState<MoneyAgentTool[]>(loadRecentPipTopics);
  const [loading,setLoading]=useState(false);
  const [mascotAction,setMascotAction]=useState<MascotAction>("idle");
@@ -86,14 +101,19 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingAnswerRef=useRef<{resolve:(value:string)=>void;reject:(reason:Error)=>void}|null>(null);
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
+ const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
+ const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
  const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
  const [localSpeechAvailable,setLocalSpeechAvailable]=useState(false);
- const [voiceReplies,setVoiceReplies]=useState(false);
  const [isListening,setIsListening]=useState(false);
  const [isSpeaking,setIsSpeaking]=useState(false);
  const [voiceError,setVoiceError]=useState("");
  const [voiceDisclosure,setVoiceDisclosure]=useState("Your browser may use its speech service for recognition. FinPilot does not store microphone audio.");
+ const clearLearnedAliases=()=>{
+  if(userId)clearPipMemory(userId);
+  setMemoryRevision((revision)=>revision+1);
+ };
  const actionTimerRef=useRef<number|null>(null);
  const triggerMascotAction=useCallback((action:MascotAction)=>{
   if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);
@@ -139,8 +159,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   if(pendingAnswerRef.current){reject(new Error("The model is already answering a question."));return;}
   pendingAnswerRef.current={resolve,reject};workerRef.current.postMessage({type:mode,prompt});
  });
- const ask=async(value:string)=>{
+ const ask=async(value:string,inputMode:PipInputMode="text")=>{
   const prompt=value.trim();if(!prompt||!snapshot||loading)return;
+  setQuestionInputMode(inputMode);
   const version=++requestVersionRef.current;
   const language=detectPipLanguage(prompt);
   const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
@@ -150,8 +171,16 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   let source="Verified local calculation";
   let tool=selectMoneyAgentTool(prompt);
   try{
+   const purchaseIdea=detectFuturePurchaseIdea(prompt);
+   const pendingPurchase=pendingPurchaseRef.current;
+   const parsedPurchaseAmount=pendingPurchase ? parsePurchasePrice(prompt) : null;
+   const purchasePriceReply=pendingPurchase?.awaiting==="price" ? parsedPurchaseAmount : null;
+   const availableBalanceReply=pendingPurchase?.awaiting==="balance" ? parsedPurchaseAmount : null;
+   const purchaseRecheck=Boolean(pendingPurchase && /\b(check|again|now|safe|updated|update|reassess|saved|done)\b|फिर से|अब बताओ|अब देखो/i.test(prompt));
+   const isPurchaseFlow=Boolean(purchaseIdea || pendingPurchase && (purchasePriceReply !== null || availableBalanceReply !== null || purchaseRecheck || /\b(cancel|nevermind|never mind)\b|रद्द/i.test(prompt)));
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
-   if(modelStatus==="ready"){
+   const isShortfall=isPersonal && isShortfallQuestion(prompt);
+   if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow){
     try{
      const rawIntent=await askLocalModel(prompt,"interpret");
      modelIntent=validateModelIntent(rawIntent);
@@ -163,8 +192,62 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const parsed=parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent);
-   if(parsed.kind==="cancelled"){
+   const parsed=isShortfall || isPurchaseFlow ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const purposeConfirmation=/\b(?:loan|lent|udhaar|udhar|purchase|bought|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\b|(?:उधार|उधार दिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
+   const purposeLabel=/\b(?:loan|lent|udhaar|udhar)\b|उधार/i.test(prompt)?"loan given"
+    :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
+    :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
+    :purposeConfirmation?"purchase or payment":null;
+   if(isPurchaseFlow){
+    const cancelPurchase=/^(?:cancel|nevermind|never mind|stop|रद्द|रद्द करो)$/i.test(prompt.trim());
+    if(!user || !isPersonal){
+     pendingPurchaseRef.current=null;
+     answer=language==="hi"?"अपनी निजी आय, बिल और बजट के आधार पर खरीद की सलाह पाने के लिए पहले साइन इन करें।":"Sign in first so I can check this purchase against your private income, bills and budgets.";
+     source="Sign-in required";
+    }else if(cancelPurchase){
+     pendingPurchaseRef.current=null;
+     answer=language==="hi"?"ठीक है, खरीद की जाँच रद्द कर दी। कोई खर्च सेव नहीं हुआ।":"Okay, I cancelled the purchase check. No expense was saved.";
+     source="Purchase planning";
+    }else{
+     const storedPrice=pendingPurchase && pendingPurchase.amountMinor !== null && pendingPurchase.amountMinor > 0 ? pendingPurchase.amountMinor : null;
+     const item=purchaseIdea?.item && purchaseIdea.item!=="this purchase" ? purchaseIdea.item : pendingPurchase?.item ?? "this purchase";
+     const genericPurchaseIdea=!purchaseIdea || purchaseIdea.item==="this purchase";
+     const samePendingItem=Boolean(pendingPurchase && item.toLocaleLowerCase("en-IN")===pendingPurchase.item.toLocaleLowerCase("en-IN"));
+     const canReusePendingPrice=genericPurchaseIdea || samePendingItem;
+     const price=purchaseIdea?.amountMinor ?? (canReusePendingPrice && pendingPurchase?.awaiting==="balance" ? storedPrice : purchasePriceReply);
+     if(price===null){
+      pendingPurchaseRef.current={item,amountMinor:null,awaiting:"price"};
+      answer=language==="hi"?item+" की अनुमानित कीमत कितनी है? ₹ में बताएं, जैसे 50,000 या 50k।":"What price are you expecting for "+item+"? Tell me the amount in rupees, for example ₹50,000 or 50k.";
+      source="Purchase details";
+     }else{
+      let profileForPlan=financialProfile;
+      if(pendingPurchase?.awaiting==="balance" && availableBalanceReply!==null){
+       profileForPlan={...financialProfile,availableBalanceMinor:availableBalanceReply,balanceAsOfDate:getTodayIsoDate()};
+       await updateFinancialProfile(profileForPlan);
+       answer=language==="hi"?"ठीक है, मैं आज के उपलब्ध बैलेंस के रूप में "+formatMoney(availableBalanceReply)+" का उपयोग करूँगा। यह आपकी बताई हुई राशि है, बैंक से सत्यापित नहीं।\\n\\n":"Okay, I’ll use "+formatMoney(availableBalanceReply)+" as your available funds for today. This is the amount you provided, not a bank-verified balance.\\n\\n";
+      }else{
+       answer="";
+      }
+      const plan=calculatePurchaseAffordability(item,price,transactions,commitments,budgets,goals,profileForPlan,getTodayIsoDate());
+      answer+=buildPurchasePlanReply(plan,language);
+      source="Purchase affordability plan";
+      pendingPurchaseRef.current=plan.status==="needs_balance" || plan.status==="stale_balance" ? {item,amountMinor:price,awaiting:"balance"} : null;
+     }
+    }
+   }else if(pendingShortfallRef.current && purposeConfirmation && purposeLabel){
+    const matched=pendingShortfallRef.current;
+    const recipient=matched.description || matched.merchant || "the recipient";
+    const updatedNote=[matched.note,"User confirmed transaction purpose: "+purposeLabel+"."].filter(Boolean).join("\n");
+    await updateTransaction(matched.id,{note:updatedNote});
+    pendingShortfallRef.current=null;
+    answer=language==="hi"
+     ? "समझ गया। मैंने "+recipient+" वाली एंट्री को "+(purposeLabel==="loan given"?"दिया हुआ उधार":purposeLabel==="gift"?"गिफ्ट":purposeLabel==="own-account transfer"?"अपने खाते में ट्रांसफर":"पेमेंट") +" के रूप में नोट कर लिया है। मूल राशि और तारीख वही रखी है।"
+     : "Understood. I've labelled the "+recipient+" transaction as "+purposeLabel+". The original amount and date are unchanged.";
+    source="Historical transaction classified";
+   }else if(pendingShortfallRef.current && /^(?:yes|haan|हाँ|हां|correct|right|exactly)$/i.test(prompt.trim())){
+    answer=language==="hi"?"कृपया बताएं: उधार, खरीदारी/पेमेंट, गिफ्ट या अपने खाते में ट्रांसफर?":"Please specify whether it was a loan, purchase/payment, gift, or transfer between your own accounts.";
+    source="Transaction details";
+   }else if(parsed.kind==="cancelled"){
     pendingTransactionRef.current=null;
     answer=language==="hi"?"ठीक है, यह एंट्री रद्द कर दी गई है। कुछ भी सेव नहीं हुआ।":"Okay, I cancelled that entry. Nothing was saved.";
     source="Transaction entry";
@@ -182,19 +265,58 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      source="Sign-in required";
     }else{
      triggerMascotAction("counting");
+     const amountLabel=formatMoney(parsed.transaction.amountMinor);
+     const purposeLabel=getPipPurposeLabel(parsed.transaction.description,language);
+     const isExpense=parsed.transaction.type==="expense";
+     const isPersonTransfer=/person-to-person payment/i.test(parsed.transaction.note ?? "");
+     const progressText=isPersonTransfer
+      ? (language==="hi"
+         ? "मैं समझ गया: "+amountLabel+" "+purposeLabel+" को भेजे गए। इसे अभी बिना खरीदारी माने outgoing payment के रूप में सेव कर रहा हूँ।"
+         : "Got it: "+amountLabel+" sent to "+purposeLabel+". I'm recording it as an unclassified outflow, not a purchase.")
+      : language==="hi"
+         ? "मैं समझ गया: "+amountLabel+" "+purposeLabel+(isExpense?" पर खर्च हुए।":" से आय हुई।")+" अभी एंट्री सेव कर रहा हूँ।"
+         : "Got it: "+amountLabel+(isExpense?" spent on ":" received from ")+purposeLabel+". I'm adding it to your FinPilot records now.";
+     const progressMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:progressText,source:"Saving transaction",tool:"Pip · Transaction assistant"};
+     setMessages(previous=>[...previous,progressMessage].slice(-7));
      try{
-      await addTransaction(parsed.transaction);
+      const [savedTransaction]=await Promise.all([
+       addTransaction(parsed.transaction),
+       inputMode==="voice" ? speakReply(progressText,language) : Promise.resolve()
+      ]);
+      if(/person-to-person payment/i.test(parsed.transaction.note ?? ""))pendingShortfallRef.current=savedTransaction;
       setActiveMonth(parsed.transaction.date.slice(0,7));
+      rememberPipAlias(user.id,parsed.transaction.description,parsed.transaction.description,parsed.transaction.category);
+      setMemoryRevision((revision)=>revision+1);
       const label=parsed.transaction.type==="income"?(language==="hi"?"आय":"income"):(language==="hi"?"खर्च":"expense");
-      answer=language==="hi"
-       ? `हो गया! ${formatMoney(parsed.transaction.amountMinor)} की ${parsed.transaction.description} वाली ${label} एंट्री ${parsed.transaction.date} को ${parsed.transaction.paymentMethod==="other"?"अनिर्दिष्ट भुगतान तरीके":parsed.transaction.paymentMethod.toUpperCase()+" के माध्यम से"} सेव हो गई है। डैशबोर्ड और गतिविधि अपडेट हो गए हैं।`
-       : `Saved! Your ${formatMoney(parsed.transaction.amountMinor)} ${parsed.transaction.description} ${label} for ${parsed.transaction.date} is now in FinPilot. Payment method: ${parsed.transaction.paymentMethod==="other"?"Not specified":parsed.transaction.paymentMethod.replace("_"," ")}. Your dashboard and activity have been updated.`;
+      answer=/person-to-person payment/i.test(parsed.transaction.note ?? "")
+       ? (language==="hi"
+          ? "मैंने "+amountLabel+" का "+purposeLabel+" को भेजा गया भुगतान सेव कर लिया है। अभी इसे खरीदारी नहीं माना है। क्या यह उधार था, कोई पेमेंट, गिफ्ट या आपका अपना अकाउंट ट्रांसफर?"
+          : "I've recorded the "+amountLabel+" payment to "+purposeLabel+" as an unclassified person-to-person outflow, not a purchase. Was it a loan, a payment, a gift, or a transfer between your own accounts?")
+       : language==="hi"
+          ? "बस, काम पूरा! "+amountLabel+" की "+purposeLabel+" वाली "+label+" एंट्री "+parsed.transaction.date+" को सेव हो गई है। आपका डैशबोर्ड और गतिविधि अपडेट हो गए हैं।"
+          : "Done! "+amountLabel+" for "+purposeLabel+" has been added as "+label+". Your dashboard and activity are updated.";
       source="Saved to your private account";
      }catch(cause){
       const detail=cause instanceof Error?cause.message:"The database did not confirm the save.";
-      answer=language==="hi"?`मैं इस एंट्री को सेव नहीं कर पाया, इसलिए इसे सेव हुआ नहीं मानें। त्रुटि: ${detail}`:`I could not save this entry, so it has not been recorded. Error: ${detail}`;
+      answer=language==="hi"?"एंट्री सेव नहीं हो पाई, इसलिए इसे रिकॉर्ड नहीं किया गया। कृपया दोबारा कोशिश करें। विवरण: "+detail:"The entry could not be saved, so it has not been recorded. Please try again. Details: "+detail;
       source="Save failed";
      }
+    }
+   }else if(isShortfall){
+    const match=findShortfallMatch(prompt,transactions,getTodayIsoDate());
+    if(!match){
+     answer=language==="hi"?"मुझे पुराने रिकॉर्ड में कोई साफ़ UPI या किसी व्यक्ति को भेजा गया भुगतान नहीं मिला। किस तारीख या किस व्यक्ति वाला ट्रांजैक्शन देखना है?":"I could not find a clear matching UPI or person-to-person outflow in your records. Which date or person should I check?";
+     source="Historical transaction search";
+    }else{
+    pendingShortfallRef.current=match.transaction;
+    const dateLabel=new Date(match.transaction.date+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+    const amountLabel=formatMoney(match.transaction.amountMinor);
+    const person=match.counterparty;
+    answer=language==="hi"
+     ? "मैंने आपके पुराने UPI खर्चों में एक संभावित मैच पाया: "+dateLabel+" को "+(person?person+" को ":"")+" "+amountLabel+" भेजे गए थे। क्या यह उधार दिया था, किसी चीज़ का भुगतान था या अपना ट्रांसफर था? अभी मैंने कोई रिकॉर्ड नहीं बदला है।"
+     : "I found a possible match in your older UPI outflows: "+amountLabel+" "+(person?"to "+person+" ":"")+"on "+dateLabel+". Was this money lent, a purchase/payment, or a transfer between your own accounts? I haven't changed any record.";
+    source="Historical transaction match · confirmation needed";
+    triggerMascotAction("reviewing");
     }
    }else{
     triggerMascotAction(getMascotActionForTool(tool));
@@ -211,31 +333,39 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"||source==="Sign-in required"?"Pip · Transaction assistant":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Pip · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"||source==="Sign-in required"?"Pip · Transaction assistant":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
-   triggerMascotAction("celebrating");
+   const finalMascotAction=source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account"
+    ? "celebrating"
+    : source==="Save failed" ? "reviewing"
+    : source==="Transaction details"||source==="Sign-in required" ? "thinking"
+    : getMascotActionForTool(tool);
+   triggerMascotAction(finalMascotAction);
    actionTimerRef.current=window.setTimeout(()=>triggerMascotAction("idle"),1250);
-   if(voiceReplies)speakReply(answer,language);
+   if(inputMode==="voice")await speakReply(answer,language);
    const next=[tool,...recentTopics.filter(topic=>topic!==tool)].slice(0,5);
    setRecentTopics(next);
    try{window.localStorage.setItem(RECENT_TOPICS_KEY,JSON.stringify(next));}catch{/* Only non-sensitive topic labels are stored. */}
   }finally{if(version===requestVersionRef.current)setLoading(false);}
  };
- const speakReply=(text:string,language:PipLanguage)=>{
-  if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined")return;
+ const speakReply=(text:string,language:PipLanguage)=>new Promise<void>((resolve)=>{
+  if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
   const locale=getSpeechRecognitionLocale(language);
+  const delivery=getPipSpeechDelivery(text);
   utterance.lang=locale;
+  utterance.pitch=delivery.pitch;
+  utterance.rate=delivery.rate;
   const voices=window.speechSynthesis.getVoices();
   const selected=voices.find((voice)=>voice.lang.toLowerCase()===locale.toLowerCase())
    ??voices.find((voice)=>voice.lang.toLowerCase().startsWith(language==="hi"?"hi":"en"));
   if(selected)utterance.voice=selected;
   utterance.onstart=()=>setIsSpeaking(true);
-  utterance.onend=()=>setIsSpeaking(false);
-  utterance.onerror=()=>setIsSpeaking(false);
+  utterance.onend=()=>{setIsSpeaking(false);resolve();};
+  utterance.onerror=()=>{setIsSpeaking(false);resolve();};
   window.speechSynthesis.speak(utterance);
- };
+ });
  const stopSpeaking=useCallback(()=>{
   if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();
   setIsSpeaking(false);
@@ -247,7 +377,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[]);
  const startVoiceInput=useCallback(()=>{
   setVoiceError("");
-  setVoiceReplies(true);
+  setQuestionInputMode("voice");
   const voiceWindow=window as PipSpeechWindow;
   const Recognition=voiceWindow.SpeechRecognition??voiceWindow.webkitSpeechRecognition;
   if(!Recognition){
@@ -274,7 +404,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     transcript+=(event.results[index]?.[0]?.transcript??"")+" ";
    }
    const clean=transcript.trim();
-   if(clean)setQuestion(clean);
+   if(clean){setQuestion(clean);setQuestionInputMode("voice");}
   };
   recognition.onerror=(event)=>{
    setIsListening(false);
@@ -294,6 +424,6 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[voiceLanguage,localSpeechAvailable]);
 
  const personalLink=isPersonal?"/app/insights":"/login";
- const modeLabel=!authReady?"Preparing your assistant…":user&&!dataReady?"Loading your private records…":isPersonal?"Private · your records":"Preview · fictional sample records";
- return <PipAssistantContext.Provider value={{messages,question,setQuestion,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,startLocalModel,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,voiceReplies,setVoiceReplies,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
+ const modeLabel=!authReady?"Getting Pip ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
+ return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,startLocalModel,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
 }

@@ -34,6 +34,8 @@ import {
   PAYMENT_METHOD_LABELS,
 } from "../../lib/formatters";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../../lib/validation";
+import { extractImageText } from "../../lib/imageOcr";
+import { parseFinancialDocumentText } from "../../lib/financialDocumentParser";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB local preview safety limit
 
@@ -86,6 +88,7 @@ export function DocumentsPage() {
   const [relatedTxId, setRelatedTxId] = useState<string>("");
   const [receiptError, setReceiptError] = useState<string>("");
   const [billScans, setBillScans] = useState<BillDocumentScan[]>([]);
+  const [imageScans, setImageScans] = useState<Array<{ documentId:string; fileName:string; text:string; confidence:number; details:ReturnType<typeof parseFinancialDocumentText> }>>([]);
   const [isScanningBills, setIsScanningBills] = useState(false);
   const [pdfProgress, setPdfProgress] = useState(0);
   const [pdfProgressLabel, setPdfProgressLabel] = useState("");
@@ -261,7 +264,7 @@ export function DocumentsPage() {
     const pdfFiles = selectedFiles.filter((file) =>
       file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
     );
-    setIsScanningBills(pdfFiles.length > 0);
+    setIsScanningBills(selectedFiles.length > 0);
 
     try {
       for (const file of selectedFiles) {
@@ -281,10 +284,29 @@ export function DocumentsPage() {
           relatedTransactionId: relatedTxId || undefined,
           previewNote: isPdf
             ? "PDF selected for private, on-device bill reading."
-            : "Selected locally for preview. Image text reading is not enabled.",
+            : "Selected for local OCR and review. The original image is not uploaded.",
         });
 
-        if (!isPdf) continue;
+        if (!isPdf) {
+          try {
+            setPdfProgress(0);
+            setPdfProgressLabel(`Reading ${file.name} on this device…`);
+            const extracted = await extractImageText(file, (progress) => {
+              setPdfProgress(progress.progress);
+              setPdfProgressLabel(`${progress.status} · ${file.name}`);
+            });
+            const details = parseFinancialDocumentText(extracted.text);
+            setImageScans((current) => [...current.filter((scan) => scan.documentId !== preview.id), {
+              documentId: preview.id, fileName: file.name, text: extracted.text,
+              confidence: extracted.confidence, details,
+            }]);
+            pushToast({ tone: "success", title: "Image read locally", description: "Review the extracted text and transaction clues below. Nothing was saved." });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "FinPilot could not read this image.";
+            setReceiptError((current) => current ? current + " " + message : message);
+          }
+          continue;
+        }
 
         try {
           setPdfProgress(0);
@@ -319,8 +341,8 @@ export function DocumentsPage() {
         tone: "info",
         title: "Files ready to review",
         description: pdfFiles.length > 0
-          ? "Bill text was checked on this device. Review the details before adding anything to Bills."
-          : "Files are available as local previews. They have not been uploaded.",
+          ? "PDF bill text was checked on this device. Review the details before adding anything to Bills."
+          : "Image text was read locally. Review the extracted clues; nothing has been saved or uploaded.",
       });
     } finally {
       setIsScanningBills(false);
@@ -1089,6 +1111,22 @@ export function DocumentsPage() {
               </ul>
             )}
 
+            {imageScans.length > 0 && (
+              <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                <h4 className="text-xs font-semibold text-[var(--text-primary)]">Image text and transaction clues · local preview only</h4>
+                {imageScans.map((scan) => (
+                  <div key={scan.documentId} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
+                    <div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{scan.fileName}</p><StatusBadge tone={scan.confidence >= 75 ? "emerald" : "amber"}>{scan.confidence}% OCR confidence</StatusBadge></div>
+                    <p className="text-xs text-[var(--text-secondary)]">Amount: {scan.details.amountMinor === null ? "Not confidently identified" : formatMoney(scan.details.amountMinor)} · Direction: {scan.details.direction} · Type: {scan.details.documentKind} · Category clue: {scan.details.category}</p>
+                    {scan.details.counterparty ? <p className="text-xs text-[var(--text-secondary)]">Person / counterparty: {scan.details.counterparty}</p> : null}
+                    {scan.details.merchant ? <p className="text-xs text-[var(--text-secondary)]">Merchant: {scan.details.merchant}</p> : null}
+                    <details className="text-xs"><summary className="cursor-pointer text-[var(--primary)]">Review text extracted from image</summary><pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-[var(--surface-soft)] p-2 text-[10px]">{scan.text}</pre></details>
+                    <p className="text-[10px] text-[var(--warning)]">Nothing has been saved. A payment proof may be a loan, transfer or purchase; classify it yourself before recording it.</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {billScans.length > 0 && (
               <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3">
                 <div className="flex items-center gap-2">
@@ -1164,7 +1202,7 @@ export function DocumentsPage() {
             <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5 text-[11px] text-[var(--text-secondary)]">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--info)]" />
               <span>
-                PDF text is read on this device; the PDF and extracted text are not sent to a server or AI service. Image-only PDFs and photos are not read automatically yet. Check the amount and date before adding a bill. The original file remains a temporary preview, not a permanent attachment. You can still record an expense without a receipt.
+                CSV, PDF text and image OCR are processed on this device. Image OCR uses the free open-source Tesseract engine with English and Hindi data, downloaded and cached by your browser. Extracted values are only clues for review and are never saved automatically. Payment proofs are not automatically treated as purchases, loans or income. Receipts remain optional.
               </span>
             </div>
           </Card>

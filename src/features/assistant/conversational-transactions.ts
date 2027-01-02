@@ -5,6 +5,7 @@ import type {
 } from "../../types/finance";
 import { parseRupeesToPaise } from "../../lib/formatters";
 import { detectPipLanguage, type PipConversationIntent } from "./conversation-language";
+import type { PipLearnedAlias } from "./pip-personal-memory";
 
 export interface ConversationalTransactionDraft {
   type: TransactionType;
@@ -45,6 +46,9 @@ const COMMON_CORRECTIONS: Array<[RegExp, string]> = [
   [/\brupes\b/gi, "rupees"],
   [/\brupe\b/gi, "rupee"],
   [/\bkharcha\b/gi, "kharcha"],
+  [/\bidiye\b/gi, "diye"],
+  [/\bkharchh\b/gi, "kharch"],
+  [/\bgaajar\b/gi, "gajar"],
 ];
 
 function normaliseText(value: string): string {
@@ -54,7 +58,7 @@ function normaliseText(value: string): string {
     .trim();
 }
 
-const EXPENSE_INTENT = /\b(spent|spend|expense|expenses|paid|pay|bought|purchase|purchased|debited|debit|kharch|kharcha|kharch kiya|kharida|kharide|diye|de diye|lag gaye|cost me)\b|(?:खर्च|खर्चा|खरीदा|खरीदी|खरीदे|भुगतान|चुकाया|पैसे दिए|खाया|पीया|पिया|पी)/i;
+const EXPENSE_INTENT = /\b(spent|spend|expense|expenses|paid|pay|bought|purchase|purchased|debited|debit|sent|transferred|transfer|gave|given|lent|loaned|kharch|kharcha|kharch kiya|kharch kiye|kharida|kharidi|kharide|diye|de diye|de diya|diya|di|uda diye|uda diya|uda|lag gaye|lagaye|lagaya|liya|liye|lii|cost me)\b|(?:खर्च|खर्चा|खर्च किए|खर्च किये|खरीदा|खरीदी|खरीदे|दिए|दिया|भेजे|भेजा|उधार|ली|लिया|भुगतान|चुकाया|पैसे दिए|उड़ा दिए|खाया|पीया|पिया|पी)/i;
 const INCOME_INTENT = /\b(income|received|receive|got|earned|salary|stipend|allowance|credited|credit|refund|gift|kamaya|kamaye|mila|mili|aaye|aayi|paise mile|paisa aaya)\b|(?:कमाई|कमाया|कमाए|मिला|मिली|आया|आई|आयी|सैलरी|वेतन|जमा हुए|क्रेडिट हुआ)/i;
 const QUESTION_OR_INTENTION = /\b(how much|how many|how did i|what did i|what have i|where did i|when did i|why did i|did i|have i|show me|tell me|can you tell me|should i|should we|can i|could i|would i|what if|planning to|plan to|want to|need to|going to|will|tomorrow|next week|next month|later today|intend to|budget for|can afford|afford|compare|forecast|predict|will i|kitna kharch|kitne paise)\b|(?:कितना खर्च|कितने पैसे|क्या मैंने|क्या मुझे|मैंने कितना|मैंने कितने|कितना खर्च किया|किस पर खर्च|कब खर्च किया|कैसे बचाऊँ|कितना बचा|करूँगा|करूंगा|करेंगे|करूँगी|दूँगा|दूँगी|करना है|आने वाले)/i;
 const PAYMENT_METHODS: Array<[RegExp, PaymentMethod]> = [
@@ -65,7 +69,7 @@ const PAYMENT_METHODS: Array<[RegExp, PaymentMethod]> = [
 ];
 const CATEGORY_RULES: Array<{ category: string; patterns: RegExp }> = [
   { category: "Food and drinks", patterns: /\b(tea|chai|chay|coffee|snack|snacks|food|breakfast|lunch|dinner|restaurant|cafe|juice|pizza|burger|meal|samosa)\b|चाय|कॉफी|नाश्ता|खाना|समोसा|जूस/i },
-  { category: "Groceries", patterns: /\b(grocery|groceries|vegetable|vegetables|fruit|fruits|milk|kirana|ration|sabzi)\b|सब्जी|किराना|दूध|फल|राशन/i },
+  { category: "Groceries", patterns: /\b(grocery|groceries|vegetable|vegetables|fruit|fruits|milk|kirana|ration|sabzi|sabji|gajar|gaajar|carrot|carrots|aloo|potato|tamatar|tomato|pyaz|onion|bhindi|okra)\b|सब्जी|सब्ज़ी|गाजर|आलू|टमाटर|प्याज|भिंडी|किराना|दूध|फल|राशन/i },
   { category: "Transport", patterns: /\b(auto|rickshaw|ola|uber|cab|taxi|bus|metro|train|fuel|petrol|diesel|transport|travel|rapido)\b|ऑटो|रिक्शा|बस|मेट्रो|ट्रेन|पेट्रोल|डीजल|यात्रा/i },
   { category: "Shopping", patterns: /\b(shopping|clothes|shirt|shoes|dress|purchase|bought|mall)\b|कपड़े|जूते|खरीदारी/i },
   { category: "Household", patterns: /\b(household|cleaning|repair|furniture|home supplies)\b|घर का सामान|सफाई|मरम्मत/i },
@@ -127,13 +131,18 @@ function amountToMinor(raw: string, unit = ""): number | undefined {
 }
 
 function extractAmount(text: string): number | undefined {
-  const currency = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?\b/i);
-  if (currency?.[1]) return amountToMinor(currency[1], currency[2] ?? "");
+  const currencyPrefix = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?\b/i);
+  if (currencyPrefix?.[1]) return amountToMinor(currencyPrefix[1], currencyPrefix[2] ?? "");
+
+  // Indian speech commonly places the currency marker after the number: "46 rs", "46rs".
+  const currencySuffix = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?\s*(?:₹|rs\.?|inr|rupees?|rup(?:ay|aye)|रुपये|रुपए)(?=\s|$)/i);
+  if (currencySuffix?.[1]) return amountToMinor(currencySuffix[1], currencySuffix[2] ?? "");
+
   const unit = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)\b/i);
   if (unit?.[1]) return amountToMinor(unit[1], unit[2] ?? "");
   const rupees = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(?:rupees?|rup(?:ay|aye)|रुपये|रुपए)\b/i);
   if (rupees?.[1]) return amountToMinor(rupees[1]);
-  const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|salary(?:\s+of)?|income(?:\s+of)?|kharch(?:a)?|kharch kiya|kharida|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
+  const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|salary(?:\s+of)?|income(?:\s+of)?|kharch(?:a)?(?:\s+(?:kiya|kiye|ki))?|uda(?:\s+diye)?|diye|de diya|de diye|kharida|kharidi|liya|liye|lii|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
   if (afterIntent?.[1]) return amountToMinor(afterIntent[1]);
   return undefined;
 }
@@ -152,36 +161,58 @@ function getCategory(type: TransactionType, text: string): string {
 
 function cleanDescription(value: string): string {
   return value
-    .replace(/^(?:my|the|a|an)\s+/i, "")
-    .replace(/\b(?:today|yesterday|kal|aaj|via|using|by|cash|upi|gpay|google pay|phonepe|paytm|card|debit card|credit card|bank transfer|neft|imps)\b.*$/i, "")
-    .replace(/\b(?:i|we)\s+(?:have\s+)?(?:spent|paid|bought|received|got|earned)\b/i, "")
-    .replace(/\b(?:spent|spend|paid|bought|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)? kiya|kharch kiya|kiya|hua|hui)\b/gi, "")
-    .replace(/^(?:on|for|of|as|ka|ki|ke|mein|me)\s+/i, "")
-    .replace(/[₹]?\s*[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?/gi, "")
+    .replace(/\b(?:today|yesterday|tomorrow|kal|aaj|parso|parson|via|using|cash|upi|gpay|google pay|phonepe|paytm|card|debit card|credit card|bank transfer|neft|imps)\b/gi, " ")
+    .replace(/\b(?:i|we|maine|mainee|humne|hum|aaj|ek)\b/gi, " ")
+    .replace(/\b(?:have|has|spent|spend|paid|pay|bought|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|hua|hui)\b/gi, " ")
+    .replace(/(?:₹\s*[\d,]+(?:\.\d{1,2})?|\b[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rup(?:ay|aye)|रुपये|रुपए))/gi, " ")
+    .replace(/\b[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?\b/gi, " ")
+    .replace(/\b(?:on|for|of|as|ka|ki|ke|par|pe|pr|mein|me|ko|se|ke liye)\b/gi, " ")
     .replace(/\b(?:note|optional note):.*$/i, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "")
     .trim();
 }
 
-function extractPurpose(text: string, type: TransactionType): { description?: string; merchant?: string; note?: string } {
+const KNOWN_PURPOSES: Array<{ description: string; patterns: RegExp }> = [
+  { description: "tea", patterns: /\b(?:tea|chai|chay)\b|चाय/i },
+  { description: "coffee", patterns: /\bcoffee\b|कॉफी/i },
+  { description: "carrots", patterns: /\b(?:gajar|gaajar|carrot|carrots)\b|गाजर/i },
+  { description: "vegetables", patterns: /\b(?:vegetable|vegetables|sabzi|sabji|tarkari|bhaji)\b|सब्जी|सब्ज़ी/i },
+  { description: "fruit", patterns: /\b(?:fruit|fruits|apple|banana|mango|orange)\b|फल|सेब|केला|आम/i },
+  { description: "milk", patterns: /\bmilk\b|दूध/i },
+  { description: "auto", patterns: /\b(?:auto|rickshaw|rapido)\b|ऑटो|रिक्शा/i },
+  { description: "groceries", patterns: /\b(?:grocery|groceries|kirana|ration)\b|किराना|राशन/i },
+  { description: "samosa", patterns: /\bsamosa\b|समोसा/i },
+  { description: "snacks", patterns: /\b(?:snack|snacks|namkeen)\b|नाश्ता|नमकीन/i },
+];
+
+function extractPurpose(text: string, type: TransactionType, learnedAliases: readonly PipLearnedAlias[] = []): { description?: string; category?: string; merchant?: string; note?: string } {
   const note = text.match(/\b(?:note|optional note)\s*:\s*(.+)$/i)?.[1]?.trim();
   const atMerchant = text.match(/\b(?:at|from)\s+([a-z0-9 .&'-]{2,60})$/i)?.[1]?.trim();
-  const onFor = text.match(/\b(?:on|for)\s+(.+?)(?=\s+(?:via|using|by|at|from|note:)|$)/i)?.[1];
-  let purpose = onFor ?? "";
-  if (!purpose) {
-    const vocab = type === "income"
-      ? ["salary", "stipend", "freelance", "allowance", "pocket money", "business", "refund", "gift", "सैलरी", "वेतन", "रिफंड", "उपहार"]
-      : ["tea", "chai", "chay", "coffee", "snack", "food", "groceries", "grocery", "auto", "rickshaw", "transport", "bus", "metro", "fuel", "petrol", "rent", "shopping", "medicine", "college", "book", "movie", "subscription", "bill", "चाय", "कॉफी", "नाश्ता", "खाना", "ऑटो", "रिक्शा", "किराया", "सब्जी", "दवाई", "किताब"];
-    const lower = text.toLowerCase();
-    purpose = vocab.find((word) => lower.includes(word.toLowerCase())) ?? "";
-  }
-  if (!purpose && atMerchant) purpose = text.slice(0, text.toLowerCase().indexOf(" at "));
+  const personTransfer = text.match(/\b(?:sent|transferred|gave|given|lent|loaned|paid)\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?)?\s*)?(?:to)\s+([\p{L}][\p{L} .'-]{1,35})/iu)?.[1]
+    ?? text.match(/\b(?:i\s+)?(?:gave|lent|paid|sent)\s+([\p{L}][\p{L} .'-]{1,35})\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?)?)/iu)?.[1]
+    ?? text.match(/\b([\p{L}][\p{L} .'-]{1,35})\s+ko\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?)?\s*)?(?:diye|diya|bheje|bheja|udhaar|udhar)\b/iu)?.[1];
+  const learned = learnedAliases.find((item) => {
+    const phrase = item.phrase.toLocaleLowerCase("en-IN");
+    const startIndex = text.indexOf(phrase);
+    if (startIndex < 0) return false;
+    const before = startIndex > 0 ? text[startIndex - 1] : "";
+    const after = text[startIndex + phrase.length] ?? "";
+    return (!before || !/[\p{L}\p{N}]/u.test(before)) && (!after || !/[\p{L}\p{N}]/u.test(after));
+  });
+  const known = type === "expense" ? KNOWN_PURPOSES.find((item) => item.patterns.test(text)) : undefined;
+  const trailingPurpose = text.match(/([\p{L}\p{M}][\p{L}\p{M}'-]*(?:\s+[\p{L}\p{M}][\p{L}\p{M}'-]*){0,3})\s+(?:par|pe|pr|mein|me)\b/iu)?.[1];
+  const afterPreposition = text.match(/\b(?:on|for|ke liye)\s+(.+?)(?=\s+(?:via|using|by|at|from|note:)\b|$)/i)?.[1];
+  const customPhrase = [trailingPurpose, afterPreposition]
+    .map((value) => value ? cleanDescription(value) : "")
+    .find((value) => value.split(/\s+/).filter(Boolean).length > 1 && !/[\d₹]/.test(value) && !/\b(?:rs\.?|inr|rupees?|rup(?:ay|aye))\b/i.test(value));
+  const purpose = learned?.description ?? personTransfer ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
   const description = cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),
+    ...(learned?.category ? { category: learned.category } : {}),
     ...(atMerchant ? { merchant: atMerchant.replace(/\b(?:yesterday|today|aaj|kal)\b.*$/i, "").trim() } : {}),
-    ...(note ? { note: note.slice(0, 240) } : {}),
+    ...(note ? { note: note.slice(0, 240) } : personTransfer ? { note: "Person-to-person payment; purpose needs confirmation. Confirm whether this was a loan, purchase, gift or own-account transfer." } : {}),
   };
 }
 
@@ -205,8 +236,12 @@ function needsDetails(draft: ConversationalTransactionDraft, language: "en" | "h
   return {
     kind: "needs-details", draft, missing: "description",
     question: language === "hi"
-      ? `₹${(draft.amountMinor / 100).toLocaleString("en-IN")} किस लिए थे? जैसे: खाना, यात्रा या बिल।`
-      : `What was the ₹${(draft.amountMinor / 100).toLocaleString("en-IN")} for? For example, food, transport or a bill.`,
+      ? (draft.type === "expense"
+        ? `₹${(draft.amountMinor / 100).toLocaleString("en-IN")} किस चीज़ या जगह पर खर्च किए थे? जैसे: चाय, सब्ज़ी या ऑटो।`
+        : `₹${(draft.amountMinor / 100).toLocaleString("en-IN")} कहाँ से मिले थे? जैसे: सैलरी, गिफ्ट या रिफंड।`)
+      : (draft.type === "expense"
+        ? `Where or what was the ₹${(draft.amountMinor / 100).toLocaleString("en-IN")} spent on? For example, tea, vegetables or transport.`
+        : `Where did the ₹${(draft.amountMinor / 100).toLocaleString("en-IN")} come from? For example, salary, a gift or a refund.`),
   };
 }
 
@@ -215,6 +250,7 @@ export function parseConversationalTransaction(
   pending: ConversationalTransactionDraft | null,
   today: string,
   intentHint?: PipConversationIntent,
+  learnedAliases: readonly PipLearnedAlias[] = [],
 ): ConversationalTransactionResult {
   const text = normaliseText(input);
   if (!text) return { kind: "not-transaction" };
@@ -236,7 +272,7 @@ export function parseConversationalTransaction(
   if (explicitIntent || isPendingReply) {
     const rupeeAmounts = text.match(/₹\s*[\d,]+(?:\.\d{1,2})?/g) ?? [];
     const withoutRupeeAmounts = text.replace(/₹\s*[\d,]+(?:\.\d{1,2})?/g, " ");
-    const labelledAmounts = withoutRupeeAmounts.match(/(?:rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?|[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs|rupees?|rupaye|रुपये|रुपए)\b/gi) ?? [];
+    const labelledAmounts = withoutRupeeAmounts.match(/(?:rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?|[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs|rs\.?|inr|rupees?|rupaye|रुपये|रुपए)\b/gi) ?? [];
     const dateFreeText = text
       .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, " ")
       .replace(/\b\d{1,2}[/-]\d{1,2}[/-]20\d{2}\b/g, " ");
@@ -254,14 +290,14 @@ export function parseConversationalTransaction(
   if (explicitIntent) {
     const type: TransactionType = hintedType ?? (income ? "income" : "expense");
     const amountMinor = extractAmount(text);
-    const purpose = extractPurpose(text, type);
+    const purpose = extractPurpose(text, type, learnedAliases);
     const keyword = text.match(/\b(salary|stipend|allowance|refund|gift|freelance|business)\b|सैलरी|वेतन|रिफंड|उपहार/i)?.[0];
     const description = purpose.description ?? (type === "income" && keyword ? cleanDescription(keyword) : undefined);
     draft = {
       type,
       ...(amountMinor ? { amountMinor } : {}),
       ...(description ? { description } : {}),
-      category: getCategory(type, text),
+      category: purpose.category ?? getCategory(type, text),
       date: extractDate(text, today),
       paymentMethod: extractPaymentMethod(text),
       ...(purpose.merchant ? { merchant: purpose.merchant } : {}),
@@ -273,14 +309,14 @@ export function parseConversationalTransaction(
     const unrelatedSentence = /^(?:i|we|you|he|she|they|it)\s+(?:like|love|think|feel|am|are|was|were|have|has|want|need|can|could|should|will|would|watched|listened|saw|read|went|know|remember|agree|understand)\b/i.test(text)
       || /^(?:मैं|हम|आप|तुम|मुझे)\s+(?:पसंद|लगता|लगती|सोच|देख|सुना|समझ)/u.test(text);
     if (acknowledgement || unrelatedSentence) return needsDetails(pending, language);
-    const purpose = extractPurpose(text, pending.type);
+    const purpose = extractPurpose(text, pending.type, learnedAliases);
     const candidateDescription = purpose.description ?? (!pending.description && !amountMinor ? cleanDescription(text) : undefined);
     const description = candidateDescription && candidateDescription.split(/\s+/).length <= 8 ? candidateDescription : undefined;
     draft = {
       ...pending,
       ...(amountMinor ? { amountMinor } : {}),
       ...(description ? { description } : {}),
-      ...(purpose.description ? { category: getCategory(pending.type, text) } : {}),
+      ...(purpose.description ? { category: purpose.category ?? getCategory(pending.type, text) } : {}),
       ...(purpose.merchant ? { merchant: purpose.merchant } : {}),
       ...(purpose.note ? { note: purpose.note } : {}),
       ...(/\b(today|aaj|yesterday|kal|day before yesterday)\b|आज|कल|परसों/i.test(text)

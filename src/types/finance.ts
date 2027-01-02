@@ -185,3 +185,12 @@ export interface AppNotification {
   read: boolean;
   tone: "info" | "warning" | "success";
 }
+
+
+export interface FinancialPlanningProfile {
+  availableBalanceMinor: number | null;
+  balanceAsOfDate: string | null;
+  minimumReserveMinor: number;
+  salaryPaydayDay: number | null;
+  expectedSalaryMinor: number | null;
+}

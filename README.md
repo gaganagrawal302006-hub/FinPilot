@@ -2,7 +2,7 @@
 
 **Understand your money. Plan it better. Save smarter.**
 
-FinPilot is a personal finance companion for recording everyday spending and income, keeping track of bills, building savings goals, and understanding changes in spending through a private, local-first money agent.
+FinPilot is a personal finance companion for recording everyday spending and income, keeping track of bills, building savings goals, and getting clear answers from Pip without installing software or downloading a model.
 
 ## Current product
 
@@ -13,17 +13,20 @@ FinPilot is a personal finance companion for recording everyday spending and inc
 - Private receipt storage; receipts are optional.
 - Bills, subscriptions, spending limits and savings goals.
 - CSV statement import, parsed in the browser.
-- FinPilot Money Agent: deterministic financial tools plus an optional Qwen 2.5 0.5B model running locally in the browser.
+- FinPilot Money Agent: instant, no-download financial help by default, with an optional Qwen 2.5 0.5B model in Settings for users who choose it.
 - Dark and light themes.
 
 ## AI architecture: zero inference API cost
 
 - No OpenAI, Gemini, Groq or other hosted model API is called by the application.
 - FinPilot calculates all amounts, comparisons and budget states using local TypeScript functions.
-- The optional Qwen 2.5 0.5B model runs in the browser with Transformers.js and WebGPU.
+- The optional Qwen 2.5 0.5B model runs in the browser with Transformers.js and WebGPU after the user explicitly enables it in Settings.
 - Model weights are downloaded from Hugging Face on first use and cached in the browser; this is a model download, not a paid inference API.
-- User questions and finance summaries are not sent to an inference provider.
+- In the default mode, all finance logic runs in the browser. If the optional model is enabled, user questions and finance summaries are still processed locally and are not sent to an inference provider.
 - Devices without WebGPU still get deterministic local answers and verified figures.
+- Hinglish expense phrases, common Indian rupee formats such as 50rs or 50 rs, and everyday items such as chai and gajar are parsed locally, with clarification instead of guessing missing details.
+- Typed requests receive text replies; voice requests receive spoken replies, including an explicit restatement before a transaction is saved.
+- Pip can remember up to 24 confirmed item/category labels locally per signed-in account and browser. Full chats, amounts and audio are not stored as memory; this is phrase personalization, not model-weight training.
 
 ## Stack
 
@@ -57,13 +60,13 @@ npm run build
 
 - The Supabase publishable key is intended for browser use; finance tables enforce per-user RLS.
 - Never expose the Supabase service-role key in frontend code.
-- AI inference runs on the user's device; no financial prompts are sent to OpenAI, Gemini or Groq.
-- The only model-related network transfer is the public model download from Hugging Face; inference occurs locally.
+- Optional AI inference runs on the user's device; no financial prompts are sent to OpenAI, Gemini or Groq.
+- The optional model is downloaded from public model hosting only after a user chooses to enable it; inference then occurs locally. Voice recognition may use the browser's speech service when on-device recognition is unavailable, which Pip discloses when voice input is selected.
 - FinPilot does not connect to banks or request bank passwords, OTPs, UPI PINs or card CVVs.
 
 ## Current limitations
 
-- Local language model requires WebGPU and a first-time model download. Device memory and browser support vary.
+- The optional local language model requires WebGPU and a first-time model download. Device memory and browser support vary; the default Pip experience does not require a model download.
 - If the local model cannot run, deterministic analysis remains available.
 - No automatic bank connection or live bank sync.
 - CSV import is supported; PDF text extraction is not yet implemented.

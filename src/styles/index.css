@@ -728,3 +728,301 @@
   .fp-pip-mascot-stage[data-action="counting"] .fp-pip-note-stack,
   .fp-pip-mascot-stage[data-action="reviewing"] .fp-pip-ledger { opacity: 1; }
 }
+
+
+/* Give Pip a dimensional, camera-facing presence without adding a heavy 3D runtime. */
+.fp-pip-mascot-stage { perspective: 1050px; transform-style: preserve-3d; }
+.fp-pip-mascot-svg {
+  overflow: visible; transform-style: preserve-3d; transform-origin: 50% 76%;
+  filter: drop-shadow(0 16px 17px rgba(5,16,34,.22));
+  animation: fp-pip-depth-idle 5.1s ease-in-out infinite;
+  backface-visibility: hidden;
+}
+.fp-pip-mascot-art { transform-style: preserve-3d; transform: translateZ(8px); }
+.fp-pip-mascot-stage--avatar .fp-pip-mascot-svg { animation: fp-pip-depth-idle 5.8s ease-in-out infinite; filter: drop-shadow(0 3px 4px rgba(0,0,0,.2)); }
+.fp-pip-mascot-stage--hero:hover .fp-pip-mascot-svg {
+  filter: drop-shadow(0 24px 23px rgba(5,16,34,.3));
+  transform: perspective(900px) translateZ(26px) rotateY(2deg) scale(1.025);
+}
+.fp-pip-mascot-stage[data-action="thinking"] .fp-pip-mascot-art { animation: fp-pip-depth-think .82s ease-in-out 2; }
+.fp-pip-mascot-stage[data-action="counting"] .fp-pip-mascot-art { animation: fp-pip-depth-count .9s ease-in-out 2; }
+.fp-pip-mascot-stage[data-action="coin-toss"] .fp-pip-gold-coin {
+  transform-box: fill-box; transform-origin: center; animation: fp-pip-depth-coin 1s ease-in-out 2;
+}
+.fp-pip-mascot-stage[data-action="reviewing"] .fp-pip-ledger {
+  transform: translateZ(30px) rotateY(-12deg); transform-style: preserve-3d;
+}
+.fp-pip-mascot-stage[data-action="celebrating"] .fp-pip-mascot-art {
+  transform-origin: 50% 80%; animation: fp-pip-depth-reach .72s cubic-bezier(.18,.78,.28,1) 2;
+}
+.fp-pip-mascot-stage[data-action="celebrating"] .fp-pip-left-arm,
+.fp-pip-mascot-stage[data-action="celebrating"] .fp-pip-right-arm {
+  transform: translateZ(26px) scale(1.06); transform-style: preserve-3d;
+}
+@keyframes fp-pip-depth-idle {
+  0%,100% { transform: perspective(1050px) translateY(0) rotateY(-2deg) rotateX(0deg) translateZ(0); }
+  50% { transform: perspective(1050px) translateY(-6px) rotateY(2deg) rotateX(1deg) translateZ(7px); }
+}
+@keyframes fp-pip-depth-think {
+  0%,100% { transform: rotateY(-5deg) rotateZ(0deg) translateZ(0); }
+  50% { transform: rotateY(7deg) rotateZ(-2deg) translateY(-4px) translateZ(10px); }
+}
+@keyframes fp-pip-depth-count {
+  0%,100% { transform: rotateY(-5deg) translateZ(0); }
+  50% { transform: rotateY(8deg) translateZ(28px) translateY(-7px) scale(1.025); }
+}
+@keyframes fp-pip-depth-coin {
+  0%,100% { transform: translateZ(0) rotateY(0deg) rotateZ(0deg); }
+  50% { transform: translateZ(34px) rotateY(540deg) rotateZ(10deg); }
+}
+@keyframes fp-pip-depth-reach {
+  0%,100% { transform: perspective(900px) translateZ(0) rotateY(-2deg) scale(1); }
+  48% { transform: perspective(900px) translateZ(58px) rotateY(7deg) rotateX(-4deg) scale(1.07); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-pip-mascot-svg, .fp-pip-mascot-stage[data-action] .fp-pip-mascot-art,
+  .fp-pip-mascot-stage[data-action] .fp-pip-gold-coin { animation: none !important; }
+  .fp-pip-mascot-svg { transform: none !important; }
+}
+
+
+/* Ambient Indian-currency details on the public landing page. These are
+   abstract illustrations, not reproductions of real banknote artwork. */
+.fp-landing-currency-decor {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fp-landing-money-note {
+  position: absolute;
+  display: flex;
+  width: clamp(106px, 10.5vw, 150px);
+  aspect-ratio: 2.12;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(205, 174, 112, .36);
+  border-radius: 9px;
+  color: rgba(226, 215, 183, .88);
+  background:
+    repeating-linear-gradient(135deg, transparent 0 9px, rgba(232, 212, 164, .045) 9px 10px),
+    linear-gradient(135deg, rgba(39, 111, 78, .17), rgba(17, 61, 45, .1));
+  box-shadow: 0 15px 34px rgba(0, 0, 0, .07), inset 0 0 0 4px rgba(220, 193, 139, .035);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  opacity: .16;
+  transform-style: preserve-3d;
+  animation: fp-landing-note-drift 18s ease-in-out infinite;
+}
+.fp-landing-money-note::before {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(220, 193, 139, .2);
+  border-radius: 5px;
+  content: "";
+}
+.fp-landing-money-note::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  border: 1px dashed rgba(220, 193, 139, .22);
+  border-radius: 50%;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+.fp-landing-money-seal {
+  z-index: 1;
+  display: grid;
+  width: 24px;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid rgba(220, 193, 139, .28);
+  border-radius: 50%;
+  color: rgba(238, 208, 145, .85);
+  font-size: 11px;
+}
+.fp-landing-money-note--one {
+  top: 330px;
+  right: 3.5%;
+  rotate: -13deg;
+}
+.fp-landing-money-note--two {
+  top: 890px;
+  left: 2.8%;
+  color: rgba(235, 215, 180, .9);
+  background: linear-gradient(135deg, rgba(126, 81, 48, .14), rgba(83, 52, 34, .1));
+  rotate: 11deg;
+  animation-delay: -5s;
+}
+.fp-landing-money-note--three {
+  top: 1640px;
+  right: 2.5%;
+  background: linear-gradient(135deg, rgba(104, 112, 67, .15), rgba(50, 79, 57, .1));
+  rotate: 8deg;
+  animation-delay: -9s;
+}
+.fp-landing-coin-pile {
+  position: absolute;
+  width: 106px;
+  height: 91px;
+  opacity: .72;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .13));
+  transform: rotate(-7deg);
+}
+.fp-landing-coin-pile span {
+  position: absolute;
+  display: grid;
+  width: 62px;
+  height: 19px;
+  place-items: center;
+  border: 1px solid rgba(255, 226, 162, .78);
+  border-radius: 50%;
+  color: #805719;
+  background: linear-gradient(180deg, #FFE8AF 0%, #E4B95F 48%, #C18B35 100%);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, .22),
+    0 5px 0 #B67D2C,
+    0 7px 0 #EBC46F;
+  font-size: 9px;
+  font-weight: 900;
+}
+.fp-landing-coin-pile span:nth-child(1) { top: 57px; left: 19px; }
+.fp-landing-coin-pile span:nth-child(2) { top: 41px; left: 8px; }
+.fp-landing-coin-pile span:nth-child(3) { top: 25px; left: 24px; }
+.fp-landing-coin-pile span:nth-child(4) { top: 9px; left: 13px; }
+.fp-landing-coin-pile--one {
+  top: 760px;
+  right: 5%;
+}
+.fp-landing-coin-pile--two {
+  top: 1880px;
+  left: 4%;
+  scale: .8;
+  rotate: 12deg;
+}
+.fp-landing-cash-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.fp-landing-note-border {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 auto;
+  display: flex;
+  height: 14px;
+  align-items: center;
+  justify-content: space-evenly;
+  border-block: 1px solid rgba(205, 174, 112, .28);
+  background:
+    repeating-linear-gradient(90deg, rgba(205, 174, 112, .19) 0 1px, transparent 1px 18px),
+    linear-gradient(90deg, rgba(50, 113, 78, .2), rgba(180, 136, 68, .15), rgba(50, 113, 78, .2));
+  pointer-events: none;
+}
+.fp-landing-note-border span {
+  color: rgba(190, 143, 65, .55);
+  font-size: 7px;
+  font-weight: 800;
+  line-height: 1;
+}
+@keyframes fp-landing-note-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateX(8deg); }
+  50% { transform: translate3d(8px, -15px, 10px) rotateX(2deg); }
+}
+@media (max-width: 640px) {
+  .fp-landing-money-note { opacity: .09; }
+  .fp-landing-money-note--one { top: 620px; right: -28px; }
+  .fp-landing-money-note--two,
+  .fp-landing-money-note--three,
+  .fp-landing-coin-pile--two { display: none; }
+  .fp-landing-coin-pile--one { top: 1120px; right: -34px; scale: .72; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-landing-money-note { animation: none !important; }
+}
+
+
+/* Performance budget: keep page entrance effects compositor-friendly and brief. */
+@keyframes fp-intro-fast-enter {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes fp-intro-fast-core {
+  from { opacity: 0; transform: translate3d(-50%, 14px, 0) scale(.9); }
+  70% { opacity: .72; transform: translate3d(-50%, -3px, 0) scale(1.02); }
+  to { opacity: .62; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+@keyframes fp-intro-fast-note {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) rotate(-5deg) scale(.96); }
+  to { opacity: .7; transform: translate3d(0, 0, 0) rotate(-5deg) scale(1); }
+}
+@keyframes fp-intro-fast-coin {
+  from { opacity: 0; transform: translate3d(0, -18px, 0) rotate(-90deg) scale(.8); }
+  to { opacity: .9; transform: translate3d(0, 0, 0) rotate(0) scale(1); }
+}
+@keyframes fp-intro-note-drift-light {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
+}
+.fp-cinematic-intro {
+  animation: fp-intro-fast-enter 180ms ease-out both;
+}
+.fp-intro-noise { display: none; }
+.fp-intro-grid {
+  animation: fp-intro-fast-enter 420ms 40ms ease-out both;
+  transform: none;
+}
+.fp-intro-core {
+  animation: fp-intro-fast-core 760ms cubic-bezier(.2,.8,.2,1) both;
+  box-shadow: 0 0 48px rgba(83, 205, 145, .14), inset 0 0 32px rgba(241, 197, 111, .07);
+}
+.fp-intro-core::before,
+.fp-intro-core::after {
+  transform: none;
+  box-shadow: none;
+}
+.fp-intro-kicker { animation: fp-intro-fast-enter 420ms 40ms ease-out both; }
+.fp-intro-copy h1 { animation: fp-intro-fast-enter 480ms 90ms ease-out both; }
+.fp-intro-copy p { animation: fp-intro-fast-enter 480ms 150ms ease-out both; }
+.fp-intro-enter { animation: fp-intro-fast-enter 480ms 200ms ease-out both; }
+.fp-intro-note-100 { animation: fp-intro-fast-note 520ms 70ms ease-out both, fp-intro-note-drift-light 9s 700ms ease-in-out infinite; }
+.fp-intro-note-200 { animation: fp-intro-fast-note 540ms 120ms ease-out both, fp-intro-note-drift-light 10s 900ms ease-in-out infinite; }
+.fp-intro-note-500 { animation: fp-intro-fast-note 540ms 170ms ease-out both; }
+.fp-intro-coin-one { animation: fp-intro-fast-coin 440ms 80ms ease-out both; }
+.fp-intro-coin-two { animation: fp-intro-fast-coin 440ms 140ms ease-out both; }
+.fp-intro-coin-five { animation: fp-intro-fast-coin 440ms 200ms ease-out both; }
+.fp-intro-coin-ten { animation: fp-intro-fast-coin 440ms 260ms ease-out both; }
+.fp-landing-money-note { animation-duration: 24s; }
+.fp-landing-coin-pile { filter: none; }
+
+@media (max-width: 768px) {
+  .fp-intro-grid { display: none; }
+  .fp-intro-note-500,
+  .fp-intro-coin-five,
+  .fp-intro-coin-ten { display: none; }
+  .fp-intro-note-100,
+  .fp-intro-note-200 { animation: fp-intro-fast-note 420ms ease-out both; }
+  .fp-intro-core { box-shadow: 0 0 28px rgba(83, 205, 145, .12); }
+  .fp-landing-money-note { animation: none; opacity: .09; }
+  .fp-landing-coin-pile { opacity: .52; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-cinematic-intro,
+  .fp-intro-grid,
+  .fp-intro-core,
+  .fp-intro-kicker,
+  .fp-intro-copy h1,
+  .fp-intro-copy p,
+  .fp-intro-enter,
+  .fp-intro-note,
+  .fp-intro-coin,
+  .fp-landing-money-note {
+    animation: none !important;
+  }
+}
