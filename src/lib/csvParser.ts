@@ -407,7 +407,7 @@ export function parseBankStatementPdfText(
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && !/^---\s*page\s+\d+\s*---$/i.test(line))
-    .map((line) => line.split(/\t+/).map((cell) => cell.trim()));
+    .map((line) => line.split("\t").map((cell) => cell.trim()));
 
   const headerIndex = lines.findIndex((cells) => {
     const headers = cells.map((cell) => cell.toLowerCase());
