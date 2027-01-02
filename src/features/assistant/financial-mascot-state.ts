@@ -13,9 +13,9 @@ export interface PipFinancialState {
 
 const UNKNOWN: PipFinancialState = {
   mood: "unknown",
-  expression: "curious",
+  expression: "happy",
   outfit: "classic",
-  caption: "Pip is getting to know your money habits.",
+  caption: "Pip is ready to help you.",
 };
 
 export function getPipFinancialState(snapshot: Pick<MoneyAgentSnapshot, "incomeMinor" | "spentMinor" | "moneyLeftMinor" | "budgets" | "goals"> | null): PipFinancialState {
