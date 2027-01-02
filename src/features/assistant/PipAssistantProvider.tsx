@@ -35,7 +35,7 @@ type PipSpeechWindow = Window & {SpeechRecognition?:BrowserSpeechRecognitionCons
 type PendingUrgentCashNeed = {
  amountMinor: number;
  deadlineDays: number | null;
- stage: "classify_transfer" | "loan_direction" | "verify_direction" | "repayment" | "deadline" | "goal_review";
+ stage: "classify_transfer" | "loan_direction" | "verify_direction" | "repayment" | "deadline" | "available_balance" | "goal_review";
  transfer: Transaction | null;
  goalOptions?: UrgentCashGoalOption[];
  monthlyPotentialMinor?: number;
@@ -295,6 +295,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\b/i.test(prompt.trim())
     || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
     || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
+    || pendingUrgent.stage==="available_balance" && parsePurchasePrice(prompt)!==null
     || pendingUrgent.stage==="goal_review" && (/^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\b|\b(?:use|touch|protect|delay|reallocate)\b/i.test(prompt.trim()) || Boolean(pendingUrgent.goalOptions?.some((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")))))
     || /^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim())
    ));
@@ -337,7 +338,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
     :/\b(?:purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid)\b|(?:खरीद|पेमेंट|भुगतान)/i.test(prompt)?"purchase or payment"
     :null;
-   const finishUrgentPlan=(need:PendingUrgentCashNeed)=>{
+   const finishUrgentPlan=(need:PendingUrgentCashNeed,profile=financialProfile)=>{
     if(need.amountMinor===null||need.amountMinor<=0){
      pendingUrgentCashNeedRef.current=null;
      answer=language==="hi"?"कितनी राशि चाहिए? रुपये में बताएं, जैसे ₹5,000।":"How much do you need? Tell me the amount, for example ₹5,000.";
@@ -345,10 +346,18 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      return;
     }
     const plan=calculateUrgentCashPlan(
-     need.amountMinor,transactions,commitments,budgets,goals,financialProfile,getTodayIsoDate(),need.deadlineDays,
+     need.amountMinor,transactions,commitments,budgets,goals,profile,getTodayIsoDate(),need.deadlineDays,
     );
     answer=buildUrgentCashPlanReply(plan,language);
     source="Urgent cash planning";
+    if(plan.affordability.status==="needs_balance"||plan.affordability.status==="stale_balance"){
+     pendingUrgentCashNeedRef.current={...need,stage:"available_balance",transfer:null};
+     answer+="\\n\\n"+(language==="hi"
+      ?"अगला जरूरी सवाल: आज आपके बैंक और वॉलेट में कुल कितना पैसा वास्तव में उपलब्ध है? सिर्फ वही बताएं जिसे अभी इस्तेमाल कर सकते हैं। किसी को दिया हुआ उधार या सिर्फ लक्ष्य में दर्ज बचत इसमें न जोड़ें।"
+      :"One important detail before I can judge affordability: how much money is actually available across your bank accounts and wallet today? Include only funds you can access now; don't include money lent to someone or amounts merely shown in a savings-goal tracker.");
+     source="Urgent cash · available balance required";
+     return;
+    }
     const goalOptions=plan.goalOptions.slice(0,4);
     if(goalOptions.length){
      pendingUrgentCashNeedRef.current={
@@ -495,6 +504,25 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      }else{
       pendingUrgent.deadlineDays=deadline.days;
       finishUrgentPlan(pendingUrgent);
+     }
+
+    }else if(pendingUrgent?.stage==="available_balance"){
+     const availableBalanceMinor=parsePurchasePrice(prompt);
+     if(availableBalanceMinor===null){
+      answer=language==="hi"?"आज वास्तव में उपलब्ध बैलेंस रुपये में बताएं, जैसे ₹8,500।":"Please enter the amount actually available today, for example ₹8,500.";
+      source="Urgent cash · available balance required";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+     }else{
+      const updatedProfile={...financialProfile,availableBalanceMinor,balanceAsOfDate:getTodayIsoDate()};
+      try{
+       await updateFinancialProfile(updatedProfile);
+       pendingUrgentCashNeedRef.current=pendingUrgent;
+       finishUrgentPlan(pendingUrgent,updatedProfile);
+      }catch(cause){
+       answer=language==="hi"?"मैं आज का बैलेंस सेव नहीं कर पाया। Settings → Money planning में इसे अपडेट करें, या फिर से बताएं।":"I couldn't save today's available-balance snapshot. Please update it in Settings → Money planning and retry.";
+       source="Urgent cash · balance update failed";
+       pendingUrgentCashNeedRef.current=pendingUrgent;
+      }
      }
     }else if(pendingUrgent?.stage==="goal_review"){
      const options=pendingUrgent.goalOptions??[];
