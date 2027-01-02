@@ -41,7 +41,7 @@ function arrangePageText(items: unknown[]): string {
       .sort((a, b) => (a.transform[4] ?? 0) - (b.transform[4] ?? 0))
       .map((item) => item.str.trim())
       .filter(Boolean)
-      .join(" "),
+      .join("\t"),
     )
     .filter(Boolean)
     .join("\n");
