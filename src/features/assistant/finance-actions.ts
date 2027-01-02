@@ -134,7 +134,7 @@ function extractFrequency(text: string): CommitmentFrequency | undefined {
 function cleanName(value: string | undefined): string | undefined {
   const clean = value
     ?.replace(/\b(?:new|a|an|the|my|savings|recurring|category|amount|transaction|expense|income|entry|payment|purchase|of|for)\b/gi, " ")
-    .replace(/\b(?:today|yesterday|tomorrow|day before yesterday|two days ago|previous day|last day)(?:'s)?\b/gi, " ")
+    .replace(/\b(?:today|yesterday|tomorrow|day before yesterday|two days ago|previous day|last day|old|previous|earlier|last)(?:'s)?\b/gi, " ")
     .replace(/\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*,?\s+20\d{2}\b/gi, " ")
     .replace(/(?:₹|rs\.?|inr)\s*[\d,.]+(?:\s*(?:k|thousand|lakh|lac|lakhs|lacs))?/gi, " ")
     .replace(/\b(?:weekly|monthly|quarterly|yearly|annually|due|on|by|target|amount|of|to)\b.*$/i, " ")
@@ -200,7 +200,7 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       ? ({ "कॉफी": "coffee", "चाय": "tea", "गाजर": "carrots", "सब्ज़ी": "vegetables", "सब्जी": "vegetables", "दूध": "milk" }[hindiTargetRaw] ?? hindiTargetRaw)
       : undefined;
     const itemBeforeRecord = q.match(/([\p{L}\p{M}][\p{L}\p{M} .'-]{1,35}?)\s+(?:की\s*)?(?:entry|record|एंट्री|एंटी|रिकॉर्ड)\s*(?:को\s*)?(?:update|edit|change|correct|fix|modify|amend|revise|अपडेट|बदल|सुधार)/iu)?.[1];
-    const rawTarget = q.match(/\b(?:update|edit|change|correct|fix)\s+(?:the\s+|my\s+)?(.+?)\s+(?:transaction|expense|income|payment|purchase|entry|record)\b/i)?.[1]
+    const rawTarget = q.match(/\b(?:update|edit|change|correct|fix|modify|amend|revise)\s+(?:the\s+|my\s+)?(.+?)\s+(?:transaction|expense|income|payment|purchase|entry|record)\b/i)?.[1]
       ?? hindiTarget
       ?? itemBeforeRecord
       ?? q.match(/\b(?:for|of|about)\s+(.+?)(?=\s+(?:to|on|date|category|amount|payment method)\b|$)/i)?.[1];
@@ -211,7 +211,8 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       cash: "cash", upi: "upi", card: "card", "bank transfer": "bank_transfer", other: "other",
     };
     const dateAlternation = "(?:20\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\s*,?\\s+20\\d{2}|\\d{1,2}[/-]\\d{1,2}[/-]20\\d{2}|day before yesterday|two days ago|yesterday|tomorrow|today)";
-    const newDateText = q.match(new RegExp("\\bdate\\s+(?:to|as)\\s+(" + dateAlternation + ")\\b", "i"))?.[1];
+    const newDateText = q.match(new RegExp("\\bdate\\s+(?:to|as)\\s+(" + dateAlternation + ")\\b", "i"))?.[1]
+      ?? q.match(new RegExp("\\b(?:move|shift|change)\\b.*?\\bto\\s+(" + dateAlternation + ")\\b", "i"))?.[1];
     const recordDateText = q.match(new RegExp("\\b(?:on|dated|from)\\s+(" + dateAlternation + ")\\b", "i"))?.[1]
       ?? q.match(/\b(day before yesterday|two days ago|yesterday|tomorrow|today|kal|aaj|parso|parson)\b/i)?.[1]
       ?? (!newDateText ? q.match(new RegExp("\\b(" + dateAlternation + ")\\b", "i"))?.[1] : undefined);
