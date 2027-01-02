@@ -11,7 +11,7 @@ const AMOUNT = /(?:₹\s*|rs\.?\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)|\b([\d,]+(?:\.\
 function possibleCounterparty(transaction: Transaction): string | null {
   const description = transaction.description.trim();
   const combined = [description, transaction.merchant ?? "", transaction.note ?? ""].join(" ");
-  const explicit = combined.match(/(?:to|sent to|paid to|transferred to|receiver|vishal)\s+([A-Za-z][A-Za-z .'-]{1,35})/i);
+  const explicit = combined.match(/(?:to|sent to|paid to|transferred to|receiver)\s+([A-Za-z][A-Za-z .'-]{1,35})/i);
   if (explicit?.[1]) return explicit[1].trim().replace(/[.,;]+$/, "");
   if ((transaction.paymentMethod === "upi" || /person-to-person payment/i.test(transaction.note ?? "")) && transaction.category === "Other"
     && /^[\p{L}][\p{L} .'-]{1,35}$/u.test(description)
