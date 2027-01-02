@@ -273,7 +273,7 @@ export function LandingPage() {
               </div>
 
               <h1 className="max-w-2xl text-[clamp(3.4rem,7.2vw,5.6rem)] font-semibold leading-[0.96] tracking-[-0.065em] text-[var(--text-primary)]">
-                <span className="block text-[0.36em] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-secondary)]">Welcome to</span>
+                <span className="block text-[0.46em] font-semibold leading-tight tracking-[-0.035em] text-[var(--text-secondary)]">Welcome to</span>
                 <span className="block bg-gradient-to-r from-[var(--primary)] via-[var(--text-primary)] to-[var(--accent-gold)] bg-clip-text pb-2 text-transparent">FinPilot<span className="text-[var(--accent-gold)]">.</span></span>
               </h1>
 
