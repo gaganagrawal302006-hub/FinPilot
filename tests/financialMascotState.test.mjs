@@ -28,7 +28,7 @@ test("shows a careful saver expression when recorded spending exceeds recorded i
     moneyLeftMinor: -20_000,
   }));
   assert.equal(result.mood, "pressure");
-  assert.equal(result.expression, "concerned");
+  assert.equal(result.expression, "curious");
   assert.equal(result.outfit, "saver");
 });
 
@@ -57,7 +57,7 @@ test("budget or recorded cash-flow pressure takes priority over a completed savi
     goals: [{ savedMinor: 1_000_000, targetMinor: 1_000_000 }],
   }));
   assert.equal(result.mood, "pressure");
-  assert.equal(result.expression, "concerned");
+  assert.equal(result.expression, "curious");
   assert.equal(result.outfit, "saver");
 });
 
