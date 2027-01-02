@@ -6,6 +6,7 @@ import type {
   SavingsGoal,
 } from "../../types/finance";
 import { parseRupeesToPaise } from "../../lib/formatters";
+import { shiftMonthKey } from "../../lib/dates";
 import { EXPENSE_CATEGORIES } from "../../lib/validation";
 
 export type PipFinanceActionDraft = {
@@ -106,19 +107,19 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
   if (/^(cancel|stop|never mind|nevermind|रद्द|रहने दो)$/i.test(q)) return null;
 
   const budgetAction = /\b(set|create|add|update|change|increase|reduce|raise|lower)\b.*\b(budget|spending limit|limit)\b|\b(budget|spending limit)\b.*\b(set|to|of|increase|reduce|raise|lower|change)\b|बजट.*(?:बनाओ|रखो|बढ़ाओ|घटाओ|बदलो)/i.test(q);
-  if (budgetAction && !/\?| \b(how much|what is|show|check|compare)\b/i.test(q)) {
+  if (budgetAction && !/\?|\b(how much|what is|show|check|compare)\b/i.test(q)) {
     const nextMonth = /\bnext month\b|अगले महीने/i.test(q);
     return {
       kind: "budget",
       operation: /\b(create|add|set)\b|बनाओ|रखो/i.test(q) ? "create" : "update",
-      monthKey: nextMonth ? "" : activeMonth,
+      monthKey: nextMonth ? shiftMonthKey(activeMonth, 1) : activeMonth,
       category: extractCategory(q),
       amountMinor: extractAmountMinor(q),
     };
   }
 
   const goalAction = /\b(create|add|set|start|update|change|increase|reduce|contribute|put)\b.*\b(goal|savings goal|emergency fund)\b|\b(goal|savings goal)\b.*\b(create|add|set|update|change|target|contribute)\b|लक्ष्य.*(?:बनाओ|जोड़ो|बदलो)|बचत.*(?:लक्ष्य|जोड़ो)/i.test(q);
-  if (goalAction && !/\?| \b(how much|what is|show|check|track|can i reach)\b/i.test(q)) {
+  if (goalAction && !/\?|\b(how much|what is|show|check|track|can i reach)\b/i.test(q)) {
     const operation = /\b(contribute|put|add)\b.*\b(to|towards|into)\b/i.test(q) && /\b(goal|savings|fund)\b/i.test(q)
       ? "contribute"
       : /\b(update|change|increase|reduce)\b/i.test(q) ? "update" : "create";
@@ -127,7 +128,8 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       ?? q.match(/\b(?:create|add|start|set)\s+(?:a|an|new)?\s*(.+?)\s+(?:savings\s+)?goal\b/i)?.[1],
     );
     const targetName = cleanName(
-      q.match(/\b(?:update|change|contribute|add)\b.*?\b(?:goal|fund)\s+(?:for|named|called)?\s*(.+?)(?=\s+(?:by|to|with|target|₹|rs\b)|$)/i)?.[1],
+      q.match(/\b(?:update|change|contribute|add)\b\s+(?:my\s+)?(.+?)\s+(?:savings\s+)?goal\b/i)?.[1]
+      ?? q.match(/\b(?:update|change|contribute|add)\b.*?\b(?:goal|fund)\s+(?:for|named|called)\s+(.+?)(?=\s+(?:by|to|with|target|₹|rs\b)|$)/i)?.[1],
     );
     return {
       kind: "goal",
@@ -177,12 +179,17 @@ function mergeDraft(base: PipFinanceActionDraft, input: string, today: string): 
   const date = extractDate(input, today);
   const category = extractCategory(input);
   const frequency = extractFrequency(input);
+  const simpleAnswer = input.trim().replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "").slice(0, 80);
+  const canUseAsName = simpleAnswer.length >= 2 && !amountMinor && !date && !category && !frequency
+    && !/^(yes|no|haan|nahi|हाँ|नहीं)$/i.test(simpleAnswer);
   return {
     ...base,
     ...(amountMinor !== undefined ? { amountMinor } : {}),
     ...(date ? (base.kind === "goal" ? { targetDate: date } : { dueDate: date }) : {}),
     ...(category ? { category } : {}),
     ...(frequency ? { frequency } : {}),
+    ...(canUseAsName && base.kind !== "budget" && !base.name && base.operation === "create" ? { name: simpleAnswer } : {}),
+    ...(canUseAsName && base.kind !== "budget" && base.operation !== "create" && !base.targetName ? { targetName: simpleAnswer } : {}),
   };
 }
 
