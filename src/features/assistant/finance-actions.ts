@@ -52,7 +52,13 @@ function extractAmountMinor(text: string): number | undefined {
 function extractDate(text: string, today: string): string | undefined {
   const iso = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1];
   const local = text.match(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/);
-  const date = iso ?? (local ? local[3] + "-" + local[2].padStart(2, "0") + "-" + local[1].padStart(2, "0") : undefined);
+  const localDay = local?.[1];
+  const localMonth = local?.[2];
+  const localYear = local?.[3];
+  const localDate = localDay && localMonth && localYear
+    ? localYear + "-" + localMonth.padStart(2, "0") + "-" + localDay.padStart(2, "0")
+    : undefined;
+  const date = iso ?? localDate;
   if (date) {
     const parts = date.split("-").map(Number);
     const year = parts[0];
