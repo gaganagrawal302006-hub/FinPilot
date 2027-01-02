@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { findOpenLoansForRecipient, getLoanOutstandingMinor, parseLoanRepaymentIntent } from "../src/features/assistant/loan-tracking.ts";
 import { parseConversationalTransaction } from "../src/features/assistant/conversational-transactions.ts";
+import { calculateTransactionTotals } from "../src/lib/calculations.ts";
 
 const loan = { id: "loan-1", type: "expense", amountMinor: 400000, currency: "INR", description: "Aman", category: "Loans", date: "2027-01-04", paymentMethod: "upi", source: "manual", verificationStatus: "user_entered", hasReceipt: false, loanRecipient: "Aman", loanRepaymentExpectation: "unknown" };
 
@@ -33,4 +34,12 @@ test("future-dated completed loan messages ask for clarification instead of savi
 });
 test("Hinglish partial repayment captures counterparty, amount and date", () => {
   assert.deepEqual(parseLoanRepaymentIntent("Aman ne mujhe 500 rs diye", "2027-01-10"), { recipient: "Aman", amountMinor: 50000, date: "2027-01-10" });
+});
+
+test("loan repayments are shown separately and do not inflate earned income", () => {
+  const repayment = { id: "repayment-2", type: "income", amountMinor: 50000, currency: "INR", description: "Loan repayment", category: "Loan repayments", date: "2027-01-08", paymentMethod: "cash", source: "manual", verificationStatus: "user_entered", hasReceipt: false, relatedLoanTransactionId: "loan-1" };
+  const totals = calculateTransactionTotals([loan, repayment]);
+  assert.equal(totals.spentMinor, 400000);
+  assert.equal(totals.receivedMinor, 0);
+  assert.equal(totals.loanRepaymentsMinor, 50000);
 });
