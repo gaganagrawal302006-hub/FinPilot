@@ -362,7 +362,7 @@ export function parsePipFinanceAction(
     ? {
       ...pending,
       ...parsed,
-      targetName: parsed.targetName ?? pending.targetName,
+      targetName: pending.targetName ?? parsed.targetName,
       amountMinor: parsed.amountMinor ?? pending.amountMinor,
       category: parsed.category ?? pending.category,
       date: parsed.date ?? pending.date,
