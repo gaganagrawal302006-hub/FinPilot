@@ -306,11 +306,18 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      if(loanRepaymentIntent.amountMinor>outstanding){
       answer="The outstanding amount for "+loan.loanRecipient+" is ₹"+(outstanding/100).toLocaleString("en-IN")+", but you mentioned a repayment of ₹"+(loanRepaymentIntent.amountMinor/100).toLocaleString("en-IN")+". Is there another loan, or is the repayment amount different? I haven’t saved it yet.";source="Loan repayment amount check";
      }else{
-      const saved=await addTransaction({type:"income",amountMinor:loanRepaymentIntent.amountMinor,currency:"INR",description:"Loan repayment from "+(loan.loanRecipient??loanRepaymentIntent.recipient),category:"Loan repayments",date:loanRepaymentIntent.date,paymentMethod:"other",source:"manual",verificationStatus:"user_entered",hasReceipt:false,relatedLoanTransactionId:loan.id,note:"Linked repayment for loan dated "+loan.date+"."});
-      const remaining=getLoanOutstandingMinor(loan,[...transactions,saved]);
-      setActiveMonth(saved.date.slice(0,7));setMemoryRevision((revision)=>revision+1);
-      answer="Matched this to your loan given to "+(loan.loanRecipient??loanRepaymentIntent.recipient)+" on "+loan.date+". Recorded the ₹"+(saved.amountMinor/100).toLocaleString("en-IN")+" repayment. Outstanding balance: ₹"+(remaining/100).toLocaleString("en-IN")+". The original loan entry remains unchanged.";
-      source="Loan repayment recorded";
+      const duplicate=transactions.find((item)=>item.relatedLoanTransactionId===loan.id&&item.amountMinor===loanRepaymentIntent.amountMinor&&item.date===loanRepaymentIntent.date);
+      if(duplicate){
+       answer="This repayment of "+formatMoney(duplicate.amountMinor)+" from "+(loan.loanRecipient??loanRepaymentIntent.recipient)+" is already recorded on "+duplicate.date+". Outstanding balance remains "+formatMoney(outstanding)+".";
+       source="Duplicate loan repayment prevented";
+      }else{
+       const repaymentMethod=/\b(?:upi|gpay|google pay|phonepe|paytm)\b/i.test(prompt)?"upi":/\b(?:cash|cash mein|cash me|nakad)\b/i.test(prompt)?"cash":/\b(?:card|debit card|credit card)\b/i.test(prompt)?"card":/\b(?:bank transfer|neft|imps|rtgs)\b/i.test(prompt)?"bank_transfer":"other";
+       const saved=await addTransaction({type:"income",amountMinor:loanRepaymentIntent.amountMinor,currency:"INR",description:"Loan repayment from "+(loan.loanRecipient??loanRepaymentIntent.recipient),category:"Loan repayments",date:loanRepaymentIntent.date,paymentMethod:repaymentMethod,source:"manual",verificationStatus:"user_entered",hasReceipt:false,relatedLoanTransactionId:loan.id,note:"Linked repayment for loan dated "+loan.date+". Original message: "+prompt.slice(0,180)});
+       const remaining=getLoanOutstandingMinor(loan,[...transactions,saved]);
+       setActiveMonth(saved.date.slice(0,7));setMemoryRevision((revision)=>revision+1);
+       answer="Matched this to your loan given to "+(loan.loanRecipient??loanRepaymentIntent.recipient)+" on "+loan.date+". Recorded the "+formatMoney(saved.amountMinor)+" repayment. Outstanding balance: "+formatMoney(remaining)+". The original loan entry remains unchanged.";
+       source="Loan repayment recorded";
+      }
      }
     }
    }else if(isMerchantFollowUp&&savedVehicleContext&&merchantFollowUp){
