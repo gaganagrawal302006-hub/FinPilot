@@ -27,6 +27,16 @@ test("understands Hindi shortfall phrasing", () => {
   assert.equal(match?.counterparty, "Vishal");
 });
 
+test("matches a manually recorded person-to-person outflow even when payment method was not specified", () => {
+  const manualPersonPayment = {
+    ...transfer,
+    paymentMethod: "other",
+    note: "Person-to-person payment; purpose needs confirmation.",
+  };
+  const match = findShortfallMatch("Mere 50rs kam pad rahe hain", [manualPersonPayment], "2027-01-20");
+  assert.equal(match?.counterparty, "Vishal");
+});
+
 test("does not match normal shopping or cash expenses as person-to-person transfers", () => {
   const shopping = { ...transfer, description: "Groceries", category: "Groceries" };
   const cash = { ...transfer, paymentMethod: "cash" };
