@@ -189,6 +189,9 @@ const KNOWN_PURPOSES: Array<{ description: string; patterns: RegExp }> = [
 function extractPurpose(text: string, type: TransactionType, learnedAliases: readonly PipLearnedAlias[] = []): { description?: string; category?: string; merchant?: string; note?: string } {
   const note = text.match(/\b(?:note|optional note)\s*:\s*(.+)$/i)?.[1]?.trim();
   const atMerchant = text.match(/\b(?:at|from)\s+([a-z0-9 .&'-]{2,60})$/i)?.[1]?.trim();
+  const personTransfer = text.match(/\b(?:sent|transferred|gave|given|lent|loaned|paid)\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?)?\s*)?(?:to)\s+([\p{L}][\p{L} .'-]{1,35})/iu)?.[1]
+    ?? text.match(/\b(?:i\s+)?(?:gave|lent|paid|sent)\s+([\p{L}][\p{L} .'-]{1,35})\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?))/iu)?.[1]
+    ?? text.match(/\b([\p{L}][\p{L} .'-]{1,35})\s+ko\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?)?\s*)?(?:diye|diya|bheje|bheja|udhaar|udhar)\b/iu)?.[1];
   const learned = learnedAliases.find((item) => {
     const phrase = item.phrase.toLocaleLowerCase("en-IN");
     const startIndex = text.indexOf(phrase);
@@ -203,13 +206,13 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const customPhrase = [trailingPurpose, afterPreposition]
     .map((value) => value ? cleanDescription(value) : "")
     .find((value) => value.split(/\s+/).filter(Boolean).length > 1 && !/[\d₹]/.test(value) && !/\b(?:rs\.?|inr|rupees?|rup(?:ay|aye))\b/i.test(value));
-  const purpose = learned?.description ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
+  const purpose = learned?.description ?? personTransfer ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
   const description = cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),
     ...(learned?.category ? { category: learned.category } : {}),
     ...(atMerchant ? { merchant: atMerchant.replace(/\b(?:yesterday|today|aaj|kal)\b.*$/i, "").trim() } : {}),
-    ...(note ? { note: note.slice(0, 240) } : {}),
+    ...(note ? { note: note.slice(0, 240) } : personTransfer ? { note: "Person-to-person payment; purpose needs confirmation. Confirm whether this was a loan, purchase, gift or own-account transfer." } : {}),
   };
 }
 
