@@ -44,15 +44,15 @@ export interface UrgentCashPlan {
   notes: string[];
 }
 
-const URGENT_NEED = /\\b(?:need|require|arrange|manage|raise|short of|urgently|urgent|emergency|asap|right now|immediately|cash needed|money needed|need money|need cash)\\b|(?:पैसे चाहिए|पैसा चाहिए|रुपये चाहिए|रुपए चाहिए|जरूरत है|ज़रूरत है|तुरंत|जल्दी|इमरजेंसी|कमी पड़ रही)/i;
-const SAVE_GOAL_REQUEST = /\\b(?:save up|saving goal|savings goal|need to save|want to save|save for)\\b|(?:बचत लक्ष्य|के लिए बचाना)/i;
+const URGENT_NEED = /\b(?:need|require|arrange|manage|raise|short of|urgently|urgent|emergency|asap|right now|immediately|cash needed|money needed|need money|need cash)\b|(?:पैसे चाहिए|पैसा चाहिए|रुपये चाहिए|रुपए चाहिए|जरूरत है|ज़रूरत है|तुरंत|जल्दी|इमरजेंसी|कमी पड़ रही)/i;
+const SAVE_GOAL_REQUEST = /\b(?:save up|saving goal|savings goal|need to save|want to save|save for)\b|(?:बचत लक्ष्य|के लिए बचाना)/i;
 
 function amountFromNeedText(text: string): number | null {
   const parsed = parsePurchasePrice(text);
   if (parsed !== null) return parsed;
 
-  const match = text.match(/\\b(?:need|require|arrange|manage|raise|chahiye|zarurat|जरूरत|ज़रूरत)\\b[\\s\\S]{0,36}?(?:₹\\s*)?([\\d,]+(?:\\.\\d{1,2})?)\\s*(k|thousand|lakh|lac|लाख)?/i)
-    ?? text.match(/(?:₹|rs\\.?|inr)\\s*([\\d,]+(?:\\.\\d{1,2})?)\\s*(k|thousand|lakh|lac|लाख)?/i);
+  const match = text.match(/\b(?:need|require|arrange|manage|raise|chahiye|zarurat|जरूरत|ज़रूरत)\b[\s\S]{0,36}?(?:₹\s*)?([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|लाख)?/i)
+    ?? text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|लाख)?/i);
   if (!match?.[1]) return null;
 
   const base = parseRupeesToPaise(match[1].replace(/,/g, ""));
@@ -64,15 +64,15 @@ function amountFromNeedText(text: string): number | null {
 }
 
 function deadlineFromText(text: string): { days: number | null; label: string | null } {
-  if (/\\b(?:today|right now|immediately|asap|abhi|aaj)\\b|आज|अभी|तुरंत/i.test(text)) return { days: 0, label: "today" };
-  if (/\\b(?:tomorrow|by tomorrow|kal)\\b|कल/i.test(text)) return { days: 1, label: "tomorrow" };
-  const numeric = text.match(/\\b(?:in|within|after)\\s+(\\d{1,2})\\s+days?\\b/i);
+  if (/\b(?:today|right now|immediately|asap|abhi|aaj)\b|आज|अभी|तुरंत/i.test(text)) return { days: 0, label: "today" };
+  if (/\b(?:tomorrow|by tomorrow|kal)\b|कल/i.test(text)) return { days: 1, label: "tomorrow" };
+  const numeric = text.match(/\b(?:in|within|after)\s+(\d{1,2})\s+days?\b/i);
   if (numeric?.[1]) {
     const days = Number(numeric[1]);
     return { days, label: "within " + days + (days === 1 ? " day" : " days") };
   }
-  if (/\\b(?:this week|within a week|by the weekend)\\b/i.test(text)) return { days: 7, label: "within a week" };
-  if (/\\bnext week\\b/i.test(text)) return { days: 14, label: "next week" };
+  if (/\b(?:this week|within a week|by the weekend)\b/i.test(text)) return { days: 7, label: "within a week" };
+  if (/\bnext week\b/i.test(text)) return { days: 14, label: "next week" };
   return { days: null, label: null };
 }
 
@@ -89,11 +89,11 @@ export function detectUrgentCashNeed(text: string): UrgentCashNeedIntent | null 
 /** Classifies what a user means without assuming the direction of an ambiguous loan. */
 export function classifyPersonTransferPurpose(text: string): PersonTransferPurpose {
   const value = text.toLowerCase();
-  const loanGiven = /\\b(?:i lent|lent to|loaned to|i gave .* as a loan|gave .* udhaar|maine udhaar? diya|udhaar? diya|वापस मिलने हैं|उसने मुझसे उधार लिया)\\b|(?:उधार दिया|उधार दे दिया)/i.test(value);
-  const loanReceived = /\\b(?:i borrowed|borrowed from|took a loan|loan from|udhaar? liya|udhaar? lii|udhaar? le liya)\\b|(?:उधार लिया|उधार ली)/i.test(value);
-  const purchase = /\\b(?:bought|buy|purchase|purchased|kharida|kharidi|khareeda|khareedi|kuch kharid|payment|paid for)\\b|(?:खरीदा|खरीदी|खरीदारी|पेमेंट|भुगतान)/i.test(value);
-  const gift = /\\b(?:gift|gave as a gift|present)\\b|(?:गिफ्ट|उपहार)/i.test(value);
-  const ownTransfer = /\\b(?:own account|between my accounts|self transfer|own transfer)\\b|(?:अपने खाते|खुद के अकाउंट|अपने अकाउंट)/i.test(value);
+  const loanGiven = /\b(?:i lent|lent to|loaned to|i gave .* as a loan|gave .* udhaar|maine udhaar? diya|udhaar? diya|वापस मिलने हैं|उसने मुझसे उधार लिया)\b|(?:उधार दिया|उधार दे दिया)/i.test(value);
+  const loanReceived = /\b(?:i borrowed|borrowed from|took a loan|loan from|udhaar? liya|udhaar? lii|udhaar? le liya)\b|(?:उधार लिया|उधार ली)/i.test(value);
+  const purchase = /\b(?:bought|buy|purchase|purchased|kharida|kharidi|khareeda|khareedi|kuch kharid|payment|paid for)\b|(?:खरीदा|खरीदी|खरीदारी|पेमेंट|भुगतान)/i.test(value);
+  const gift = /\b(?:gift|gave as a gift|present)\b|(?:गिफ्ट|उपहार)/i.test(value);
+  const ownTransfer = /\b(?:own account|between my accounts|self transfer|own transfer)\b|(?:अपने खाते|खुद के अकाउंट|अपने अकाउंट)/i.test(value);
 
   const matches = [loanGiven, loanReceived, purchase, gift, ownTransfer].filter(Boolean).length;
   if (matches > 1 || (loanGiven && loanReceived)) return "ambiguous";
@@ -102,7 +102,7 @@ export function classifyPersonTransferPurpose(text: string): PersonTransferPurpo
   if (purchase) return "purchase";
   if (gift) return "gift";
   if (ownTransfer) return "own_transfer";
-  if (/\\budhaar?\\b|\\bloan\\b|उधार/i.test(value)) return "ambiguous";
+  if (/\budhaar?\b|\bloan\b|उधार/i.test(value)) return "ambiguous";
   return "unknown";
 }
 
@@ -246,5 +246,5 @@ export function buildUrgentCashPlanReply(plan: UrgentCashPlan, language: "en" | 
     lines.push(language === "hi" ? "आने वाले भुगतान/आय: " + events.join("; ") + "।" : "Upcoming cash-flow items: " + events.join("; ") + ".");
   }
 
-  return lines.join("\\n\\n");
+  return lines.join("\n\n");
 }
