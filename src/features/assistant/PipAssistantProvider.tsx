@@ -950,12 +950,15 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   voiceDiscardRef.current=false;
   voiceProcessingRef.current=false;
   voiceSessionActiveRef.current=true;
+  setIsListening(true);
+  setVoiceDisclosure("Connecting to your microphone…");
   void (async()=>{
    try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     if(!voiceSessionActiveRef.current){stream.getTracks().forEach(track=>track.stop());return;}
     if(typeof window.AudioContext==="undefined")throw new Error("Automatic pause detection is unavailable in this browser. Please use the latest Chrome or Edge.");
     const context=new window.AudioContext();
+    audioContextRef.current=context;
     await context.resume();
     const analyser=context.createAnalyser();
     analyser.fftSize=2048;
@@ -964,7 +967,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     setIsListening(true);
     setVoiceDisclosure("Voice conversation mode is on. Pip transcribes each spoken turn and sends it automatically after about 2 seconds of silence. You can also press Stop voice chat to send the current turn.");
     const mimeTypes=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].filter(type=>MediaRecorder.isTypeSupported(type));
-    const mimeOptions:MediaRecorderOptions|undefined=mimeTypes.length?{mimeType:mimeTypes[0]}:undefined;
+    const mimeOptions:MediaRecorderOptions|undefined=mimeTypes.length?{mimeType:mimeTypes[0]!}:undefined;
     const audioSamples=new Float32Array(analyser.fftSize);
     const startMonitoring=()=>{
      if(!voiceSessionActiveRef.current||!analyserRef.current)return;
