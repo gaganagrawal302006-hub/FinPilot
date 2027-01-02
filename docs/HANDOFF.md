@@ -139,3 +139,14 @@ npm run build
 - No finance schema migration was added. Existing transaction records are not rewritten. main is not modified.
 - Cost notes: no new paid API or subscription was introduced. OCR engine/language data are downloaded from public CDNs and use the user's browser bandwidth/storage. Supabase account deletion uses the existing project's Edge Functions and Storage quotas. Verify actual free-tier quota usage in the Supabase Dashboard before public demos.
 - Verification status must be checked from the current Vercel deployment. Do not treat code commits alone as a successful build or production release.
+
+## January 2, 2027 — forward-looking purchase and savings planning
+
+- Pip recognises future-purchase intent in English and Hinglish (for example, thinking about buying a PS5 or `mai soch rha hu PS5 lene ka`). It asks for the price if missing and does not save a future purchase as a completed expense.
+- A signed-in user's private `profiles` row stores a manual available-balance snapshot, its as-of date, a minimum cash reserve, salary payday day and optional expected salary amount. This is not a bank sync. Keep the current balance updated in Settings → Money planning.
+- The purchase planner simulates the next 60 days using current available funds, active commitments, possible recurring payments detected from transactions, a salary date/amount supplied in settings or supported by repeated salary history, and an estimated day-to-day spending baseline when enough recent history exists. Bills and possible recurring payments are shown by date; inferred dates/amounts are labelled estimates.
+- Savings suggestions use the previous three complete months to propose optional reductions in flexible categories, including subscriptions, and an illustrative monthly cap. The assistant must not recommend cutting essential spending as a requirement.
+- A savings-goal balance is reported separately and is never automatically added to spendable account cash. When the available-balance snapshot is missing or stale, Pip asks the user to enter/update it rather than treating income minus expense as bank balance.
+- When Pip has asked for a product price, a bare amount is interpreted as price. After the price is known and Pip asks for spendable funds, a bare amount is interpreted as today's available balance and saved with today's date. The follow-up state records whether Pip is waiting for the price or the balance.
+- `tests/purchasePlanner.test.mjs` covers PS5/Hinglish intent, price parsing, a subscription due before payday, salary inferred from repeated monthly salary records, and the requirement for an explicit available-balance snapshot.
+- The work remains on `development`; do not merge into `main` or deploy production until GitHub quality checks and Vercel build status are verified.
