@@ -11,7 +11,7 @@ export function PipCompanion() {
   const {mascotAction,motionKey,financialState,modelStatus,modelInstalled}=usePipAssistant();
   const location=useLocation();
   const isSettingsPage=location.pathname==="/app/settings";
-  const modelPanelVisible=modelStatus==="loading"||modelStatus==="error"||(!modelInstalled&&modelStatus==="available");
+  const modelPanelVisible=modelStatus==="loading"||modelStatus==="error"||(!modelInstalled&&(modelStatus==="available"||modelStatus==="ready"));
   useEffect(()=>{
     if(!open)return undefined;
     const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false);};
