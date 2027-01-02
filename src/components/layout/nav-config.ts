@@ -14,7 +14,7 @@ export interface NavItemConfig {
 }
 
 export const APP_NAV_ITEMS: readonly NavItemConfig[] = [
-  { path: "/app/overview", label: "Overview", shortLabel: "Home", icon: Home, group: "primary", showMonthSelector: true },
+  { path: "/app/overview", label: "Overview", shortLabel: "Overview", icon: Home, group: "primary", showMonthSelector: true },
   { path: "/app/transactions", label: "Transactions", shortLabel: "Activity", icon: ArrowLeftRight, group: "primary", showMonthSelector: true },
   { path: "/app/commitments", label: "Bills & subscriptions", shortLabel: "Bills", icon: CalendarClock, group: "primary" },
   { path: "/app/goals", label: "Savings goals", shortLabel: "Savings", icon: PiggyBank, group: "primary" },
@@ -29,7 +29,7 @@ export const APP_NAV_ITEMS: readonly NavItemConfig[] = [
 export function findNavMeta(pathname: string): NavItemConfig {
   if (pathname.startsWith("/app/transactions/")) return APP_NAV_ITEMS[1]!;
   return APP_NAV_ITEMS.find((item) => item.path === pathname) ?? {
-    path: "/app/overview", label: "Overview", shortLabel: "Home", icon: Home,
+    path: "/app/overview", label: "Overview", shortLabel: "Overview", icon: Home,
     group: "primary", showMonthSelector: true,
   };
 }
