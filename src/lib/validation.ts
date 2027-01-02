@@ -26,7 +26,6 @@ export const INCOME_CATEGORIES = [
   "Business",
   "Refund",
   "Gift",
-  "Loan repayments",
   "Other income",
 ] as const;
 
