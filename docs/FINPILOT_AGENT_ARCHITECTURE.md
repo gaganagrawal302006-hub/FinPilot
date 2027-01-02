@@ -15,7 +15,7 @@ Use task-routed hosted models, a deterministic finance engine and a validated ac
 - **Deterministic finance engine:** TypeScript owns money arithmetic, categorisation rules, comparisons, recurring-payment signals, budget headroom, forecasts and goal calculations.
 - **Tool/action layer:** A typed router maps a request to a small read or write operation. Every write is validated against an explicit schema and the current user's permissions.
 - **Persistence layer:** Existing Supabase data access and Row Level Security remain authoritative. No model receives service-role credentials or direct database access.
-- **Voice layer:** Browser speech recognition and speech synthesis remain the default. A voice input is treated like typed text after transcription; the same validation and action pipeline applies.
+- **Voice layer:** Pip offers a continuous voice conversation mode. The browser monitors microphone audio locally, segments each spoken turn after about 1.8 seconds of silence, and sends that clip to the authenticated Groq Whisper transcription endpoint. The transcript is added to the chat and submitted automatically without Enter; Pip speaks its reply, then listening resumes. A Stop voice chat control flushes the current utterance and ends the session. Typed and spoken input use the same validation and action pipeline.
 
 ### Hosted inference and privacy
 
