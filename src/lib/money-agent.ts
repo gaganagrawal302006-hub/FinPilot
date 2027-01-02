@@ -312,7 +312,7 @@ export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
   });
 
   (snapshot.savingsOpportunities ?? []).slice(0, 4).forEach((item) => {
-    facts.push(`Possible flexible-spending reduction: ${item.category} averages ${formatMoney(item.averageMonthlySpendMinor)} per month; a ${item.suggestedCutPercent}% trim could free around ${formatMoney(item.possibleMonthlySavingMinor)} per month. This is an option, not a required cut.`);
+    facts.push(`Possible flexible-spending reduction: ${item.category} averages ${formatMoney(item.averageMonthlySpendMinor)} per month; a cap near ${formatMoney(item.recommendedMonthlyBudgetMinor)} per month could free around ${formatMoney(item.possibleMonthlySavingMinor)}. This is an option, not a required cut.`);
   });
   return facts;
 }
@@ -392,7 +392,7 @@ export function runMoneyAgentTool(
         : ["No budgets have been set for this month."];
     case "savings_planner": {
       const goalLines = snapshot.goals.map((item) => `${item.name}: ${formatMoney(item.savedMinor)} saved of ${formatMoney(item.targetMinor)}, ${formatMoney(item.remainingMinor)} remaining; required pace ${formatMoney(item.requiredMonthlySavingMinor)} per month; recorded surplus ${item.averageMonthlySurplusMinor === null ? "not available" : formatMoney(item.averageMonthlySurplusMinor)}; status ${item.feasibilityStatus}.`);
-      const opportunities = (snapshot.savingsOpportunities ?? []).map((item) => `${item.category}: average ${formatMoney(item.averageMonthlySpendMinor)} per month; trimming ${item.suggestedCutPercent}% could free around ${formatMoney(item.possibleMonthlySavingMinor)} per month.`);
+      const opportunities = (snapshot.savingsOpportunities ?? []).map((item) => `${item.category}: average ${formatMoney(item.averageMonthlySpendMinor)} per month; a monthly cap near ${formatMoney(item.recommendedMonthlyBudgetMinor)} could free around ${formatMoney(item.possibleMonthlySavingMinor)}.`);
       return [...goalLines, ...opportunities, ...(goalLines.length || opportunities.length ? [] : ["Not enough spending history to suggest specific flexible-category savings yet."])];
     }
     case "category_comparison":
@@ -480,7 +480,7 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
       `• ${goal.name}: ${formatMoney(goal.savedMinor)} / ${formatMoney(goal.targetMinor)} (${goal.progressPercent}%)। ${formatMoney(goal.remainingMinor)} बाकी; लक्ष्य के लिए लगभग ${formatMoney(goal.requiredMonthlySavingMinor)} प्रति माह चाहिए। स्थिति: ${goal.feasibilityStatus}।`,
     );
     const opportunities = (snapshot.savingsOpportunities ?? []).map((item) =>
-      `• ${item.category}: औसत खर्च ${formatMoney(item.averageMonthlySpendMinor)}/माह है। ${item.suggestedCutPercent}% कम करने से लगभग ${formatMoney(item.possibleMonthlySavingMinor)}/माह बच सकते हैं।`,
+      `• ${item.category}: औसत खर्च ${formatMoney(item.averageMonthlySpendMinor)}/माह है। लगभग ${formatMoney(item.recommendedMonthlyBudgetMinor)} का मासिक बजट रखने से ${formatMoney(item.possibleMonthlySavingMinor)}/माह बच सकते हैं।`,
     );
     return [...goalLines, ...opportunities].length
       ? [...(goalLines.length ? ["आपके बचत लक्ष्य:"] : []), ...goalLines, ...(opportunities.length ? ["जहाँ खर्च थोड़ा घटाने का विकल्प दिखता है:"] : []), ...opportunities].join("\n")
@@ -574,7 +574,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
       `• ${goal.name}: ${formatMoney(goal.savedMinor)} of ${formatMoney(goal.targetMinor)} (${goal.progressPercent}%). ${formatMoney(goal.remainingMinor)} left; target pace ${formatMoney(goal.requiredMonthlySavingMinor)} per month for ${goal.monthsRemaining} months; recorded surplus ${goal.averageMonthlySurplusMinor === null ? "not available" : formatMoney(goal.averageMonthlySurplusMinor)}; status ${goal.feasibilityStatus}.`,
     );
     const opportunities = (snapshot.savingsOpportunities ?? []).map((item) =>
-      `• ${item.category}: average spending is ${formatMoney(item.averageMonthlySpendMinor)}/month; a ${item.suggestedCutPercent}% trim could free around ${formatMoney(item.possibleMonthlySavingMinor)}/month.`,
+      `• ${item.category}: average spending is ${formatMoney(item.averageMonthlySpendMinor)}/month; a monthly cap near ${formatMoney(item.recommendedMonthlyBudgetMinor)} could free around ${formatMoney(item.possibleMonthlySavingMinor)}/month.`,
     );
     return [...goalLines, ...opportunities].length
       ? [...(goalLines.length ? ["Your savings goals:"] : []), ...goalLines, ...(opportunities.length ? ["Optional places to reduce spending:"] : []), ...opportunities].join("\n")
