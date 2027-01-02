@@ -103,29 +103,34 @@ export async function prepareLocalModelStorage(): Promise<LocalModelStorageEstim
     return { persistent: null, availableBytes: null };
   }
 
-  let persistent: boolean | null = null;
-  let availableBytes: number | null = null;
-
+  const storage = navigator.storage;
+  // Start persist() immediately while the Download button's user activation is active.
+  // Do not wait for persisted() first: that await can consume the activation window.
+  let persistencePromise: Promise<boolean | null>;
   try {
-    const storage = navigator.storage;
-    if (typeof storage.persisted === "function") {
-      persistent = await storage.persisted();
-    }
-    if (persistent !== true && typeof storage.persist === "function") {
-      persistent = await storage.persist();
-    }
+    persistencePromise = typeof storage.persist === "function"
+      ? storage.persist().catch(() => null)
+      : typeof storage.persisted === "function"
+        ? storage.persisted().catch(() => null)
+        : Promise.resolve(null);
   } catch {
-    persistent = null;
+    persistencePromise = Promise.resolve(null);
   }
 
+  let estimatePromise: ReturnType<typeof storage.estimate>;
   try {
-    const estimate = await navigator.storage.estimate();
-    if (typeof estimate.quota === "number") {
-      availableBytes = Math.max(0, estimate.quota - (estimate.usage ?? 0));
-    }
+    estimatePromise = storage.estimate();
   } catch {
-    availableBytes = null;
+    estimatePromise = Promise.reject(new Error("Storage estimate unavailable"));
   }
+
+  const [persistent, estimate] = await Promise.all([
+    persistencePromise,
+    estimatePromise.catch(() => null),
+  ]);
+  const availableBytes = estimate && typeof estimate.quota === "number"
+    ? Math.max(0, estimate.quota - (estimate.usage ?? 0))
+    : null;
 
   return { persistent, availableBytes };
 }
