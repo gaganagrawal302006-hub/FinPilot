@@ -41,6 +41,7 @@ export interface MoneyAgentSnapshot {
     committedMinor: number;
     remainingAfterCommitmentsMinor: number;
   }>;
+  loans: Array<{ recipient: string; originalAmountMinor: number; repaidMinor: number; outstandingMinor: number; date: string; expectedRepaymentDate: string | null; repaymentExpectation: string }>;
   bills: Array<{
     name: string;
     expectedMinor: number;
@@ -225,6 +226,10 @@ export function buildMoneyAgentSnapshot(
     };
   });
 
+  const loans = transactions.filter((tx) => tx.type === "expense" && tx.category === "Loans").map((loan) => {
+    const repaidMinor = transactions.filter((tx) => tx.relatedLoanTransactionId === loan.id).reduce((sum, tx) => sum + tx.amountMinor, 0);
+    return { recipient: loan.loanRecipient ?? loan.description, originalAmountMinor: loan.amountMinor, repaidMinor, outstandingMinor: Math.max(0, loan.amountMinor - repaidMinor), date: loan.date, expectedRepaymentDate: loan.loanExpectedRepaymentDate ?? null, repaymentExpectation: loan.loanRepaymentExpectation ?? "unknown" };
+  }).filter((loan) => loan.outstandingMinor > 0);
   const monthlyTrend = trendMonths.map((key) => ({ monthKey: key, ...totalsFor(transactions, key) }));
   const nextMonthEstimateMinor = expenseForecast.totalForecastMinor;
 
@@ -238,6 +243,7 @@ export function buildMoneyAgentSnapshot(
     previousSpentMinor: previous.spentMinor,
     previousMonthHasRecords,
     categories,
+    loans,
     budgets: budgetStatuses,
     bills,
     goals: activeGoals,
@@ -254,6 +260,7 @@ export function buildMoneyAgentSnapshot(
 export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
   const facts: string[] = [];
   facts.push(`Recorded spending in ${snapshot.monthKey}: ${formatMoney(snapshot.spentMinor)}.`);
+  if (snapshot.loans.length) facts.push(`Outstanding personal loans: ${snapshot.loans.map((loan) => `${loan.recipient}: ${formatMoney(loan.outstandingMinor)} remaining from ${formatMoney(loan.originalAmountMinor)} lent on ${loan.date}`).join("; ")}.`);
   if (snapshot.incomeMinor > 0) {
     facts.push(`Recorded income: ${formatMoney(snapshot.incomeMinor)}. Recorded difference: ${formatMoney(snapshot.moneyLeftMinor)} (not a bank balance).`);
   } else {
