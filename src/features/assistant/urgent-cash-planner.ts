@@ -89,11 +89,11 @@ export function detectUrgentCashNeed(text: string): UrgentCashNeedIntent | null 
 /** Classifies what a user means without assuming the direction of an ambiguous loan. */
 export function classifyPersonTransferPurpose(text: string): PersonTransferPurpose {
   const value = text.toLowerCase();
-  const loanGiven = /\b(?:i lent|lent to|loaned to|i gave .* as a loan|gave .* udhaar|maine udhaar? (?:diya|di|diya tha)|udhaar? (?:diya|di|de diya)|वापस मिलने हैं|उसने मुझसे उधार लिया)\b|(?:उधार दिया|उधार दे दिया)/i.test(value);
-  const loanReceived = /\b(?:i borrowed|borrowed from|took a loan|loan from|udhaar? (?:liya|lia|liye|lii|li|le liya)|maine udhaar? (?:liya|lia|liye|lii|li))\b|(?:उधार लिया|उधार ली)/i.test(value);
+  const loanGiven = /\b(?:i lent|lent to|loaned to|i gave .* as a loan|gave .* udhaar|maine udh(?:a)?ar (?:diya|di|diya tha)|udh(?:a)?ar (?:diya|di|de diya)|वापस मिलने हैं|उसने मुझसे उधार लिया)\b|(?:उधार दिया|उधार दे दिया)/i.test(value);
+  const loanReceived = /\b(?:i borrowed|borrowed from|took a loan|loan from|udh(?:a)?ar (?:liya|lia|liye|lii|li|le liya)|maine udh(?:a)?ar (?:liya|lia|liye|lii|li))\b|(?:उधार लिया|उधार ली)/i.test(value);
   const purchase = /\b(?:bought|buy|purchase|purchased|kharida|kharidi|khareeda|khareedi|kuch kharid|payment|paid for)\b|(?:खरीदा|खरीदी|खरीदारी|पेमेंट|भुगतान)/i.test(value);
   const gift = /\b(?:gift|gave as a gift|present)\b|(?:गिफ्ट|उपहार)/i.test(value);
-  const ownTransfer = /\b(?:own account|between my accounts|self transfer|own transfer)\b|(?:अपने खाते|खुद के अकाउंट|अपने अकाउंट)/i.test(value);
+  const ownTransfer = /\b(?:own account|between my accounts|between my own accounts|self transfer|own transfer)\b|(?:अपने खाते|खुद के अकाउंट|अपने अकाउंट)/i.test(value);
 
   const matches = [loanGiven, loanReceived, purchase, gift, ownTransfer].filter(Boolean).length;
   if (matches > 1 || (loanGiven && loanReceived)) return "ambiguous";
@@ -102,7 +102,7 @@ export function classifyPersonTransferPurpose(text: string): PersonTransferPurpo
   if (purchase) return "purchase";
   if (gift) return "gift";
   if (ownTransfer) return "own_transfer";
-  if (/\budhaar?\b|\bloan\b|उधार/i.test(value)) return "ambiguous";
+  if (/\budh(?:a)?ar\b|\bloan\b|उधार/i.test(value)) return "ambiguous";
   return "unknown";
 }
 
