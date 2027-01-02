@@ -39,8 +39,9 @@ export function SettingsPage() {
   }, [financialProfile]);
 
   const saveMoneyPlan = async () => {
-    const availableBalanceMinor = balanceInput.trim() ? parseRupeesToPaise(balanceInput) : null;
-    const minimumReserveMinor = parseRupeesToPaise(reserveInput || "0");
+    const parseNonNegative = (value: string) => /^0+(?:\.0{1,2})?$/.test(value.replace(/[\s,₹]/g, "")) ? 0 : parseRupeesToPaise(value);
+    const availableBalanceMinor = balanceInput.trim() ? parseNonNegative(balanceInput) : null;
+    const minimumReserveMinor = reserveInput.trim() ? parseNonNegative(reserveInput) : 0;
     const expectedSalaryMinor = salaryInput.trim() ? parseRupeesToPaise(salaryInput) : null;
     const salaryPaydayDay = salaryDayInput.trim() ? Number(salaryDayInput) : null;
     if (balanceInput.trim() && availableBalanceMinor === null) {
