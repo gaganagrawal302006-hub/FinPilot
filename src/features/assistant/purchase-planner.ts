@@ -127,7 +127,7 @@ function scheduledCommitments(
         events.push({ date: due, kind: "commitment", name: item.name, amountMinor: item.expectedAmountMinor, confidence: "known" });
       }
       if (item.frequency === "custom") break;
-      due = nextCommitmentDate(due, item.frequency);
+      due = nextCommitmentDate(due, item.frequency, anchorDate);
     }
   }
   return events;
