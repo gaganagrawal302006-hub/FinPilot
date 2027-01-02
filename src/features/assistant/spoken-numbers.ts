@@ -51,7 +51,7 @@ export function normaliseSpokenMoneyAmounts(input: string): string {
     .replace(/(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)(?=$|[^\p{L}])/giu, "$1 lakh");
 
   const spokenUnit = new RegExp(
-    "(^|[^\\p{L}\\p{N}])(" + NUMBER_SEQUENCE + ")\\s+(thousand|hazaar|hazar|hajar|हजार|हज़ार|lakh|lac|लाख)(?=$|[^\\p{L}])",
+    "(^|[^\\p{L}\\p{N}])(" + NUMBER_SEQUENCE + ")\\s+(thousand|hazaar|hazar|hajar|hzar|hazr|hajaar|हजार|हज़ार|lakh|lac|लाख)(?=$|[^\\p{L}])",
     "giu",
   );
   text = text.replace(spokenUnit, (whole, lead: string, words: string, unit: string) => {
