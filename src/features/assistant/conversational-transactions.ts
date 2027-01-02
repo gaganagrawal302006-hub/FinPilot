@@ -438,5 +438,6 @@ export function getConversationalTransactionFollowUp(
   draft: ConversationalTransactionDraft,
   language: "en" | "hi",
 ): string {
-  return needsDetails(draft, language).question;
+  const result = needsDetails(draft, language);
+  return result.kind === "needs-details" ? result.question : "What else should I know about this entry?";
 }
