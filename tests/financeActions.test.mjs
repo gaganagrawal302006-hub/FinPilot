@@ -124,3 +124,26 @@ test("asks for a new total before changing a subscription by a delta", () => {
   assert.equal(clarified.kind, "ready");
   assert.equal(clarified.draft.amountMinor, 59900);
 });
+
+
+test("does not merge a new finance question into an unfinished bill action", () => {
+  const pending = parsePipFinanceAction("Add a subscription for ₹499 monthly due 2027-01-20", "2027-01-02", "2027-01");
+  assert.equal(pending.kind, "pending");
+  assert.equal(pending.draft.kind, "commitment");
+  assert.equal(pending.draft.name, undefined);
+
+  const question = parsePipFinanceAction("Where did I spend the most this month?", "2027-01-02", "2027-01", pending.draft);
+  assert.equal(question.kind, "not-action");
+
+  const expense = parsePipFinanceAction("I spent ₹40 on tea", "2027-01-02", "2027-01", pending.draft);
+  assert.equal(expense.kind, "not-action");
+});
+
+test("does not use acknowledgements as finance record names", () => {
+  const pending = parsePipFinanceAction("Add a subscription for ₹499 monthly due 2027-01-20", "2027-01-02", "2027-01");
+  assert.equal(pending.kind, "pending");
+
+  const acknowledgement = parsePipFinanceAction("Thanks", "2027-01-02", "2027-01", pending.draft);
+  assert.equal(acknowledgement.kind, "pending");
+  assert.equal(acknowledgement.draft.name, undefined);
+});
