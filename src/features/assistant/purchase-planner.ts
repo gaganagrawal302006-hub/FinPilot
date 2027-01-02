@@ -225,8 +225,11 @@ export function calculatePurchaseAffordability(
   const savings = savingsData(transactions, budgets, goals, today.slice(0, 7));
   const todayMs = day(today), balanceDate = profile.balanceAsOfDate ? day(profile.balanceAsOfDate) : null;
   if (profile.availableBalanceMinor === null || todayMs === null || balanceDate === null || balanceDate > todayMs) {
+    const goalGap = savings.matchingGoal ? Math.max(0, amount - savings.matchingGoal.savedMinor) : 0;
     return {
       ...base,
+      gapToSafePurchaseMinor: goalGap,
+      monthsToSave: savings.monthly > 0 && goalGap > 0 ? Math.ceil(goalGap / savings.monthly) : null,
       savingsOpportunities: savings.opportunities,
       monthlySavingsPotentialMinor: savings.monthly,
       budgetWarnings: savings.budgetWarnings,
@@ -311,10 +314,13 @@ export function buildPurchasePlanReply(plan: PurchaseAffordabilityPlan, language
     const cuts = plan.savingsOpportunities.slice(0, 2).map((x) =>
       `${x.category}: about ${m(x.possibleMonthlySavingMinor)}/month by trimming ${x.suggestedCutPercent}%.`,
     ).join(" ");
+    const timeline = plan.monthsToSave !== null && plan.gapToSafePurchaseMinor > 0
+      ? language === "hi" ? `इन विकल्पों से लक्ष्य की कमी लगभग ${plan.monthsToSave} महीने में पूरी हो सकती है।` : `At that savings pace, the goal gap could take about ${plan.monthsToSave} months to cover.`
+      : "";
     const balanceLine = language === "hi"
       ? `खरीद की वास्तविक सुरक्षा जाँचने के लिए मुझे आज का उपलब्ध बैलेंस चाहिए। दर्ज आय में से खर्च घटाना बैंक बैलेंस नहीं है। Settings → Money planning में उपलब्ध राशि अपडेट करें।`
       : `To check whether the purchase is actually safe around your bills and payday, I need today's available balance. Recorded income minus expenses is not a bank balance. Update it under Settings → Money planning.`;
-    return [goalLine, cuts ? (language === "hi" ? `संभावित बचत: ${cuts}` : `Possible savings: ${cuts}`) : "", balanceLine].filter(Boolean).join("\n\n");
+    return [goalLine, cuts ? (language === "hi" ? `संभावित बचत: ${cuts}` : `Possible savings: ${cuts}`) : "", timeline, balanceLine].filter(Boolean).join("\n\n");
   }
   if (plan.status === "stale_balance") return language === "hi"
     ? `आपका उपलब्ध बैलेंस ${plan.balanceAgeDays} दिन पुराना है। Settings → Money planning में इसे अपडेट करें।`
