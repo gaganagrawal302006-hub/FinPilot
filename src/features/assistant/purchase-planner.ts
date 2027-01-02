@@ -220,9 +220,18 @@ export function calculatePurchaseAffordability(
     matchingGoal: null, warnings: [],
   };
   if (!Number.isFinite(price) || price <= 0) return { ...base, warnings: ["Enter a valid purchase amount."] };
+  const savings = savingsData(transactions, budgets, goals, today.slice(0, 7));
   const todayMs = day(today), balanceDate = profile.balanceAsOfDate ? day(profile.balanceAsOfDate) : null;
-  if (profile.availableBalanceMinor === null || todayMs === null || balanceDate === null || balanceDate > todayMs)
-    return { ...base, warnings: ["A current available-balance amount and its date are needed. Recorded income minus expenses is not a bank balance."] };
+  if (profile.availableBalanceMinor === null || todayMs === null || balanceDate === null || balanceDate > todayMs) {
+    return {
+      ...base,
+      savingsOpportunities: savings.opportunities,
+      monthlySavingsPotentialMinor: savings.monthly,
+      budgetWarnings: savings.budgetWarnings,
+      matchingGoal: savings.matchingGoal,
+      warnings: ["A current available-balance amount and its date are needed. Recorded income minus expenses is not a bank balance."],
+    };
+  }
   const age = Math.floor((todayMs - balanceDate) / DAY);
   if (age > 45) return { ...base, status: "stale_balance", balanceAgeDays: age, warnings: ["Your available-balance figure is older than 45 days. Update it before relying on a purchase recommendation."] };
   const adjusted = transactions.filter((x) => x.date > profile.balanceAsOfDate! && x.date <= today && !x.possibleDuplicate)
@@ -232,7 +241,6 @@ export function calculatePurchaseAffordability(
   const recurring = possibleRecurring(transactions, commitments, today, horizon);
   const events = [...commitmentsDue, ...recurring, ...salary.events];
   const daily = dailySpending(transactions, commitments, today);
-  const savings = savingsData(transactions, budgets, goals, today.slice(0, 7));
   const now = simulate(adjusted, price, today, today, horizon, profile.minimumReserveMinor, daily, events, salary.date);
   const afterPayday = salary.date ? simulate(adjusted, price, salary.date, today, horizon, profile.minimumReserveMinor, daily, events, salary.date) : null;
   const safeNow = now.firstBelow === null;
@@ -292,9 +300,20 @@ export function detectFuturePurchaseIdea(text: string): { item: string; amountMi
 }
 export function buildPurchasePlanReply(plan: PurchaseAffordabilityPlan, language: "en" | "hi" = "en"): string {
   const m = formatMoney, lines: string[] = [];
-  if (plan.status === "needs_balance") return language === "hi"
-    ? `${plan.item} की खरीद जांचने के लिए मुझे आपका आज का उपलब्ध बैलेंस चाहिए। दर्ज आय में से खर्च घटाना बैंक बैलेंस नहीं है। Settings → Money planning में उपलब्ध राशि अपडेट करें।`
-    : `Before I can judge ${plan.item}, I need the amount currently available today. Recorded income minus expenses is not your bank balance. Update it under Settings → Money planning.`;
+  if (plan.status === "needs_balance") {
+    const goalLine = plan.matchingGoal
+      ? language === "hi"
+        ? \`आपके \${plan.matchingGoal.name} लक्ष्य में \${m(plan.matchingGoal.savedMinor)} सेव हैं। \${plan.purchaseAmountMinor > plan.matchingGoal.savedMinor ? \`\${m(plan.purchaseAmountMinor - plan.matchingGoal.savedMinor)} और जमा करने होंगे।\` : "लक्ष्य में दर्ज बचत इस कीमत को कवर करती है।"} यह जरूरी नहीं कि पूरी राशि आपके खाते में अभी खर्च के लिए उपलब्ध हो।\`
+        : \`Your \${plan.matchingGoal.name} goal shows \${m(plan.matchingGoal.savedMinor)} saved. \${plan.purchaseAmountMinor > plan.matchingGoal.savedMinor ? \`You would still need \${m(plan.purchaseAmountMinor - plan.matchingGoal.savedMinor)} toward this price.\` : "That goal balance covers the stated price."} Goal savings are not automatically treated as spendable account cash.\`
+      : "";
+    const cuts = plan.savingsOpportunities.slice(0, 2).map((x) =>
+      \`\${x.category}: about \${m(x.possibleMonthlySavingMinor)}/month by trimming \${x.suggestedCutPercent}%.\`,
+    ).join(" ");
+    const balanceLine = language === "hi"
+      ? \`खरीद की वास्तविक सुरक्षा जाँचने के लिए मुझे आज का उपलब्ध बैलेंस चाहिए। दर्ज आय में से खर्च घटाना बैंक बैलेंस नहीं है। Settings → Money planning में उपलब्ध राशि अपडेट करें।\`
+      : \`To check whether the purchase is actually safe around your bills and payday, I need today's available balance. Recorded income minus expenses is not a bank balance. Update it under Settings → Money planning.\`;
+    return [goalLine, cuts ? (language === "hi" ? \`संभावित बचत: \${cuts}\` : \`Possible savings: \${cuts}\`) : "", balanceLine].filter(Boolean).join("\\n\\n");
+  }
   if (plan.status === "stale_balance") return language === "hi"
     ? `आपका उपलब्ध बैलेंस ${plan.balanceAgeDays} दिन पुराना है। Settings → Money planning में इसे अपडेट करें।`
     : `Your available-balance figure is ${plan.balanceAgeDays} days old. Update it under Settings → Money planning before relying on this decision.`;
