@@ -497,25 +497,32 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       finishUrgentPlan(pendingUrgent);
      }
     }else if(pendingUrgent?.stage==="goal_review"){
-     const yes=/^(?:yes|haan|हाँ|हां|use it|use the goal|reallocate|delay it)\b/i.test(prompt.trim());
-     const goalName=pendingUrgent.goalName??"that savings goal";
-     const saved=pendingUrgent.goalSavedMinor??0;
-     if(yes){
+     const options=pendingUrgent.goalOptions??[];
+     const selectedGoal=options.find((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")));
+     const keepAll=/\\b(?:no|nahi|nope|protect all|keep all|don't touch|do not touch|keep them|safe)\\b|(?:नहीं|सुरक्षित रखें|नहीं छूना)/i.test(prompt.trim());
+     const wantsReallocation=/\\b(?:yes|haan|हाँ|हां|use|reallocate|delay|touch|goal)\\b|(?:इस्तेमाल|उपयोग|लक्ष्य)/i.test(prompt);
+     if(selectedGoal || (options.length===1 && wantsReallocation)){
+      const goal=selectedGoal??options[0]!;
       answer=language==="hi"
-       ?"आपके "+goalName+" लक्ष्य में "+formatMoney(saved)+" सेव दर्ज हैं। यह रकम तभी इस्तेमाल करें जब सच में बैंक/UPI में उपलब्ध हो। इससे लक्ष्य की तारीख आगे जा सकती है। मैं पैसा ट्रांसफर नहीं कर सकता और अभी कोई रिकॉर्ड नहीं बदला है।"
-       :"Your "+goalName+" tracker shows "+formatMoney(saved)+" saved. Consider using it only if the money is actually available in your bank/UPI account; doing so may delay that goal. FinPilot cannot move the funds, and I haven't changed any records.";
+       ?"आपके "+goal.name+" लक्ष्य में "+formatMoney(goal.savedMinor)+" सेव दर्ज हैं। इस लक्ष्य की रकम तभी उपयोग करने पर विचार करें जब वह वास्तव में आपके बैंक/UPI में उपलब्ध हो। इससे लक्ष्य की तारीख आगे बढ़ सकती है। FinPilot पैसा ट्रांसफर नहीं करेगा; अभी कोई रिकॉर्ड नहीं बदला है।"
+       :"Your "+goal.name+" goal shows "+formatMoney(goal.savedMinor)+" marked saved. Consider reallocating from it only if the money is actually available in your bank/UPI account; it may delay this goal. FinPilot will not move the funds, and no records have been changed.";
+      pendingUrgentCashNeedRef.current=null;
+      source="Urgent cash · goal decision";
+     }else if(keepAll){
+      answer=language==="hi"
+       ?"ठीक है, आपके बचत लक्ष्यों को सुरक्षित रखते हैं। हाल के लचीले खर्चों से लगभग "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" प्रति माह बचाने का विकल्प था"+(pendingUrgent.monthsAtSuggestedSavingsRate!==null&&pendingUrgent.monthsAtSuggestedSavingsRate!==undefined?" और अनुमानित समय लगभग "+pendingUrgent.monthsAtSuggestedSavingsRate+" महीने है।":"।")+" यह आज की जरूरत का तुरंत समाधान नहीं है।"
+       :"Okay, we'll protect your savings goals. Your recent flexible-spending pattern suggested about "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" per month in possible reductions"+(pendingUrgent.monthsAtSuggestedSavingsRate!==null&&pendingUrgent.monthsAtSuggestedSavingsRate!==undefined?", with an estimated build-up time of about "+pendingUrgent.monthsAtSuggestedSavingsRate+" months.":".")+" That is not instant emergency cash.";
+      pendingUrgentCashNeedRef.current=null;
+      source="Urgent cash · goal decision";
+     }else if(wantsReallocation && options.length>1){
+      answer=language==="hi"?"किस लक्ष्य पर विचार करें? "+options.map((goal)=>goal.name).join(", ")+" में से एक चुनें।":"Which goal should we explore? Choose one: "+options.map((goal)=>goal.name).join(", ")+".";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · goal choice";
      }else{
-      answer=language==="hi"
-       ?"ठीक है, "+goalName+" लक्ष्य को सुरक्षित रखते हैं। आपके हाल के लचीले खर्चों से लगभग "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" प्रति माह बचाने का विकल्प था"+(pendingUrgent.monthsAtSuggestedSavingsRate!==null&&pendingUrgent.monthsAtSuggestedSavingsRate!==undefined?" और अनुमानित समय लगभग "+pendingUrgent.monthsAtSuggestedSavingsRate+" महीने है।":"।")+" यह आज की जरूरत का तुरंत समाधान नहीं है।"
-       :"Okay, let's protect the "+goalName+" goal. Your recent flexible-spending pattern suggested about "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" per month in possible reductions"+(pendingUrgent.monthsAtSuggestedSavingsRate!==null&&pendingUrgent.monthsAtSuggestedSavingsRate!==undefined+", with an estimated build-up time of about "+pendingUrgent.monthsAtSuggestedSavingsRate+" months.":".")+" That is not instant emergency cash.";
+      answer=language==="hi"?"कृपया किसी एक लक्ष्य का नाम बताएं, या कहें कि सभी लक्ष्यों को सुरक्षित रखना है।":"Please name one goal to explore, or say that you want to protect all goals.";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · goal choice";
      }
-     pendingUrgentCashNeedRef.current=null;
-     source="Urgent cash · goal decision";
-    }else{
-     pendingUrgentCashNeedRef.current=null;
-     answer=language==="hi"?"मैं इस जवाब को स्पष्ट नहीं समझ पाया। चाहें तो रकम और समय फिर से बताएं।":"I couldn't match that reply to the pending cash question. You can restate the amount and deadline, or start a new question.";
-     source="Urgent cash · follow-up";
-    }
    }else if(financeActionResult.kind==="cancelled"){
     pendingFinanceActionRef.current=null;
     answer=language==="hi"?"ठीक है, वित्तीय बदलाव रद्द कर दिया गया। कोई रिकॉर्ड नहीं बदला।":"Okay, I cancelled that finance change. No records were changed.";
