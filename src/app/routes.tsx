@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useFinPilot } from "./providers/FinPilotContext";
 import { AppShell } from "../components/layout/AppShell";
 import { ForgotPasswordScreen, LoginScreen, OAuthCallbackScreen, ResetPasswordScreen, SignupScreen } from "../features/auth/AuthScreens";
@@ -12,6 +12,7 @@ import { DocumentsPage } from "../features/documents/DocumentsPage";
 import { GoalsPage } from "../features/goals/GoalsPage";
 import { InsightsPage } from "../features/insights/InsightsPage";
 import { LandingPage } from "../features/landing/LandingPage";
+import { CinematicWelcome } from "../features/landing/CinematicWelcome";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
@@ -28,6 +29,36 @@ function Protected({ children }: { children: ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }
 
+function LandingEntry() {
+  const { user } = useFinPilot();
+  const navigate = useNavigate();
+  const [welcomeComplete, setWelcomeComplete] = useState(() => {
+    try {
+      return window.sessionStorage.getItem("finpilot_cinematic_welcome_seen") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  if (!welcomeComplete) {
+    return (
+      <CinematicWelcome
+        onStart={() => {
+          try {
+            window.sessionStorage.setItem("finpilot_cinematic_welcome_seen", "1");
+          } catch {
+            // Continue normally when browser storage is unavailable.
+          }
+          setWelcomeComplete(true);
+          navigate(user ? "/" : "/login", { replace: true });
+        }}
+      />
+    );
+  }
+
+  return <LandingPage />;
+}
+
 export function AppRoutes() {
   const location = useLocation();
   const { user, preferences } = useFinPilot();
@@ -37,7 +68,7 @@ export function AppRoutes() {
     <PipAssistantProvider key={user?.id ?? "guest"}>
       <>
       <Routes>
-      <Route path="/" element={<LandingPage/>}/>
+      <Route path="/" element={<LandingEntry/>}/>
       <Route path="/preview" element={<PreviewPage/>}/>
       <Route path="/auth/callback" element={<OAuthCallbackScreen/>}/>
       <Route path="/login" element={<LoginScreen/>}/>

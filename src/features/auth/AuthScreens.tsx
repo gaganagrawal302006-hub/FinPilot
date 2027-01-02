@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Moon, Sun } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { supabase, supabaseConfigured } from "../../lib/supabase";
@@ -22,7 +22,8 @@ function GoogleMark() {
 function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; subtitle: string }) {
   const { preferences, toggleTheme, signIn, signUp, user } = useFinPilot();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const location = useLocation();
+  const [email, setEmail] = useState(() => (location.state as { email?: string } | null)?.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -75,7 +76,12 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
       }
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : "Something went wrong. Please try again.";
-      if (mode === "login" && /email[\s_-]*not[\s_-]*confirmed/i.test(reason)) {
+      const authCode = typeof cause === "object" && cause !== null && "code" in cause
+        ? String((cause as { code?: unknown }).code ?? "")
+        : "";
+      if (mode === "login" && ["user_not_found", "email_not_found"].includes(authCode)) {
+        navigate("/signup", { replace: true, state: { email: email.trim() } });
+      } else if (mode === "login" && /email[\s_-]*not[\s_-]*confirmed/i.test(reason)) {
         setConfirmationPending(true);
         setError("Your email address is not verified yet. Open the confirmation email or request a new one below.");
       } else {
