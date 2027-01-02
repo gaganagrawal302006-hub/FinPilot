@@ -20,7 +20,7 @@ import { buildPurchasePlanReply, calculatePurchaseAffordability, detectFuturePur
 
 type BrowserSpeechRecognition = {
  lang:string; continuous:boolean; interimResults:boolean; maxAlternatives:number; processLocally?:boolean;
- onresult:((event:{resultIndex:number;results:ArrayLike<ArrayLike<{transcript:string}> & {isFinal:boolean}>})=>void)|null;
+ onresult:((event:{resultIndex:number;results:ArrayLike<ArrayLike<{transcript:string;confidence?:number}> & {isFinal:boolean}>})=>void)|null;
  onerror:((event:{error:string})=>void)|null; onend:(()=>void)|null; start:()=>void; stop:()=>void; abort:()=>void;
 };
 type SpeechPackStatus = "available" | "downloadable" | "downloading" | "unavailable" | "unsupported" | "checking" | "error";
@@ -529,7 +529,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       rememberPipAlias(user.id,parsed.transaction.description,parsed.transaction.description,parsed.transaction.category);
       setMemoryRevision((revision)=>revision+1);
       const label=parsed.transaction.type==="income"?(language==="hi"?"आय":"income"):(language==="hi"?"खर्च":"expense");
-      answer=/person-to-person payment/i.test(parsed.transaction.note ?? "")
+      answer=isPersonTransfer
        ? (language==="hi"
           ? "मैंने "+amountLabel+" का "+purposeLabel+" को भेजा गया भुगतान सेव कर लिया है। अभी इसे खरीदारी नहीं माना है। क्या यह उधार था, कोई पेमेंट, गिफ्ट या आपका अपना अकाउंट ट्रांसफर?"
           : "I've recorded the "+amountLabel+" payment to "+purposeLabel+" as an unclassified person-to-person outflow, not a purchase. Was it a loan, a payment, a gift, or a transfer between your own accounts?")
