@@ -295,7 +295,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\b/i.test(prompt.trim())
     || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
     || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
-    || pendingUrgent.stage==="goal_review" && (/^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\\b|\\b(?:use|touch|protect|delay|reallocate)\\b/i.test(prompt.trim()) || Boolean(pendingUrgent.goalOptions?.some((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")))))
+    || pendingUrgent.stage==="goal_review" && (/^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\b|\b(?:use|touch|protect|delay|reallocate)\b/i.test(prompt.trim()) || Boolean(pendingUrgent.goalOptions?.some((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")))))
     || /^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim())
    ));
    if(pendingUrgent && !urgentStageReply && !urgentNeedIntent){
@@ -357,7 +357,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       monthsAtSuggestedSavingsRate:plan.monthsAtSuggestedSavingsRate,
      };
      const goalSummary=goalOptions.map((goal)=>goal.name+" ("+formatMoney(goal.savedMinor)+" marked saved)").join("; ");
-     answer+="\\n\\n"+(language==="hi"
+     answer+="\n\n"+(language==="hi"
       ?"आपके सक्रिय लक्ष्य: "+goalSummary+"। क्या किसी एक लक्ष्य में दर्ज बचत को अस्थायी रूप से इस्तेमाल करने का विकल्प देखना चाहेंगे, या सभी लक्ष्यों को सुरक्षित रखना है? बताएं कौन-सा लक्ष्य। यह ट्रैकर की रकम है, बैंक में उपलब्ध बैलेंस की पुष्टि नहीं।"
       :"Your active savings goals are: "+goalSummary+". Would you like to explore temporarily reallocating from one goal, or protect all of them? Tell me which goal. These tracker amounts do not confirm that the money is available in your bank account.");
     }else{
@@ -499,8 +499,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }else if(pendingUrgent?.stage==="goal_review"){
      const options=pendingUrgent.goalOptions??[];
      const selectedGoal=options.find((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")));
-     const keepAll=/\\b(?:no|nahi|nope|protect all|keep all|don't touch|do not touch|keep them|safe)\\b|(?:नहीं|सुरक्षित रखें|नहीं छूना)/i.test(prompt.trim());
-     const wantsReallocation=/\\b(?:yes|haan|हाँ|हां|use|reallocate|delay|touch|goal)\\b|(?:इस्तेमाल|उपयोग|लक्ष्य)/i.test(prompt);
+     const keepAll=/\b(?:no|nahi|nope|protect all|keep all|don't touch|do not touch|keep them|safe)\b|(?:नहीं|सुरक्षित रखें|नहीं छूना)/i.test(prompt.trim());
+     const wantsReallocation=/\b(?:yes|haan|हाँ|हां|use|reallocate|delay|touch|goal)\b|(?:इस्तेमाल|उपयोग|लक्ष्य)/i.test(prompt);
      if(selectedGoal || (options.length===1 && wantsReallocation)){
       const goal=selectedGoal??options[0]!;
       answer=language==="hi"
@@ -653,7 +653,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       if(pendingPurchase?.awaiting==="balance" && availableBalanceReply!==null){
        profileForPlan={...financialProfile,availableBalanceMinor:availableBalanceReply,balanceAsOfDate:getTodayIsoDate()};
        await updateFinancialProfile(profileForPlan);
-       answer=language==="hi"?"ठीक है, मैं आज के उपलब्ध बैलेंस के रूप में "+formatMoney(availableBalanceReply)+" का उपयोग करूँगा। यह आपकी बताई हुई राशि है, बैंक से सत्यापित नहीं।\\n\\n":"Okay, I’ll use "+formatMoney(availableBalanceReply)+" as your available funds for today. This is the amount you provided, not a bank-verified balance.\\n\\n";
+       answer=language==="hi"?"ठीक है, मैं आज के उपलब्ध बैलेंस के रूप में "+formatMoney(availableBalanceReply)+" का उपयोग करूँगा। यह आपकी बताई हुई राशि है, बैंक से सत्यापित नहीं।\n\n":"Okay, I’ll use "+formatMoney(availableBalanceReply)+" as your available funds for today. This is the amount you provided, not a bank-verified balance.\n\n";
       }else{
        answer="";
       }
