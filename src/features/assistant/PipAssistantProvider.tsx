@@ -203,7 +203,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
   setMessages(previous=>[...previous,userMessage].slice(-7));
   setQuestion("");setVoiceError("");setLoading(true);
-  let answer: string;
+  let answer = "I could not complete that request. Please try again.";
   let source="Verified local calculation";
   let tool=selectMoneyAgentTool(prompt);
   try{
