@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { findOpenLoansForRecipient, getLoanOutstandingMinor, parseLoanRepaymentIntent } from "./loan-tracking";
+import { findOpenLoansForRecipient, findOutstandingLoans, getLoanOutstandingMinor, isOutstandingLoanQuestion, parseLoanRepaymentIntent } from "./loan-tracking";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { getTodayIsoDate } from "../../lib/dates";
 import type { Transaction } from "../../types/finance";
@@ -128,7 +128,7 @@ function getFriendlyVoiceError(cause: unknown): string {
  return message||"Piggy couldn't process your voice message. Please try again or type your message instead.";
 }
 function isExplicitFinancialQuestion(message:string):boolean {
- return /\b(?:how much|how many|show me|tell me|give me|what is|what are|what was|summari[sz]e|summary|report|overview|breakdown|forecast|budget|balance|spent|spending|expenses?|income|transactions?|loans?|upcoming bills?)\b|कितना|कितनी|खर्च|बजट|रिपोर्ट|सारांश/i.test(message);
+ return /\b(?:who|whose|which person|borrower|how much|how many|show me|tell me|give me|what is|what are|what was|summari[sz]e|summary|report|overview|breakdown|forecast|budget|balance|spent|spending|expenses?|income|transactions?|loans?|upcoming bills?)\b|किसने|कौन|नाम|कितना|कितनी|खर्च|बजट|रिपोर्ट|सारांश/i.test(message);
 }
 
 function couldBeCompletedTransaction(message:string):boolean{
@@ -311,6 +311,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const loanRepaymentIntent=isPersonal?parseLoanRepaymentIntent(prompt,getTodayIsoDate()):null;
    const matchedRepaymentLoans=loanRepaymentIntent?findOpenLoansForRecipient(transactions,loanRepaymentIntent.recipient):[];
    const isLoanRepayment=Boolean(loanRepaymentIntent);
+   const isLoanLookupQuery=isPersonal && isOutstandingLoanQuestion(prompt);
    if(isPersonal && couldBeCompletedTransaction(prompt) && !isLoanRepayment && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await callHostedMoneyCoach("interpret",prompt);
@@ -456,6 +457,28 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        }
       }
      }
+   }else if(isLoanLookupQuery){
+    const outstandingLoans=findOutstandingLoans(transactions);
+    if(!outstandingLoans.length){
+     answer=language==="hi"
+      ?"आपके रिकॉर्ड में अभी कोई बकाया दिया हुआ उधार नहीं मिला।"
+      :"I couldn't find any currently outstanding loans in your records.";
+    }else{
+     const loanLines=outstandingLoans.map((loan)=>{
+      const borrower=loan.loanRecipient?.trim()||null;
+      const dateLabel=new Date(loan.date+"T12:00:00").toLocaleDateString(language==="hi"?"hi-IN":"en-IN",{day:"numeric",month:"long",year:"numeric"});
+      const outstandingLabel=formatMoney(getLoanOutstandingMinor(loan,transactions));
+      if(language==="hi"){
+       return "• "+(borrower??"उधार लेने वाले का नाम दर्ज नहीं")+" — "+outstandingLabel+" अभी वापस आना बाकी है ("+dateLabel+" को दिया था)।";
+      }
+      return "• "+(borrower??"Borrower name not recorded")+" — "+outstandingLabel+" still to be collected (lent on "+dateLabel+").";
+     });
+     answer=language==="hi"
+      ?"आपके रिकॉर्ड में "+outstandingLoans.length+" बकाया दिए हुए उधार हैं:\\n"+loanLines.join("\\n")
+      :"You have "+outstandingLoans.length+" outstanding "+(outstandingLoans.length===1?"loan":"loans")+":\\n"+loanLines.join("\\n");
+    }
+    source="Loan lookup";
+    triggerMascotAction("reviewing");
    }else if(isLoanRepayment && loanRepaymentIntent){
     if(!user||!isPersonal){
      answer="Sign in to match this repayment to your private loan records.";source="Sign-in required";
@@ -1032,9 +1055,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,createdAt:Date.now(),source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,createdAt:Date.now(),source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":source==="Loan lookup"?"Piggy · Loan tracker":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
-   const finalMascotAction=source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account" ? "counting" : source==="Finance action saved"
+   const finalMascotAction=source==="Loan lookup" ? "reviewing" : source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account" ? "counting" : source==="Finance action saved"
     ? "celebrating"
     : source==="Save failed" ? "reviewing"
     : source==="Transaction details"||source==="Finance action details"||source==="Sign-in required" ? "thinking" : source==="Transaction detail updated" ? "counting"
