@@ -72,7 +72,7 @@ function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
 }
 
 export function PipAssistantProvider({children}:{children:ReactNode}) {
- const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,updateTransaction,setActiveMonth,financialProfile}=useFinPilot();
+ const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,updateTransaction,setActiveMonth,financialProfile,updateFinancialProfile}=useFinPilot();
  const sample=useMemo(()=>buildPipSampleSnapshot(activeMonth),[activeMonth]);
  const snapshot=useMemo(()=>{
   if(!authReady)return null;
@@ -102,7 +102,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
  const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
- const pendingPurchaseRef=useRef<{item:string;amountMinor:number}|null>(null);
+ const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
  const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
  const [localSpeechAvailable,setLocalSpeechAvailable]=useState(false);
@@ -173,9 +173,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   try{
    const purchaseIdea=detectFuturePurchaseIdea(prompt);
    const pendingPurchase=pendingPurchaseRef.current;
-   const purchasePriceReply=pendingPurchase ? parsePurchasePrice(prompt) : null;
-   const purchaseRecheck=Boolean(pendingPurchase && /\b(check|again|now|safe|updated|update|reassess)\b|फिर से|अब बताओ|अब देखो/i.test(prompt));
-   const isPurchaseFlow=Boolean(purchaseIdea || pendingPurchase && (purchasePriceReply !== null || purchaseRecheck || /\b(cancel|nevermind|never mind)\b|रद्द/i.test(prompt)));
+   const parsedPurchaseAmount=pendingPurchase ? parsePurchasePrice(prompt) : null;
+   const purchasePriceReply=pendingPurchase?.awaiting==="price" ? parsedPurchaseAmount : null;
+   const availableBalanceReply=pendingPurchase?.awaiting==="balance" ? parsedPurchaseAmount : null;
+   const purchaseRecheck=Boolean(pendingPurchase && /\b(check|again|now|safe|updated|update|reassess|saved|done)\b|फिर से|अब बताओ|अब देखो/i.test(prompt));
+   const isPurchaseFlow=Boolean(purchaseIdea || pendingPurchase && (purchasePriceReply !== null || availableBalanceReply !== null || purchaseRecheck || /\b(cancel|nevermind|never mind)\b|रद्द/i.test(prompt)));
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
    const isShortfall=isPersonal && isShortfallQuestion(prompt);
    if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow){
@@ -207,18 +209,26 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      answer=language==="hi"?"ठीक है, खरीद की जाँच रद्द कर दी। कोई खर्च सेव नहीं हुआ।":"Okay, I cancelled the purchase check. No expense was saved.";
      source="Purchase planning";
     }else{
-     const storedPrice=pendingPurchase && pendingPurchase.amountMinor > 0 ? pendingPurchase.amountMinor : null;
-     const price=purchaseIdea?.amountMinor ?? purchasePriceReply ?? storedPrice;
+     const storedPrice=pendingPurchase && pendingPurchase.amountMinor !== null && pendingPurchase.amountMinor > 0 ? pendingPurchase.amountMinor : null;
+     const price=purchaseIdea?.amountMinor ?? (pendingPurchase?.awaiting==="balance" ? storedPrice : purchasePriceReply);
      const item=purchaseIdea?.item && purchaseIdea.item!=="this purchase" ? purchaseIdea.item : pendingPurchase?.item ?? "this purchase";
      if(price===null){
-      pendingPurchaseRef.current={item,amountMinor:0};
+      pendingPurchaseRef.current={item,amountMinor:null,awaiting:"price"};
       answer=language==="hi"?item+" की अनुमानित कीमत कितनी है? ₹ में बताएं, जैसे 50,000 या 50k।":"What price are you expecting for "+item+"? Tell me the amount in rupees, for example ₹50,000 or 50k.";
       source="Purchase details";
      }else{
-      const plan=calculatePurchaseAffordability(item,price,transactions,commitments,budgets,goals,financialProfile,getTodayIsoDate());
-      answer=buildPurchasePlanReply(plan,language);
+      let profileForPlan=financialProfile;
+      if(pendingPurchase?.awaiting==="balance" && availableBalanceReply!==null){
+       profileForPlan={...financialProfile,availableBalanceMinor:availableBalanceReply,balanceAsOfDate:getTodayIsoDate()};
+       await updateFinancialProfile(profileForPlan);
+       answer=language==="hi"?"ठीक है, मैं आज के उपलब्ध बैलेंस के रूप में "+formatMoney(availableBalanceReply)+" का उपयोग करूँगा। यह आपकी बताई हुई राशि है, बैंक से सत्यापित नहीं।\\n\\n":"Okay, I’ll use "+formatMoney(availableBalanceReply)+" as your available funds for today. This is the amount you provided, not a bank-verified balance.\\n\\n";
+      }else{
+       answer="";
+      }
+      const plan=calculatePurchaseAffordability(item,price,transactions,commitments,budgets,goals,profileForPlan,getTodayIsoDate());
+      answer+=buildPurchasePlanReply(plan,language);
       source="Purchase affordability plan";
-      pendingPurchaseRef.current=plan.status==="needs_balance" || plan.status==="stale_balance" ? {item,amountMinor:price} : null;
+      pendingPurchaseRef.current=plan.status==="needs_balance" || plan.status==="stale_balance" ? {item,amountMinor:price,awaiting:"balance"} : null;
      }
     }
    }else if(pendingShortfallRef.current && purposeConfirmation && purposeLabel){
