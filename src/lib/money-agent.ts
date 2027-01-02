@@ -1,6 +1,7 @@
 import type { Budget, Commitment, SavingsGoal, Transaction } from "../types/finance";
 import { shiftMonthKey } from "./dates";
 import { formatMoney } from "./formatters";
+import { normaliseExpenseCategory } from "./categories";
 import { calculateSavingsOpportunities, type SavingsOpportunity } from "../features/assistant/purchase-planner";
 import {
   detectRecurringPayments,
@@ -91,7 +92,7 @@ export function buildMoneyAgentSnapshot(
   const anomalies = detectSpendingAnomalies(transactions, monthKey);
   const expenseForecast = forecastNextMonthExpenses(transactions, commitments, monthKey);
   const forecastByCategory = new Map(
-    expenseForecast.categories.map((item) => [item.category, item.estimatedAmountMinor]),
+    expenseForecast.categories.map((item) => [normaliseExpenseCategory(item.category), item.estimatedAmountMinor]),
   );
   const current = totalsFor(transactions, monthKey);
   const previous = totalsFor(transactions, previousMonthKey);
@@ -105,11 +106,12 @@ export function buildMoneyAgentSnapshot(
   for (const tx of transactions) {
     if (tx.type !== "expense") continue;
     const txMonth = tx.date.slice(0, 7);
-    if (txMonth === monthKey) currentByCategory.set(tx.category, (currentByCategory.get(tx.category) ?? 0) + tx.amountMinor);
-    if (txMonth === previousMonthKey) previousByCategory.set(tx.category, (previousByCategory.get(tx.category) ?? 0) + tx.amountMinor);
+    const category = normaliseExpenseCategory(tx.category);
+    if (txMonth === monthKey) currentByCategory.set(category, (currentByCategory.get(category) ?? 0) + tx.amountMinor);
+    if (txMonth === previousMonthKey) previousByCategory.set(category, (previousByCategory.get(category) ?? 0) + tx.amountMinor);
     if (trendMonthSet.has(txMonth)) {
       const monthMap = categoryByMonth.get(txMonth) ?? new Map<string, number>();
-      monthMap.set(tx.category, (monthMap.get(tx.category) ?? 0) + tx.amountMinor);
+      monthMap.set(category, (monthMap.get(category) ?? 0) + tx.amountMinor);
       categoryByMonth.set(txMonth, monthMap);
     }
   }
@@ -139,7 +141,7 @@ export function buildMoneyAgentSnapshot(
       if (
         transaction.type !== "expense"
         || transaction.date.slice(0, 7) !== monthKey
-        || transaction.category !== commitment.category
+        || normaliseExpenseCategory(transaction.category) !== normaliseExpenseCategory(commitment.category)
         || transaction.possibleDuplicate
       ) return false;
       const transactionReferences = [
@@ -161,17 +163,18 @@ export function buildMoneyAgentSnapshot(
   const upcomingByCategory = new Map<string, number>();
   for (const commitment of unpaidCommitments) {
     upcomingByCategory.set(
-      commitment.category,
-      (upcomingByCategory.get(commitment.category) ?? 0) + commitment.expectedAmountMinor,
+      normaliseExpenseCategory(commitment.category),
+      (upcomingByCategory.get(normaliseExpenseCategory(commitment.category)) ?? 0) + commitment.expectedAmountMinor,
     );
   }
 
   const budgetStatuses = monthBudgets.map((budget) => {
-    const spentMinor = currentByCategory.get(budget.category) ?? 0;
-    const upcomingCommitmentsMinor = upcomingByCategory.get(budget.category) ?? 0;
+    const category = normaliseExpenseCategory(budget.category);
+    const spentMinor = currentByCategory.get(category) ?? 0;
+    const upcomingCommitmentsMinor = upcomingByCategory.get(category) ?? 0;
     const committedMinor = spentMinor + upcomingCommitmentsMinor;
     return {
-      category: budget.category,
+      category,
       limitMinor: budget.limitMinor,
       spentMinor,
       remainingMinor: budget.limitMinor - spentMinor,

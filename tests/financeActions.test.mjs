@@ -64,6 +64,27 @@ test("parses an explicit transaction amount correction", () => {
   assert.equal(result.draft.amountMinor, 5000);
 });
 
+test("recognises a Hindi voice request to update a coffee record", () => {
+  const result = parsePipFinanceAction("₹50 की कॉफी एंटी अपडेट कर दो", "2027-01-02", "2027-01", null, "hi");
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.draft.kind, "transaction");
+    assert.equal(result.draft.operation, "update");
+    assert.equal(result.draft.targetName, "कॉफी");
+    assert.equal(result.draft.amountMinor, 5000);
+  }
+});
+
+test("deduplicates repeated correction amounts but asks about conflicting amounts", () => {
+  const repeated = parsePipFinanceAction("₹50 की कॉफी एंट्री अपडेट कर दो, मैंने ₹50 खर्च की थी", "2027-01-02", "2027-01", null, "hi");
+  assert.equal(repeated.kind, "ready");
+  if (repeated.kind === "ready") assert.equal(repeated.draft.amountMinor, 5000);
+
+  const conflicting = parsePipFinanceAction("₹50 और ₹60 की कॉफी एंट्री अपडेट कर दो", "2027-01-02", "2027-01", null, "hi");
+  assert.equal(conflicting.kind, "pending");
+  if (conflicting.kind === "pending") assert.match(conflicting.question, /अलग-अलग नई राशियाँ/);
+});
+
 test("updates a transaction category only when the user explicitly asks", () => {
   const result = parsePipFinanceAction("Change the category of my tea expense to Groceries", "2027-01-02", "2027-01");
   assert.equal(result.kind, "ready");

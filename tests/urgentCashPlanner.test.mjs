@@ -41,6 +41,20 @@ describe("Pip urgent cash need detection", () => {
     });
   });
 
+  it("recognises common Devanagari urgent-cash wording and an ASAP arrangement request", () => {
+    assert.deepEqual(detectUrgentCashNeed("अर्जेंट में ₹2000 चाहीई"), {
+      amountMinor: 200000,
+      deadlineDays: null,
+      deadlineLabel: null,
+    });
+    assert.deepEqual(detectUrgentCashNeed("मुझे बताओ मैं कैसे जल्द से जल्द 2000 अरेंज कर सकता हूं"), {
+      amountMinor: 200000,
+      deadlineDays: 0,
+      deadlineLabel: "today",
+    });
+    assert.deepEqual(detectUrgentCashDeadline("जल्दी से जल्दी"), { days: 0, label: "today" });
+  });
+
   it("asks for an amount when the user expresses an urgent need without one", () => {
     assert.deepEqual(detectUrgentCashNeed("I need money urgently"), {
       amountMinor: null,

@@ -44,18 +44,31 @@ export interface UrgentCashPlan {
   notes: string[];
 }
 
-const URGENT_NEED = /\b(?:need|require|arrange|manage|raise|short of|urgently|urgent|emergency|asap|right now|immediately|cash needed|money needed|need money|need cash|chahiye|zaroorat|jarurat|bahut zaroori)\b|(?:पैसे चाहिए|पैसा चाहिए|रुपये चाहिए|रुपए चाहिए|जरूरत है|ज़रूरत है|तुरंत|जल्दी|इमरजेंसी|कमी पड़ रही)/i;
+const URGENT_NEED = /\b(?:need|require|arrange|manage|raise|short of|urgently|urgent|emergency|asap|right now|immediately|cash needed|money needed|need money|need cash|chahiye|zaroorat|jarurat|bahut zaroori)\b|(?:अर्जेंट|अर्जेन्ट|इमरजेंसी|इमरजेन्सी|पैसे चाहिए|पैसा चाहिए|रुपये चाहिए|रुपए चाहिए|जरूरत है|ज़रूरत है|चाहिए|चाहीए|चाहीई|चाहिये|तुरंत|जल्दी|जल्द से जल्द|जल्दी से जल्दी|कमी पड़ रही)/i;
 const SAVE_GOAL_REQUEST = /\b(?:save up|saving goal|savings goal|need to save|want to save|save for)\b|(?:बचत लक्ष्य|के लिए बचाना)/i;
 
 function amountFromNeedText(text: string): number | null {
-  const parsed = parsePurchasePrice(text);
+  const withoutDeadline = text
+    .replace(/\b(?:in|within|after)\s+\d{1,2}\s+days?\b/gi, " ")
+    .replace(/\b\d{1,2}\s*(?:din|dino)\s*(?:me|mein|ke andar)\b/gi, " ");
+  const parsed = parsePurchasePrice(withoutDeadline);
   if (parsed !== null) return parsed;
 
-  const match = text.match(/\b(?:need|require|arrange|manage|raise|chahiye|zarurat|जरूरत|ज़रूरत)\b[\s\S]{0,36}?(?:₹\s*)?([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|लाख)?/i)
-    ?? text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|लाख)?/i);
+  const amountPattern = "(?:(?:\\d{1,3}(?:[,\\s]\\d{3})+)|[\\d,]+(?:\\.\\d{1,2})?)";
+  const cue = /\b(?:need|require|arrange|manage|raise|chahiye|zaroorat|jarurat)\b|अर्जेंट|अर्जेन्ट|जल्द\s+से\s+जल्द|जल्दी\s+से\s+जल्दी|अरेंज/i;
+  const cueMatch = cue.exec(withoutDeadline);
+  const afterCue = cueMatch
+    ? withoutDeadline.slice(cueMatch.index + cueMatch[0].length).match(
+      new RegExp("[\\s\\S]{0,48}?(?:₹|rs\\.?|inr)?\\s*(" + amountPattern + ")\\s*(k|thousand|lakh|lac|लाख)?", "i"),
+    )
+    : null;
+  const currency = withoutDeadline.match(
+    new RegExp("(?:₹|rs\\.?|inr|rupees?|रुपये|रुपए)\\s*(" + amountPattern + ")\\s*(k|thousand|lakh|lac|लाख)?", "i"),
+  );
+  const match = afterCue ?? currency;
   if (!match?.[1]) return null;
 
-  const base = parseRupeesToPaise(match[1].replace(/,/g, ""));
+  const base = parseRupeesToPaise(match[1].replace(/[\\s,]/g, ""));
   if (base === null) return null;
   const unit = (match[2] ?? "").toLowerCase();
   const multiplier = /^(?:k|thousand)$/i.test(unit) ? 1_000 : /^(?:lakh|lac|लाख)$/i.test(unit) ? 100_000 : 1;
@@ -64,7 +77,7 @@ function amountFromNeedText(text: string): number | null {
 }
 
 export function detectUrgentCashDeadline(text: string): { days: number | null; label: string | null } {
-  if (/\b(?:today|right now|immediately|asap|abhi|aaj)\b|आज|अभी|तुरंत/i.test(text)) return { days: 0, label: "today" };
+  if (/\b(?:today|right now|immediately|asap|abhi|aaj)\b|आज|अभी|तुरंत|जल्द से जल्द|जल्दी से जल्दी/i.test(text)) return { days: 0, label: "today" };
   if (/\b(?:tomorrow|by tomorrow|kal)\b|कल/i.test(text)) return { days: 1, label: "tomorrow" };
   if (/\b(?:day after tomorrow|parso)\b|परसों/i.test(text)) return { days: 2, label: "day after tomorrow" };
   const numeric = text.match(/\b(?:in|within|after)\s+(\d{1,2})\s+days?\b/i)

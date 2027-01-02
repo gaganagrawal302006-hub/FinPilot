@@ -7,6 +7,7 @@ import { parseRupeesToPaise } from "../../lib/formatters";
 import { detectPipLanguage, type PipConversationIntent } from "./conversation-language";
 import type { PipLearnedAlias } from "./pip-personal-memory";
 import { normaliseSpokenMoneyAmounts } from "./spoken-numbers";
+import { parsePurchasePrice } from "./purchase-planner";
 
 export interface ConversationalTransactionDraft {
   type: TransactionType;
@@ -133,6 +134,9 @@ function amountToMinor(raw: string, unit = ""): number | undefined {
 }
 
 function extractAmount(text: string): number | undefined {
+  const parsedPrice = parsePurchasePrice(text);
+  if (parsedPrice !== null) return parsedPrice;
+
   const currencyPrefix = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?\b/i);
   if (currencyPrefix?.[1]) return amountToMinor(currencyPrefix[1], currencyPrefix[2] ?? "");
 

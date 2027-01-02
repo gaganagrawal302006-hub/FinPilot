@@ -294,6 +294,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
    let pendingUrgent=pendingUrgentCashNeedRef.current;
    const urgentNeedIntent=isPersonal?detectUrgentCashNeed(prompt):null;
+   const continuesUrgentDeadline=Boolean(
+    pendingUrgent?.stage==="deadline"
+    && pendingUrgent.amountMinor!==null
+    && urgentNeedIntent
+    && (urgentNeedIntent.amountMinor===null || urgentNeedIntent.amountMinor===pendingUrgent.amountMinor)
+    && detectUrgentCashDeadline(prompt).days!==null
+   );
    const urgentStageReply=Boolean(pendingUrgent && (
     pendingUrgent.stage==="classify_transfer" && prompt.trim().length>0
     || pendingUrgent.stage==="loan_direction" && /\b(?:i lent|i borrowed|he lent|he borrowed|he sent|i sent|he gave|i gave|gave|borrowed|sent me|sent to me|came to me|came in|received from|liya|lia|diya|dii|money came in|money went out|paise aaye|paise diye|udh(?:a)?ar diya|udh(?:a)?ar liya|maine diya|maine liya)\b|(?:उधार दिया|उधार लिया|पैसे आए|पैसे दिए|उसने मुझे भेजे|उसने मुझे दिया|मेरे खाते में आए)/i.test(prompt)
@@ -391,7 +398,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      pendingUrgentCashNeedRef.current=null;
      answer=language==="hi"?"ठीक है, ₹ वाली आपातकालीन रकम की योजना रोक दी। कोई रिकॉर्ड नहीं बदला।":"Okay, I've stopped this urgent cash plan. No financial records were changed.";
      source="Urgent cash planning cancelled";
-    }else if(urgentNeedIntent){
+    }else if(urgentNeedIntent && !continuesUrgentDeadline){
      if(urgentNeedIntent.amountMinor===null){
       const need:PendingUrgentCashNeed={amountMinor:null,deadlineDays:urgentNeedIntent.deadlineDays,stage:"amount",transfer:null};
       pendingUrgentCashNeedRef.current=need;
@@ -634,7 +641,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
          ...(draft.paymentMethod?{paymentMethod:draft.paymentMethod}:{}),
         };
         await updateTransaction(target.id,patch);
-        answer="Updated "+target.description+" dated "+target.date+" in your transactions.";
+        answer=language==="hi"
+         ?target.description+" का रिकॉर्ड "+(draft.amountMinor!==undefined?"नई राशि ₹"+(draft.amountMinor/100).toLocaleString("en-IN")+" के साथ ":"")+"अपडेट कर दिया है। मूल तारीख वही रखी है।"
+         :"Updated "+target.description+" dated "+target.date+" in your transactions.";
        }
       }else if(draft.kind==="budget"){
        if(!draft.category||draft.amountMinor===undefined)throw new Error("The budget category or amount is missing.");
@@ -937,7 +946,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   previousFinish?.();
   synthesis.cancel();
   setIsSpeaking(false);
-  const chunks=splitPipSpeechText(text);
+  const chunks=splitPipSpeechText(text,280,language);
   if(!chunks.length){resolve();return;}
   const locale=getSpeechRecognitionLocale(language);
   const delivery=getPipSpeechDelivery(text+" "+context);

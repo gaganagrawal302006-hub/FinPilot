@@ -48,6 +48,8 @@ test("parses rupee amounts, k suffixes and rupee-suffix spelling", () => {
   assert.equal(parsePurchasePrice("₹15,000"), 1_500_000);
   assert.equal(parsePurchasePrice("50k"), 5_000_000);
   assert.equal(parsePurchasePrice("15000rs"), 1_500_000);
+  assert.equal(parsePurchasePrice("World Rupees 15 000"), 1_500_000);
+  assert.equal(parsePurchasePrice("₹15 000"), 1_500_000);
 });
 
 test("recommends waiting when a purchase now would consume money needed for a bill before payday", () => {

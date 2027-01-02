@@ -1,3 +1,5 @@
+import { formatPipDatesForSpeech } from "./speech-script";
+
 export type PipSpeechEmotion = "joyful" | "empathetic" | "thinking" | "encouraging" | "calm";
 
 export interface PipSpeechDelivery {
@@ -30,8 +32,8 @@ export function getPipSpeechDelivery(text: string): PipSpeechDelivery {
 }
 
 /** Normalises readable answer text before it is sent to browser speech synthesis. */
-export function preparePipSpeechText(text: string): string {
-  return text
+export function preparePipSpeechText(text: string, language: "en" | "hi" = "en"): string {
+  return formatPipDatesForSpeech(text, language)
     .replace(/\*\*(.*?)\*\*/g, "$1")
     .replace(/^[•*-]\s*/gm, "")
     .replace(/\n+/g, ". ")
@@ -41,8 +43,8 @@ export function preparePipSpeechText(text: string): string {
 }
 
 /** Keep long replies in natural sentence-sized utterances for browser TTS stability. */
-export function splitPipSpeechText(text: string, maxLength = 280): string[] {
-  const clean = preparePipSpeechText(text);
+export function splitPipSpeechText(text: string, maxLength = 280, language: "en" | "hi" = "en"): string[] {
+  const clean = preparePipSpeechText(text, language);
   if (!clean) return [];
   const sentences = clean.match(/[^.!?।]+[.!?।]?/gu) ?? [clean];
   const chunks: string[] = [];
