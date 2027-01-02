@@ -5,7 +5,6 @@ import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { useToast } from "../../components/feedback/ToastContext";
 import { Button } from "../../components/ui/Button";
 import { PipMascot } from "../assistant/PipMascot";
-import { PipModelDownloadControl } from "../assistant/PipModelDownloadControl";
 import { usePipAssistant } from "../assistant/PipAssistantContext";
 import { Card } from "../../components/ui/Card";
 import { supabase } from "../../lib/supabase";
@@ -211,11 +210,11 @@ export function SettingsPage() {
       <div className="flex items-start gap-3">
         <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
         <div className="min-w-0">
-          <h3 className="font-semibold">Optional AI upgrade</h3>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">An on-device model can help Pip understand varied wording and write more flexible replies. It is optional; finance calculations remain verified by FinPilot.</p>
+          <h3 className="font-semibold">Hosted AI assistant</h3>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip uses Qwen 3.8 Flash through a protected server function. There is no model download or GPU requirement. FinPilot still owns all financial calculations, validations and database writes.</p>
         </div>
       </div>
-      <PipModelDownloadControl variant="settings"/>
+      <p className="text-xs leading-relaxed text-[var(--text-muted)]">For signed-in chats, Pip sends your question and the relevant financial summary to Alibaba Cloud Model Studio to generate an explanation. Do not use real account details in public demos. Alibaba's standard API policy retains prompts and responses for up to 30 days and says business data is not used to train its foundation models.</p>
       {learnedAliases.length > 0 ? <button type="button" onClick={clearLearnedAliases} className="w-fit text-xs font-medium text-[var(--primary)] hover:underline">Clear Pip's saved words ({learnedAliases.length})</button> : null}
     </Card>
     <Card className="space-y-4">
