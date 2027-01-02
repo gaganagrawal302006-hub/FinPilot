@@ -49,33 +49,66 @@ alter table public.transactions
   add constraint transactions_related_loan_transaction_id_fkey
   foreign key (user_id, related_loan_transaction_id)
   references public.transactions(user_id, id)
-  on delete restrict;
+  on delete no action
+  deferrable initially deferred;
 
--- Enforce that the same-account target is specifically a loan expense.
--- This trigger is SECURITY INVOKER (the default); RLS remains in force.
+-- Enforce that the same-account target is specifically a loan expense and
+-- that the total of all linked repayments never exceeds its principal.
+-- SECURITY INVOKER is intentional: the user's existing RLS policy remains active.
 create or replace function public.validate_transaction_loan_repayment()
 returns trigger
 language plpgsql
 security invoker
 set search_path = ''
 as $$
+declare
+  original_amount_minor bigint;
+  already_repaid_minor bigint;
 begin
-  if new.related_loan_transaction_id is not null and not exists (
-    select 1
+  if tg_op = 'UPDATE'
+     and old.type = 'expense'
+     and old.category = 'Loans'
+     and (new.type <> 'expense' or new.category <> 'Loans')
+     and exists (
+       select 1 from public.transactions as repayments
+       where repayments.user_id = old.user_id
+         and repayments.related_loan_transaction_id = old.id
+     ) then
+    raise exception 'A loan with recorded repayments cannot be changed into a non-loan transaction.';
+  end if;
+
+  if new.related_loan_transaction_id is not null then
+    select original_loan.amount_minor
+      into original_amount_minor
     from public.transactions as original_loan
     where original_loan.user_id = new.user_id
       and original_loan.id = new.related_loan_transaction_id
       and original_loan.type = 'expense'
       and original_loan.category = 'Loans'
-  ) then
-    raise exception 'A loan repayment must reference an existing loan expense owned by the same account.';
+    for update;
+
+    if not found then
+      raise exception 'A loan repayment must reference an existing loan expense owned by the same account.';
+    end if;
+
+    select coalesce(sum(repayments.amount_minor), 0)
+      into already_repaid_minor
+    from public.transactions as repayments
+    where repayments.user_id = new.user_id
+      and repayments.related_loan_transaction_id = new.related_loan_transaction_id
+      and repayments.id <> new.id;
+
+    if already_repaid_minor + new.amount_minor > original_amount_minor then
+      raise exception 'The linked loan repayments cannot exceed the original loan principal.';
+    end if;
   end if;
+
   return new;
 end;
 $$;
 
 create trigger transactions_validate_loan_repayment
-before insert or update of user_id, type, category, related_loan_transaction_id
+before insert or update of user_id, type, category, amount_minor, related_loan_transaction_id
 on public.transactions
 for each row
 execute function public.validate_transaction_loan_repayment();
