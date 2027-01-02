@@ -275,7 +275,7 @@ export function TransactionsPage() {
       {/* Summary Strip */}
       <section
         aria-label="Filtered transaction totals"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-5"
       >
         <Card padding="sm">
           <span className="text-xs text-[var(--text-secondary)]">
@@ -292,6 +292,10 @@ export function TransactionsPage() {
           <p className="mt-1 text-lg font-semibold text-[var(--success)] tabular-nums sm:text-xl">
             {formatMoney(totals.receivedMinor)}
           </p>
+        </Card>
+        <Card padding="sm">
+          <span className="text-xs text-[var(--text-secondary)]">Loan repayments</span>
+          <p className="mt-1 text-lg font-semibold text-[var(--success)] tabular-nums sm:text-xl">{formatMoney(totals.loanRepaymentsMinor)}</p>
         </Card>
         <Card padding="sm">
           <span className="text-xs text-[var(--text-secondary)]">
