@@ -11,7 +11,7 @@ export function PipModelDownloadControl({ variant, hidden = false }: PipModelDow
   const isLoading = modelStatus === "loading";
   const isError = modelStatus === "error";
   const isUnsupported = modelStatus === "unsupported";
-  const shouldShowDock = isLoading || isError || (!modelInstalled && modelStatus === "available");
+  const shouldShowDock = isLoading || isError || (!modelInstalled && (modelStatus === "available" || modelStatus === "ready"));
 
   if (hidden && variant !== "settings") return <div aria-hidden="true" className="fp-pip-model-control fp-pip-model-control--hidden"/>;
   if (variant !== "settings" && !shouldShowDock) return null;
@@ -49,10 +49,10 @@ export function PipModelDownloadControl({ variant, hidden = false }: PipModelDow
         </span>
         <div className="min-w-0 flex-1">
           <p className="fp-pip-model-title">
-            {isLoading ? "Downloading Pip AI" : isError ? "Pip AI needs a retry" : isUnsupported ? "Optional AI unavailable" : modelStatus === "ready" ? "Pip AI is ready" : modelInstalled ? "Pip AI is downloaded" : "Make Pip smarter"}
+            {isLoading ? "Downloading Pip AI" : isError ? "Pip AI needs a retry" : isUnsupported ? "Optional AI unavailable" : modelStatus === "ready" && !modelInstalled ? "Qwen download is no longer saved" : modelStatus === "ready" ? "Pip AI is ready" : modelInstalled ? "Pip AI is downloaded" : "Make Pip smarter"}
           </p>
           <p className="fp-pip-model-subtitle">
-            {isLoading ? "Switch pages freely. Download continues while FinPilot stays open." : isError ? "Pip's verified finance tools still work normally." : isUnsupported ? "This browser cannot run the optional local model." : modelInstalled ? "Saved on this browser · activates when needed." : "Optional on-device AI for more flexible replies."}
+            {isLoading ? "Switch pages freely. Download continues while FinPilot stays open." : isError ? "Pip's verified finance tools still work normally." : isUnsupported ? "This browser cannot run the optional local model." : modelStatus === "ready" && !modelInstalled ? "Your browser cache was cleared. Download Qwen again for future visits." : modelInstalled ? "Saved on this browser · activates when needed." : "Optional on-device AI for more flexible replies."}
           </p>
         </div>
         <button type="button" className="fp-pip-model-icon-button" onClick={() => setInfoOpen((open) => !open)} aria-label="About the Pip AI model download" aria-expanded={infoOpen} title="About this download"><Info size={16}/></button>
@@ -77,9 +77,9 @@ export function PipModelDownloadControl({ variant, hidden = false }: PipModelDow
       {isError ? <p role="status" className="fp-pip-model-error">{modelStatusText || modelError || "The local model could not start. Try again."}</p> : null}
       {isUnsupported ? <p className="fp-pip-model-info">Pip's verified finance calculations and normal chat continue without the model.</p> : null}
 
-      {!isLoading && !isUnsupported && !isError && !modelInstalled && modelStatus === "available" ? (
+      {!isLoading && !isUnsupported && !isError && !modelInstalled && (modelStatus === "available" || modelStatus === "ready") ? (
         <button type="button" className="fp-pip-model-download-button" onClick={() => { setMinimized(false); startLocalModel(); }}>
-          <Download size={15}/> Download for better replies
+          <Download size={15}/> {modelStatus === "ready" ? "Download Qwen again" : "Download for better replies"}
         </button>
       ) : null}
 
