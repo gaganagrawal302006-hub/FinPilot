@@ -9,7 +9,7 @@ import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, type ConversationalTransactionDraft } from "./conversational-transactions";
-import { findCommitmentTarget, findGoalTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
+import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
 import { deleteCachedLocalModel, hasCachedLocalModel } from "./local-model-cache";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
@@ -256,7 +256,24 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      source="Sign-in required";
     }else{
      try{
-      if(draft.kind==="budget"){
+      if(draft.kind==="transaction"){
+       const target=findTransactionTarget(draft,transactions);
+       if(!target){
+        pendingFinanceActionRef.current={...draft,targetName:undefined};
+        answer=language==="hi"?"मैं इस लेन-देन को एक रिकॉर्ड से नहीं मिला पाया। कृपया उसका पूरा विवरण और जरूरत हो तो तारीख बताएं।":"I couldn't uniquely match that transaction. Please give its full description or merchant and, if needed, the transaction date.";
+        source="Finance action details";
+       }else{
+        const patch={
+         ...(draft.amountMinor!==undefined?{amountMinor:draft.amountMinor}:{}),
+         ...(draft.category?{category:draft.category}:{}),
+         ...(draft.date?{date:draft.date}:{}),
+         ...(draft.description?{description:draft.description}:{}),
+         ...(draft.paymentMethod?{paymentMethod:draft.paymentMethod}:{}),
+        };
+        await updateTransaction(target.id,patch);
+        answer="Updated "+target.description+" dated "+target.date+" in your transactions.";
+       }
+      }else if(draft.kind==="budget"){
        if(!draft.category||draft.amountMinor===undefined)throw new Error("The budget category or amount is missing.");
        await upsertBudget(draft.category,draft.amountMinor,draft.monthKey);
        answer="Saved your "+draft.category+" budget of "+formatMoney(draft.amountMinor)+" for "+draft.monthKey+".";
