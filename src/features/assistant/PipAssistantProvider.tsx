@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { getTodayIsoDate } from "../../lib/dates";
+import type { Transaction } from "../../types/finance";
 import { formatMoney } from "../../lib/formatters";
 import { buildFallbackMoneyAnswer,buildMoneyAgentPrompt,buildMoneyAgentSnapshot,moneyAgentToolLabel,selectMoneyAgentTool,type MoneyAgentTool } from "../../lib/money-agent";
 import { buildPipSampleSnapshot } from "./pip-sample-data";
@@ -14,7 +15,8 @@ import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFi
 import { deleteCachedLocalModel, getCachedLocalModelDtype, getPreferredLocalModelRuntime, prepareLocalModelStorage } from "./local-model-cache";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
-import { getPipSpeechDelivery } from "./speech-emotion";
+import { getPipSpeechDelivery, splitPipSpeechText } from "./speech-emotion";
+import { buildUrgentCashPlanReply, calculateUrgentCashPlan, classifyPersonTransferPurpose, detectUrgentCashDeadline, detectUrgentCashNeed } from "./urgent-cash-planner";
 import { findPendingPersonOutflow, findShortfallMatch, getSavingsTargetMinor, isSavingsPlanningRequest, isShortfallQuestion } from "./historical-shortfall";
 import { buildPurchasePlanReply, calculatePurchaseAffordability, detectFuturePurchaseIdea, parsePurchasePrice } from "./purchase-planner";
 
@@ -30,6 +32,16 @@ type BrowserSpeechRecognitionConstructor = {
  install?:(options:{langs:string[];processLocally:boolean})=>Promise<boolean>;
 };
 type PipSpeechWindow = Window & {SpeechRecognition?:BrowserSpeechRecognitionConstructor;webkitSpeechRecognition?:BrowserSpeechRecognitionConstructor};
+type PendingUrgentCashNeed = {
+ amountMinor: number;
+ deadlineDays: number | null;
+ stage: "classify_transfer" | "loan_direction" | "verify_direction" | "repayment" | "deadline" | "goal_review";
+ transfer: Transaction | null;
+ goalName?: string;
+ goalSavedMinor?: number;
+ monthlyPotentialMinor?: number;
+ monthsAtSuggestedSavingsRate?: number | null;
+};
 type WorkerResponse =
  | {type:"progress";status:string;progress?:number;file?:string}
  | {type:"ready";dtype:"q4"|"q4f16";device:"webgpu"|"wasm"} | {type:"answer";text:string} | {type:"interpretation";text:string} | {type:"error";message:string};
@@ -113,6 +125,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingBatchActiveRef=useRef(false);
  const pendingBatchSavedCountRef=useRef(0);
  const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
+ const pendingUrgentCashNeedRef=useRef<PendingUrgentCashNeed|null>(null);
  const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
  const [voiceLanguage,setVoiceLanguageState]=useState<PipLanguage>("en");
