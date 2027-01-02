@@ -87,6 +87,14 @@ async function callHostedMoneyCoach(mode:"interpret"|"answer",prompt:string):Pro
  if(typeof field!=="string"||!field.trim())throw new Error("Piggy returned an empty response.");
  return field.trim();
 }
+function getFriendlyVoiceError(cause: unknown): string {
+ const message=cause instanceof Error?cause.message:"";
+ const normalized=message.toLowerCase();
+ if(/edge function|supabase|groq|whisper|unauthori[sz]ed|\\b401\\b|failed to send|fetch failed|transcription service/.test(normalized)){
+  return "Piggy couldn't process your voice message just now. Please try again or type your message instead.";
+ }
+ return message||"Piggy couldn't process your voice message. Please try again or type your message instead.";
+}
 function couldBeCompletedTransaction(message:string):boolean{
  return /\b(?:spent|paid|bought|purchased|received|earned|salary came|got paid|debit|credited|expense|kharch|kharcha|khareeda|kharida|kharidi|liya|diya|mila)\b|(?:₹|\brs\.?\s*\d+)/i.test(message);
 }
@@ -142,7 +150,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const [isSpeaking,setIsSpeaking]=useState(false);
  const [voiceTranscript,setVoiceTranscript]=useState("");
  const [voiceError,setVoiceError]=useState("");
- const [voiceDisclosure,setVoiceDisclosure]=useState("Voice recordings are sent to Groq Whisper through FinPilot’s authenticated Supabase function. FinPilot does not save the audio file; Groq’s data-use terms apply.");
+ const [voiceDisclosure,setVoiceDisclosure]=useState("When you use voice chat, your recording is sent to a transcription service to turn it into text. FinPilot does not store audio recordings.");
  const clearLearnedAliases=()=>{
   if(userId)clearPipMemory(userId);
   setMemoryRevision((revision)=>revision+1);
@@ -976,7 +984,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const startVoiceInput=useCallback(()=>{
   if(voiceSessionActiveRef.current)return;
   setVoiceError("");setVoiceTranscript("");setQuestionInputMode("voice");
-  if(!user||!isPersonal){setVoiceError("Sign in to use hosted voice transcription. You can still type in the sample workspace.");return;}
+  if(!user||!isPersonal){setVoiceError("Sign in to use voice chat with your own records. You can still type in the sample workspace.");return;}
   if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setVoiceError("This browser does not support microphone recording. Use the latest Chrome or Edge, or type your message.");return;}
   voiceDiscardRef.current=false;
   voiceProcessingRef.current=false;
@@ -997,7 +1005,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     context.createMediaStreamSource(stream).connect(analyser);
     mediaStreamRef.current=stream;audioContextRef.current=context;analyserRef.current=analyser;
     setIsListening(true);
-    setVoiceDisclosure("Your microphone stays active while voice chat is on. Each spoken turn is buffered in your browser and sent to Groq Whisper after about 2 seconds of silence; FinPilot does not save audio files. Press Stop voice chat to send the current turn.");
+    setVoiceDisclosure("Your microphone stays active while voice chat is on. Each spoken turn is sent for transcription after about 2 seconds of silence. FinPilot does not store audio recordings. Press Stop voice chat to send the current turn.");
     const mimeTypes=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].filter(type=>MediaRecorder.isTypeSupported(type));
     const mimeOptions:MediaRecorderOptions|undefined=mimeTypes.length?{mimeType:mimeTypes[0]!}:undefined;
     const audioSamples=new Float32Array(analyser.fftSize);
@@ -1051,7 +1059,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        if(!speechDetected||!blob.size)return;
        if(blob.size>10_000_000)throw new Error("That spoken turn exceeded 10 MB. Please speak in shorter turns.");
        setIsTranscribing(true);
-       setVoiceDisclosure("Transcribing your last sentence with Groq Whisper. Your audio is sent through FinPilot’s authenticated Supabase function; FinPilot does not save the recording file.");
+       setVoiceDisclosure("Turning your last spoken message into text. FinPilot does not store the recording.");
        const extension=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";
        const form=new FormData();form.append("file",new File([blob],"pip-voice."+extension,{type:blob.type||"audio/webm"}));
        const {data,error}=await supabase.functions.invoke("money-coach",{body:form});
@@ -1063,7 +1071,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        setVoiceError("");
        await askRef.current(formattedTranscript,"voice");
       }catch(cause){
-       setVoiceError(cause instanceof Error?cause.message:"Voice transcription failed. You can type instead.");
+       setVoiceError(getFriendlyVoiceError(cause));
       }finally{
        setIsTranscribing(false);
        voiceProcessingRef.current=false;
