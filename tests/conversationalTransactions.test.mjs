@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseConversationalTransaction } from "../src/features/assistant/conversational-transactions.ts";
+import { parseConversationalTransaction, parseConversationalTransactionBatch } from "../src/features/assistant/conversational-transactions.ts";
 
 test("captures a natural-language cashless expense and its category", () => {
   const result = parseConversationalTransaction("I spent ₹45 on tea via UPI", null, "2027-01-01");
@@ -331,4 +331,36 @@ test("uses a user's learned item phrase and category when it is repeated", () =>
     assert.equal(result.transaction.description, "Canteen wali chai");
     assert.equal(result.transaction.category, "Food and drinks");
   }
+});
+
+
+test("splits multiple expenses and income in one message into independent entries", () => {
+  const batch = parseConversationalTransactionBatch(
+    "Today I spent ₹40 on tea, ₹120 on lunch, ₹80 on auto, and received ₹500 from Rahul",
+    "2027-01-02",
+  );
+  assert.ok(batch);
+  assert.equal(batch.transactions.length, 4);
+  assert.deepEqual(batch.transactions.map((item) => item.amountMinor), [4000, 12000, 8000, 50000]);
+  assert.deepEqual(batch.transactions.map((item) => item.type), ["expense", "expense", "expense", "income"]);
+  assert.deepEqual(batch.transactions.map((item) => item.description), ["tea", "lunch", "auto", "Rahul"]);
+  assert.deepEqual(batch.transactions.map((item) => item.date), ["2027-01-02", "2027-01-02", "2027-01-02", "2027-01-02"]);
+});
+
+test("keeps complete entries and queues a targeted follow-up for an incomplete entry", () => {
+  const batch = parseConversationalTransactionBatch(
+    "I spent ₹40 on tea, ₹120",
+    "2027-01-02",
+  );
+  assert.ok(batch);
+  assert.equal(batch.transactions.length, 1);
+  assert.equal(batch.transactions[0]?.description, "tea");
+  assert.equal(batch.pendingDrafts.length, 1);
+  assert.equal(batch.pendingDrafts[0]?.amountMinor, 12000);
+  assert.equal(batch.pendingDrafts[0]?.type, "expense");
+});
+
+test("does not split ordinary descriptions or planned spending into batches", () => {
+  assert.equal(parseConversationalTransactionBatch("I spent ₹500 on food and transport", "2027-01-02"), null);
+  assert.equal(parseConversationalTransactionBatch("Should I spend ₹500 on food and ₹100 on transport?", "2027-01-02"), null);
 });

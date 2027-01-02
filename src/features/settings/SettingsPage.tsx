@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/Button";
 import { PipMascot } from "../assistant/PipMascot";
 import { usePipAssistant } from "../assistant/PipAssistantContext";
 import { Card } from "../../components/ui/Card";
+import { Modal } from "../../components/ui/Modal";
 import { supabase } from "../../lib/supabase";
 import { parseRupeesToPaise } from "../../lib/formatters";
 import { getTodayIsoDate } from "../../lib/dates";
@@ -14,7 +15,7 @@ import { getTodayIsoDate } from "../../lib/dates";
 export function SettingsPage() {
   const { user, preferences, updatePreferences, clearForFreshStart, updateProfile, uploadAvatar, deleteAccount, signOut, financialProfile, updateFinancialProfile } = useFinPilot();
   const { pushToast } = useToast();
-  const { financialState, mascotAction, motionKey, modelStatus, modelProgress, modelStatusText, modelError, startLocalModel, learnedAliases, clearLearnedAliases } = usePipAssistant();
+  const { financialState, mascotAction, motionKey, modelStatus, modelProgress, modelStatusText, modelError, modelInstalled, startLocalModel, cancelLocalModel, deleteLocalModel, learnedAliases, clearLearnedAliases } = usePipAssistant();
   const navigate = useNavigate();
   const [isClearing, setIsClearing] = useState(false);
   const [fullName, setFullName] = useState(String(user?.user_metadata?.full_name ?? ""));
@@ -39,6 +40,16 @@ export function SettingsPage() {
     setSalaryDayInput(financialProfile.salaryPaydayDay === null ? "" : String(financialProfile.salaryPaydayDay));
     setSalaryInput(financialProfile.expectedSalaryMinor === null ? "" : String(financialProfile.expectedSalaryMinor / 100));
   }, [financialProfile]);
+
+  const handleDeleteLocalModel = async () => {
+    if (!modelInstalled || !window.confirm("Delete the downloaded Pip AI model from this browser? Pip's normal finance features will remain available.")) return;
+    try {
+      await deleteLocalModel();
+      pushToast({ tone: "success", title: "Downloaded AI deleted", description: "The optional model files were removed from this browser. You can download them again later." });
+    } catch (cause) {
+      pushToast({ tone: "error", title: "AI model not deleted", description: cause instanceof Error ? cause.message : "Please try again." });
+    }
+  };
 
   const saveMoneyPlan = async () => {
     const parseNonNegative = (value: string) => /^0+(?:\.0{1,2})?$/.test(value.replace(/[\s,₹]/g, "")) ? 0 : parseRupeesToPaise(value);
@@ -214,14 +225,25 @@ export function SettingsPage() {
           <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip already works without downloading anything. You can optionally add a small AI model for more flexible explanations. The first download uses internet data and browser storage, and it needs a compatible device. No hosted AI service or per-message AI API is used.</p>
         </div>
       </div>
-      {modelStatus === "available" || modelStatus === "error" ? <Button size="sm" onClick={startLocalModel}><Sparkles size={15}/>{modelStatus === "error" ? "Try optional AI again" : "Enable optional AI"}</Button> : null}
-      {modelStatus === "loading" ? <div role="status" className="space-y-2">
-        <div className="flex items-center justify-between gap-3 text-xs text-[var(--text-secondary)]"><span>{modelStatusText}</span><span className="tabular-nums">{Math.round(modelProgress)}%</span></div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: modelProgress + "%" }}/></div>
-      </div> : null}
-      {modelStatus === "ready" ? <p className="text-xs text-[var(--success)]">Optional AI is ready in this browser.</p> : null}
+      {modelInstalled
+        ? <Button variant="danger" size="sm" onClick={() => void handleDeleteLocalModel()}><Trash2 size={15}/>Delete</Button>
+        : modelStatus !== "unsupported"
+          ? <Button size="sm" onClick={startLocalModel}><Sparkles size={15}/>Download</Button>
+          : null}
+      {modelStatus === "ready" ? <p className="text-xs text-[var(--success)]">The optional AI model is downloaded and ready in this browser.</p> : null}
       {modelStatus === "unsupported" ? <p className="text-xs text-[var(--text-muted)]">This browser cannot run the optional model. Pip's instant money help still works normally.</p> : null}
       {modelStatus === "error" ? <p role="status" className="text-xs text-[var(--warning)]">{modelStatusText || modelError}</p> : null}
+      <Modal open={modelStatus === "loading"} onClose={cancelLocalModel} title="Downloading FinPilot AI" subtitle="The model is being stored in this browser. You can cancel at any time.">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3 text-xs text-[var(--text-secondary)]">
+            <span>{modelStatusText}</span><span className="tabular-nums">{Math.round(modelProgress)}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-hover)]">
+            <div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: modelProgress + "%" }}/>
+          </div>
+          <Button variant="secondary" block onClick={cancelLocalModel}>Cancel download</Button>
+        </div>
+      </Modal>
       {learnedAliases.length > 0 ? <button type="button" onClick={clearLearnedAliases} className="w-fit text-xs font-medium text-[var(--primary)] hover:underline">Clear Pip's saved words ({learnedAliases.length})</button> : null}
     </Card>
     <Card className="space-y-4">
