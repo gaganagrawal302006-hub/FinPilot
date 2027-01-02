@@ -1036,8 +1036,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       }finally{
        setIsTranscribing(false);
        voiceProcessingRef.current=false;
-       if(voiceSessionActiveRef.current){startRecorder();startMonitoring();}
-       else releaseVoiceResources();
+       if(voiceSessionActiveRef.current&&stream.getAudioTracks().some(track=>track.readyState==="live")){startRecorder();startMonitoring();}
+       else{
+        if(voiceSessionActiveRef.current)setVoiceError("The microphone connection ended. Start voice chat again to continue.");
+        releaseVoiceResources();
+       }
       }
      };
      recorder.start(250);
