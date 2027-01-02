@@ -382,7 +382,7 @@ export function parseConversationalTransactionBatch(
   const text = normaliseText(input);
   if (!text || QUESTION_OR_INTENTION.test(text) || /[?؟]\s*$/.test(text)) return null;
 
-  const separator = /,\s+|;\s*|\s+(?:and|plus|aur|और|तथा)\s+/giu;
+  const separator = /,\s*(?:and\s+)?|;\s*|\s+(?:and|plus|aur|और|तथा)\s+/giu;
   const clauses: string[] = [];
   let cursor = 0;
   for (const match of text.matchAll(separator)) {
