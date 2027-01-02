@@ -56,7 +56,11 @@ export const manualExpenseSchema = z.object({
   note: z.string().trim().max(240, "Keep note under 240 characters.").optional(),
   loanRecipient: z.string().trim().min(2, "Enter who received the loan.").max(80).optional(),
   loanRepaymentExpectation: z.enum(["unknown", "expected", "not_expected"]).optional(),
-  loanExpectedRepaymentDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/, "Choose a valid expected repayment date.").optional().or(z.literal("")),
+  loanExpectedRepaymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid expected repayment date.").optional().or(z.literal("")),
+}).superRefine((value, context) => {
+  if (value.category === "Loans" && !value.loanRecipient?.trim()) {
+    context.addIssue({ code: "custom", path: ["loanRecipient"], message: "Enter who received the loan." });
+  }
 });
 
 export const incomeEntrySchema = z.object({
