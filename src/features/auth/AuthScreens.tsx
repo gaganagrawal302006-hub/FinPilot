@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Moon, Sun } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { supabase, supabaseConfigured } from "../../lib/supabase";
@@ -22,7 +22,8 @@ function GoogleMark() {
 function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; subtitle: string }) {
   const { preferences, toggleTheme, signIn, signUp, user } = useFinPilot();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const location = useLocation();
+  const [email, setEmail] = useState(() => (location.state as { email?: string } | null)?.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
