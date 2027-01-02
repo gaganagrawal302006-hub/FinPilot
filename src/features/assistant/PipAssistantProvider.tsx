@@ -8,7 +8,7 @@ import { buildPipSampleSnapshot } from "./pip-sample-data";
 import { parseRecentPipTopics } from "./recent-topics";
 import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
-import { detectPipLanguage, getLocalSpeechRecognitionLocale, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
+import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { formatVoiceTranscript } from "./speech-script";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
@@ -20,18 +20,6 @@ import { findPendingPersonOutflow, findShortfallMatch, getSavingsTargetMinor, is
 import { buildPurchasePlanReply, calculatePurchaseAffordability, detectFuturePurchaseIdea, parsePurchasePrice } from "./purchase-planner";
 import { supabase } from "../../lib/supabase";
 
-type BrowserSpeechRecognition = {
- lang:string; continuous:boolean; interimResults:boolean; maxAlternatives:number; processLocally?:boolean;
- onresult:((event:{resultIndex:number;results:ArrayLike<ArrayLike<{transcript:string;confidence?:number}> & {isFinal:boolean}>})=>void)|null;
- onerror:((event:{error:string})=>void)|null; onend:(()=>void)|null; start:()=>void; stop:()=>void; abort:()=>void;
-};
-type SpeechPackStatus = "available" | "downloadable" | "downloading" | "unavailable" | "unsupported" | "checking" | "error";
-type BrowserSpeechRecognitionConstructor = {
- new():BrowserSpeechRecognition;
- available?:(options:{langs:string[];processLocally:boolean})=>Promise<SpeechPackStatus>;
- install?:(options:{langs:string[];processLocally:boolean})=>Promise<boolean>;
-};
-type PipSpeechWindow = Window & {SpeechRecognition?:BrowserSpeechRecognitionConstructor;webkitSpeechRecognition?:BrowserSpeechRecognitionConstructor};
 type PendingUrgentCashNeed = {
  amountMinor: number | null;
  deadlineDays: number | null;
@@ -132,18 +120,17 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
  const pendingUrgentCashNeedRef=useRef<PendingUrgentCashNeed|null>(null);
  const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
- const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
+ const mediaRecorderRef=useRef<MediaRecorder|null>(null);
+ const mediaStreamRef=useRef<MediaStream|null>(null);
+ const recordedChunksRef=useRef<Blob[]>([]);
+ const recordingTimeoutRef=useRef<number|null>(null);
  const speechResolveRef=useRef<(()=>void)|null>(null);
- const [voiceLanguage,setVoiceLanguageState]=useState<PipLanguage>("en");
- const setVoiceLanguage=(language:PipLanguage)=>{
-  setVoiceLanguageState(language);
-  setLocalSpeechStatus("checking");
- };
- const [localSpeechStatus,setLocalSpeechStatus]=useState<SpeechPackStatus>("checking");
+ const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
+ const [isTranscribing,setIsTranscribing]=useState(false);
  const [isListening,setIsListening]=useState(false);
  const [isSpeaking,setIsSpeaking]=useState(false);
  const [voiceError,setVoiceError]=useState("");
- const [voiceDisclosure,setVoiceDisclosure]=useState("Pip uses browser-managed on-device speech packs when supported. FinPilot never uploads or stores microphone audio.");
+ const [voiceDisclosure,setVoiceDisclosure]=useState("Voice recordings are sent to Groq Whisper through FinPilot’s authenticated Supabase function. FinPilot does not save the audio file; Groq’s data-use terms apply.");
  const clearLearnedAliases=()=>{
   if(userId)clearPipMemory(userId);
   setMemoryRevision((revision)=>revision+1);
@@ -155,28 +142,19 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[]);
 
  useEffect(()=>{
-  const onVisibilityChange=()=>{if(document.hidden){recognitionRef.current?.abort();recognitionRef.current=null;setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();setIsSpeaking(false);}};
+  const stopRecorder=()=>{const recorder=mediaRecorderRef.current;if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch{/* already stopping */}}else{mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;}};
+  const onVisibilityChange=()=>{if(document.hidden){stopRecorder();setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();setIsSpeaking(false);}};
   document.addEventListener("visibilitychange",onVisibilityChange);
-  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);recognitionRef.current?.abort();recognitionRef.current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
+  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);stopRecorder();if(recordingTimeoutRef.current!==null)window.clearTimeout(recordingTimeoutRef.current);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
  },[]);
-
- useEffect(()=>{
-  const voiceWindow=window as PipSpeechWindow;
-  const Recognition=voiceWindow.SpeechRecognition??voiceWindow.webkitSpeechRecognition;
-  if(!Recognition||typeof Recognition.available!=="function")return undefined;
-  let active=true;
-  void Recognition.available({langs:[getLocalSpeechRecognitionLocale(voiceLanguage)],processLocally:true})
-   .then((status)=>{if(active)setLocalSpeechStatus(status);})
-   .catch(()=>{if(active)setLocalSpeechStatus("error");});
-  return ()=>{active=false;};
- },[voiceLanguage]);
 
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
  const ask=async(value:string,inputMode:PipInputMode="text")=>{
   const prompt=value.trim();if(!prompt||!snapshot||loading)return;
   setQuestionInputMode(inputMode);
   const version=++requestVersionRef.current;
-  const language=inputMode==="voice"?voiceLanguage:detectPipLanguage(prompt);
+  let language=detectPipLanguage(prompt);
+  if(inputMode==="voice"&&language==="en"&&voiceLanguage==="hi")language="hi";
   const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
   setMessages(previous=>[...previous,userMessage].slice(-7));
   setQuestion("");setVoiceError("");setLoading(true);
@@ -236,16 +214,17 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     try{
      const rawIntent=await callHostedMoneyCoach("interpret",prompt);
      modelIntent=validateModelIntent(rawIntent);
-     if(modelIntent)tool=modelIntent.tool as MoneyAgentTool;
+     if(modelIntent){tool=modelIntent.tool as MoneyAgentTool;if(modelIntent.language)language=modelIntent.language;}
     }catch{
      // The deterministic transaction parser remains the fallback when hosted AI is unavailable.
     }
    }
    if(version!==requestVersionRef.current)return;
+   const transactionPrompt=modelIntent?.normalizedText??prompt;
    const batch=!isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
-    ? parseConversationalTransactionBatch(prompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
+    ? parseConversationalTransactionBatch(transactionPrompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
     : null;
-   const parsed=isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const parsed=isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
    const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budh(?:a)?ar\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
     :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budh(?:a)?ar\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
@@ -924,74 +903,50 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   setIsSpeaking(false);
  },[]);
  const stopVoiceInput=useCallback(()=>{
-  recognitionRef.current?.stop();
-  recognitionRef.current=null;
-  setIsListening(false);
+  const recorder=mediaRecorderRef.current;
+  if(recorder&&recorder.state!=="inactive")recorder.stop();
+  else{mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;setIsListening(false);}
  },[]);
  const startVoiceInput=useCallback(()=>{
-  setVoiceError("");
-  setQuestionInputMode("voice");
-  const voiceWindow=window as PipSpeechWindow;
-  const Recognition=voiceWindow.SpeechRecognition??voiceWindow.webkitSpeechRecognition;
-  if(!Recognition||typeof Recognition.available!=="function"){
-   setVoiceError("Offline voice recognition is not supported in this browser. Use the latest Chrome or Edge, or type your message.");
-   return;
-  }
-  const locale=getLocalSpeechRecognitionLocale(voiceLanguage);
-  const options={langs:[locale],processLocally:true};
-  const startRecognition=()=>{
-   recognitionRef.current?.abort();
-   const recognition=new Recognition();
-   recognition.lang=locale;
-   recognition.continuous=false;
-   recognition.interimResults=true;
-   recognition.maxAlternatives=3;
-   recognition.processLocally=true;
-   setVoiceDisclosure("Using the browser's free on-device "+(voiceLanguage==="hi"?"Hindi":"English")+" speech pack. Audio stays on this device; no speech API is called.");
-   recognition.onresult=(event)=>{
-    let transcript="";
-    for(let index=0;index<event.results.length;index+=1){
-     const alternatives=Array.from(event.results[index]??[]);
-     const best=alternatives.sort((a,b)=>(b.confidence??0)-(a.confidence??0))[0];
-     transcript+=(best?.transcript??"")+" ";
-    }
-    const clean=transcript.trim();
-    if(clean){setQuestion(formatVoiceTranscript(clean,voiceLanguage));setQuestionInputMode("voice");}
-   };
-   recognition.onerror=(event)=>{
-    if(recognitionRef.current===recognition)recognitionRef.current=null;
-    setIsListening(false);
-    if(event.error==="not-allowed"||event.error==="service-not-allowed")setVoiceError("Allow microphone access and on-device speech recognition in your browser settings.");
-    else if(event.error==="language-not-supported")setVoiceError("The selected offline speech pack is not available. Switch language or use a supported browser.");
-    else if(event.error!=="no-speech"&&event.error!=="aborted")setVoiceError("Offline voice recognition could not finish. Try speaking closer to the microphone, switch language, or type your message.");
-   };
-   recognition.onend=()=>{
-    if(recognitionRef.current===recognition)recognitionRef.current=null;
-    setIsListening(false);
-   };
-   recognitionRef.current=recognition;
-   try{recognition.start();setIsListening(true);}
-   catch{recognitionRef.current=null;setVoiceError("The microphone could not start. Check browser permission and try again.");setIsListening(false);}
-  };
-  if(localSpeechStatus==="available"){startRecognition();return;}
-  if(localSpeechStatus==="downloadable"&&typeof Recognition.install==="function"){
-   setLocalSpeechStatus("downloading");
-   setVoiceDisclosure("Preparing the free browser-managed "+(voiceLanguage==="hi"?"Hindi":"English")+" offline speech pack. This is separate from Pip's optional AI model.");
-   void Recognition.install(options).then((installed)=>{
-    if(!installed){setLocalSpeechStatus("error");setVoiceError("The browser could not prepare this offline speech pack. Switch language or type to Pip.");return;}
-    setLocalSpeechStatus("available");startRecognition();
-   }).catch((cause)=>{
-    setLocalSpeechStatus("error");
-    setVoiceError(cause instanceof Error?cause.message:"The offline speech pack could not be prepared. Type your message or try another browser.");
-   });
-   return;
-  }
-  if(localSpeechStatus==="checking")setVoiceError("Checking for the free offline speech pack. Tap Speak to Pip again in a moment.");
-  else if(localSpeechStatus==="downloading")setVoiceError("The offline speech pack is still being prepared. Try again after it finishes.");
-  else setVoiceError("This browser does not provide on-device speech recognition for "+(voiceLanguage==="hi"?"Hindi":"English")+". FinPilot will not send audio to a remote speech service. You can type instead.");
- },[voiceLanguage,localSpeechStatus,setLocalSpeechStatus]);
+  setVoiceError("");setQuestionInputMode("voice");
+  if(!user||!isPersonal){setVoiceError("Sign in to use hosted voice transcription. You can still type in the sample workspace.");return;}
+  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setVoiceError("This browser does not support microphone recording. Use the latest Chrome or Edge, or type your message.");return;}
+  void (async()=>{
+   try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    const mimeTypes=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].filter(type=>MediaRecorder.isTypeSupported(type));
+    const recorder=new MediaRecorder(stream,mimeTypes.length?{mimeType:mimeTypes[0]}:undefined);
+    mediaStreamRef.current=stream;recordedChunksRef.current=[];
+    recorder.ondataavailable=event=>{if(event.data.size>0)recordedChunksRef.current.push(event.data);};
+    recorder.onerror=()=>{setVoiceError("Microphone recording failed. Check permission and try again.");setIsListening(false);stream.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;mediaRecorderRef.current=null;};
+    recorder.onstop=async()=>{
+     mediaRecorderRef.current=null;setIsListening(false);
+     if(recordingTimeoutRef.current!==null){window.clearTimeout(recordingTimeoutRef.current);recordingTimeoutRef.current=null;}
+     const blob=new Blob(recordedChunksRef.current,{type:recorder.mimeType||"audio/webm"});recordedChunksRef.current=[];
+     stream.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;
+     if(!blob.size){setVoiceError("No speech was recorded. Please try again.");return;}
+     if(blob.size>10_000_000){setVoiceError("Recording exceeds 10 MB. Record a shorter message.");return;}
+     setIsTranscribing(true);
+     setVoiceDisclosure("Transcribing with Groq Whisper. Audio is sent through FinPilot’s authenticated Supabase function; FinPilot does not save the recording file.");
+     try{
+      const extension=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";
+      const form=new FormData();form.append("file",new File([blob],"pip-voice."+extension,{type:blob.type||"audio/webm"}));
+      const {data,error}=await supabase.functions.invoke("money-coach",{body:form});
+      if(error)throw new Error(error.message||"Groq Whisper could not transcribe this recording.");
+      const transcript=data&&typeof data==="object"?(data as {transcript?:unknown}).transcript:null;
+      if(typeof transcript!=="string"||!transcript.trim())throw new Error("Whisper returned no text. Please try again or type to Pip.");
+      setQuestion(formatVoiceTranscript(transcript.trim(),detectPipLanguage(transcript)));setQuestionInputMode("voice");setVoiceError("");
+     }catch(cause){setVoiceError(cause instanceof Error?cause.message:"Voice transcription failed. You can type instead.");}
+     finally{setIsTranscribing(false);}
+    };
+    mediaRecorderRef.current=recorder;recorder.start(500);setIsListening(true);
+    setVoiceDisclosure("Recording on this device. When you stop, audio is sent to Groq Whisper through the authenticated Supabase function. FinPilot does not save the recording file.");
+    recordingTimeoutRef.current=window.setTimeout(()=>{if(recorder.state==="recording"){setVoiceError("Recording stopped at 90 seconds. Transcribing now.");recorder.stop();}},90_000);
+   }catch(cause){mediaStreamRef.current?.getTracks().forEach(track=>track.stop());mediaStreamRef.current=null;setIsListening(false);setVoiceError(cause instanceof Error?cause.message:"Microphone access unavailable. Check browser permissions.");}
+  })();
+ },[user,isPersonal]);
 
  const personalLink=isPersonal?"/app/insights":"/login";
  const modeLabel=!authReady?"Getting Pip ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
- return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
+ return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isTranscribing,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
 }
