@@ -337,7 +337,185 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
     :/\b(?:purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid)\b|(?:खरीद|पेमेंट|भुगतान)/i.test(prompt)?"purchase or payment"
     :null;
-   if(financeActionResult.kind==="cancelled"){
+   const finishUrgentPlan=(need:PendingUrgentCashNeed)=>{
+    if(need.amountMinor===null||need.amountMinor<=0){
+     pendingUrgentCashNeedRef.current=null;
+     answer=language==="hi"?"कितनी राशि चाहिए? रुपये में बताएं, जैसे ₹5,000।":"How much do you need? Tell me the amount, for example ₹5,000.";
+     source="Urgent cash details";
+     return;
+    }
+    const plan=calculateUrgentCashPlan(
+     need.amountMinor,transactions,commitments,budgets,goals,financialProfile,getTodayIsoDate(),need.deadlineDays,
+    );
+    answer=buildUrgentCashPlanReply(plan,language);
+    source="Urgent cash planning";
+    const goal=plan.goalOptions[0];
+    if(goal){
+     pendingUrgentCashNeedRef.current={
+      ...need,stage:"goal_review",transfer:null,goalName:goal.name,goalSavedMinor:goal.savedMinor,
+      monthlyPotentialMinor:plan.monthlySavingsPotentialMinor,
+      monthsAtSuggestedSavingsRate:plan.monthsAtSuggestedSavingsRate,
+     };
+     answer+="\\n\\n"+(language==="hi"
+      ?"आपके "+goal.name+" लक्ष्य में "+formatMoney(goal.savedMinor)+" सेव दर्ज हैं। क्या आप इस लक्ष्य को कुछ समय के लिए पीछे करके इसमें से कुछ रकम उपयोग करने का विकल्प देखना चाहेंगे, या इसे सुरक्षित रखना है? यह रकम आपके बैंक बैलेंस में उपलब्ध होने की पुष्टि नहीं है।"
+      :"Your "+goal.name+" goal has "+formatMoney(goal.savedMinor)+" marked as saved. Should we explore temporarily reallocating some of it and delaying that goal, or protect it? This tracker amount does not prove the money is currently accessible in your bank account.");
+    }else{
+     pendingUrgentCashNeedRef.current=null;
+    }
+    triggerMascotAction("reviewing");
+   };
+
+   if(isUrgentCashFlow){
+    const cancelUrgent=/^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim());
+    if(!user||!isPersonal){
+     pendingUrgentCashNeedRef.current=null;
+     answer=language==="hi"?"आपकी निजी आय, खर्च, बिल और बचत लक्ष्यों के आधार पर आपातकालीन रकम की योजना बनाने के लिए पहले साइन इन करें।":"Sign in first so I can use your private transactions, upcoming bills and savings goals to plan this cash need.";
+     source="Sign-in required";
+    }else if(cancelUrgent){
+     pendingUrgentCashNeedRef.current=null;
+     answer=language==="hi"?"ठीक है, ₹ वाली आपातकालीन रकम की योजना रोक दी। कोई रिकॉर्ड नहीं बदला।":"Okay, I've stopped this urgent cash plan. No financial records were changed.";
+     source="Urgent cash planning cancelled";
+    }else if(urgentNeedIntent){
+     if(urgentNeedIntent.amountMinor===null){
+      pendingUrgentCashNeedRef.current=null;
+      answer=language==="hi"?"कितने रुपये चाहिए और कब तक? उदाहरण: आज ₹5,000 चाहिए।":"How much do you need, and by when? For example: ₹5,000 by today.";
+      source="Urgent cash details";
+     }else{
+      const need:PendingUrgentCashNeed={
+       amountMinor:urgentNeedIntent.amountMinor,deadlineDays:urgentNeedIntent.deadlineDays,stage:"deadline",transfer:null,
+      };
+      const recentOutflow=findPendingPersonOutflow(transactions,getTodayIsoDate());
+      if(recentOutflow){
+       need.stage="classify_transfer";
+       need.transfer=recentOutflow.transaction;
+       const dateLabel=new Date(recentOutflow.transaction.date+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+       answer=language==="hi"
+        ?"समझ गया — आपको "+formatMoney(need.amountMinor)+" की जरूरत है। मुझे "+dateLabel+" को "+(recentOutflow.counterparty?recentOutflow.counterparty+" को ":"")+"भेजे गए "+formatMoney(recentOutflow.transaction.amountMinor)+" का रिकॉर्ड मिला। क्या यह उन्हें दिया हुआ उधार था, कोई खरीदारी/पेमेंट, गिफ्ट या आपके अपने खातों के बीच ट्रांसफर? अभी मैं इसे वापस मिलने वाली रकम नहीं मान रहा।"
+        :"I understand this is urgent. I found a "+formatMoney(recentOutflow.transaction.amountMinor)+" outgoing payment "+(recentOutflow.counterparty?"to "+recentOutflow.counterparty+" ":"")+"dated "+dateLabel+" in your records. Was this money you lent them, a purchase/payment, a gift, or a transfer between your own accounts? I won't count it as recoverable cash until you confirm.";
+       source="Urgent cash · transaction clarification";
+       pendingUrgentCashNeedRef.current=need;
+       triggerMascotAction("reviewing");
+      }else if(need.deadlineDays===null){
+       need.stage="deadline";
+       pendingUrgentCashNeedRef.current=need;
+       answer=language==="hi"
+        ?"आपको "+formatMoney(need.amountMinor)+" किस समय तक चाहिए — आज, कल या अगले 7 दिनों में?"
+        :"When do you need "+formatMoney(need.amountMinor)+" — today, tomorrow, or within the next 7 days?";
+       source="Urgent cash · deadline details";
+      }else{
+       finishUrgentPlan(need);
+      }
+     }
+    }else if(pendingUrgent?.stage==="classify_transfer"&&pendingUrgent.transfer){
+     const purpose=classifyPersonTransferPurpose(prompt);
+     const transfer=pendingUrgent.transfer;
+     const recipient=transfer.description||transfer.merchant||"that person";
+     if(purpose==="ambiguous"||purpose==="unknown"){
+      answer=language==="hi"
+       ?"मैं गलत दिशा मानकर रिकॉर्ड नहीं बदलना चाहता। क्या आपने "+recipient+" को उधार दिया था (वह आपको लौटाएगा), या आपने उनसे उधार लिया था (आपको लौटाना है)?"
+       :"I don't want to guess the direction. Did you lend money to "+recipient+" (they owe you), or did you borrow from them (you owe them)?";
+      pendingUrgent.stage="loan_direction";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · loan clarification";
+     }else if(purpose==="loan_received"){
+      answer=language==="hi"
+       ?"यह सेव रिकॉर्ड आपके खाते से "+recipient+" को पैसा भेजा गया दिखाता है, जबकि 'उधार लिया' का मतलब पैसा आपके पास आना होता है। क्या ₹"+(transfer.amountMinor/100).toLocaleString("en-IN")+" आपके खाते से बाहर गए थे या "+recipient+" ने आपको भेजे थे?"
+       :"The saved entry shows money leaving your account to "+recipient+", but 'I borrowed' normally means money came to you. Did ₹"+(transfer.amountMinor/100).toLocaleString("en-IN")+" leave your account, or did "+recipient+" send it to you?";
+      pendingUrgent.stage="verify_direction";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · verify payment direction";
+     }else{
+      const purposeText=purpose==="loan_given"?"loan given":purpose==="purchase"?"purchase or payment":purpose==="gift"?"gift":"own-account transfer";
+      const updatedNote=[transfer.note,"User confirmed transaction purpose: "+purposeText+"."].filter(Boolean).join("\\n");
+      try{
+       await updateTransaction(transfer.id,{note:updatedNote});
+       pendingUrgent.transfer={...transfer,note:updatedNote};
+       if(purpose==="loan_given"){
+        pendingUrgent.stage="repayment";
+        pendingUrgentCashNeedRef.current=pendingUrgent;
+        answer=language==="hi"
+         ?recipient+" को दिया गया "+formatMoney(transfer.amountMinor)+" उधार के रूप में नोट कर लिया है। क्या "+recipient+" ने आपकी जरूरत की तारीख से पहले यह रकम लौटाने का पक्का वादा किया है? जब तक पैसा आपके खाते में नहीं आता, मैं इसे उपलब्ध कैश में नहीं जोड़ूँगा।"
+         :"I've marked the "+formatMoney(transfer.amountMinor)+" to "+recipient+" as a loan you gave. Has "+recipient+" clearly agreed to repay it before you need the money? I won't count it as available cash until it actually reaches your account.";
+        source="Urgent cash · repayment follow-up";
+       }else if(pendingUrgent.deadlineDays===null){
+        pendingUrgent.stage="deadline";
+        pendingUrgentCashNeedRef.current=pendingUrgent;
+        answer=language==="hi"
+         ?"समझ गया। अब बताएं, आपको "+formatMoney(pendingUrgent.amountMinor)+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?"
+         :"Got it. When do you need "+formatMoney(pendingUrgent.amountMinor)+" — today, tomorrow, or within the next 7 days?";
+        source="Urgent cash · deadline details";
+       }else{
+        finishUrgentPlan(pendingUrgent);
+       }
+      }catch(cause){
+       answer=language==="hi"?"मैं इस भुगतान का उद्देश्य सेव नहीं कर पाया, इसलिए इसे नहीं बदला। "+(cause instanceof Error?cause.message:"कृपया दोबारा कोशिश करें।"):"I couldn't save that clarification, so I left the transaction unchanged. "+(cause instanceof Error?cause.message:"Please try again.");
+       source="Urgent cash · transaction update failed";
+       pendingUrgentCashNeedRef.current=pendingUrgent;
+      }
+     }
+    }else if(pendingUrgent?.stage==="loan_direction"&&pendingUrgent.transfer){
+     if(/\\b(?:i lent|i gave|i sent|maine diya|maine bheja|usko diya|unko diya)\\b|(?:मैंने दिया|मैंने भेजा)/i.test(prompt)){
+      pendingUrgent.stage="classify_transfer";
+      answer=language==="hi"?"ठीक है, पैसा आपकी तरफ से गया था। क्या यह उधार था जो वापस मिलेगा, या खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Okay, the money went out from you. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
+     }else{
+      pendingUrgent.stage="verify_direction";
+      answer=language==="hi"?"एक बार पुष्टि करें: क्या यह रकम आपके खाते से बाहर गई थी या आपके खाते में आई थी?":"Please confirm one thing: did this amount leave your account or arrive in your account?";
+     }
+     pendingUrgentCashNeedRef.current=pendingUrgent;
+     source="Urgent cash · loan direction";
+    }else if(pendingUrgent?.stage==="verify_direction"&&pendingUrgent.transfer){
+     if(/^(?:yes|haan|हाँ|हां|it left|left|sent|debit|outgoing)\\b/i.test(prompt.trim())){
+      pendingUrgent.stage="classify_transfer";
+      answer=language==="hi"?"ठीक है, रिकॉर्ड में पैसा बाहर गया था। क्या यह उधार था जो वापस मिलेगा, खरीदारी/पेमेंट, गिफ्ट या अपना ट्रांसफर?":"Understood — the money went out, matching the saved record. Was it a loan you expect back, a purchase/payment, a gift, or your own-account transfer?";
+     }else{
+      answer=language==="hi"?"यह रिकॉर्ड आउटगोइंग भुगतान के रूप में सेव है, लेकिन आप कह रहे हैं कि पैसा आपको मिला। मैंने राशि या तारीख नहीं बदली। पहले अपने बैंक स्टेटमेंट में दिशा जाँचें; फिर हम रिकॉर्ड सही कर सकते हैं।":"This record is saved as an outgoing payment, but you are saying the money came to you. I haven't changed its amount or date. Please verify the direction against your bank statement before we correct the entry.";
+      pendingUrgentCashNeedRef.current=null;
+     }
+     source="Urgent cash · verify transaction";
+    }else if(pendingUrgent?.stage==="repayment"){
+     const promised=/\\b(?:yes|haan|हाँ|हां|promised|will return|confirmed|tomorrow|today|before)\\b|(?:वादा|लौटा|वापस करेगा|कल|आज)/i.test(prompt);
+     answer=language==="hi"
+      ?(promised?"ठीक है, संभावित वापसी नोट कर ली। फिर भी ₹"+(pendingUrgent.transfer?.amountMinor??0)/100+" को तब तक उपलब्ध न मानें जब तक वह वास्तव में खाते में न आ जाए।":"ठीक है, मैं उस उधार की वापसी को पक्का नहीं मानूँगा।")
+      :(promised?"Thanks. Treat that as a possible repayment, not cash you already have. We should count it only after it reaches your account.":"Understood. I won't rely on that repayment in the urgent cash plan.");
+     if(pendingUrgent.deadlineDays===null){
+      pendingUrgent.stage="deadline";
+      answer+="\\n\\n"+(language==="hi"?"अब बताएं, आपको "+formatMoney(pendingUrgent.amountMinor)+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?":"Now, when do you need "+formatMoney(pendingUrgent.amountMinor)+" — today, tomorrow, or within the next 7 days?");
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · deadline details";
+     }else{
+      finishUrgentPlan(pendingUrgent);
+     }
+    }else if(pendingUrgent?.stage==="deadline"){
+     const deadline=detectUrgentCashDeadline(prompt);
+     if(deadline.days===null){
+      answer=language==="hi"?"समय बताएं: आज, कल या कितने दिनों के भीतर?":"Please give me a timeframe such as today, tomorrow, or within 3 days.";
+      source="Urgent cash · deadline details";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+     }else{
+      pendingUrgent.deadlineDays=deadline.days;
+      finishUrgentPlan(pendingUrgent);
+     }
+    }else if(pendingUrgent?.stage==="goal_review"){
+     const yes=/^(?:yes|haan|हाँ|हां|use it|use the goal|reallocate|delay it)\\b/i.test(prompt.trim());
+     const goalName=pendingUrgent.goalName??"that savings goal";
+     const saved=pendingUrgent.goalSavedMinor??0;
+     if(yes){
+      answer=language==="hi"
+       ?"आपके "+goalName+" लक्ष्य में "+formatMoney(saved)+" सेव दर्ज हैं। यह रकम तभी इस्तेमाल करें जब सच में बैंक/UPI में उपलब्ध हो। इससे लक्ष्य की तारीख आगे जा सकती है। मैं पैसा ट्रांसफर नहीं कर सकता और अभी कोई रिकॉर्ड नहीं बदला है।"
+       :"Your "+goalName+" tracker shows "+formatMoney(saved)+" saved. Consider using it only if the money is actually available in your bank/UPI account; doing so may delay that goal. FinPilot cannot move the funds, and I haven't changed any records.";
+     }else{
+      answer=language==="hi"
+       ?"ठीक है, "+goalName+" लक्ष्य को सुरक्षित रखते हैं। आपके हाल के लचीले खर्चों से लगभग "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" प्रति माह बचाने का विकल्प था"+(pendingUrgent.monthsAtSuggestedSavingsRate!==null&&pendingUrgent.monthsAtSuggestedSavingsRate!==undefined?" और अनुमानित समय लगभग "+pendingUrgent.monthsAtSuggestedSavingsRate+" महीने है।":"।")+" यह आज की जरूरत का तुरंत समाधान नहीं है।"
+       :"Okay, let's protect the "+goalName+" goal. Your recent flexible-spending pattern suggested about "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" per month in possible reductions"+(pendingUrgent.monthsAtSuggestedSavingsRate!==null&&pendingUrgent.monthsAtSuggestedSavingsRate!==undefined+", with an estimated build-up time of about "+pendingUrgent.monthsAtSuggestedSavingsRate+" months.":".")+" That is not instant emergency cash.";
+     }
+     pendingUrgentCashNeedRef.current=null;
+     source="Urgent cash · goal decision";
+    }else{
+     pendingUrgentCashNeedRef.current=null;
+     answer=language==="hi"?"मैं इस जवाब को स्पष्ट नहीं समझ पाया। चाहें तो रकम और समय फिर से बताएं।":"I couldn't match that reply to the pending cash question. You can restate the amount and deadline, or start a new question.";
+     source="Urgent cash · follow-up";
+    }
+   }else if(financeActionResult.kind==="cancelled"){
     pendingFinanceActionRef.current=null;
     answer=language==="hi"?"ठीक है, वित्तीय बदलाव रद्द कर दिया गया। कोई रिकॉर्ड नहीं बदला।":"Okay, I cancelled that finance change. No records were changed.";
     source="Finance action cancelled";
