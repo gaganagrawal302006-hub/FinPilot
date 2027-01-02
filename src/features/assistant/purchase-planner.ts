@@ -102,14 +102,24 @@ function scheduledCommitments(
 ): CashFlowEvent[] {
   const events: CashFlowEvent[] = [];
   for (const item of commitments.filter((x) => x.status === "active" && x.expectedAmountMinor > 0)) {
-    let due = item.nextDueDate; if (day(due) === null) continue;
-    for (let i = 0; due < today && i < 36; i++) {
-      if (item.frequency === "custom") break;
-      due = nextCommitmentDate(due, item.frequency);
+    let due = item.nextDueDate;
+    if (day(due) === null) continue;
+    if (due < today) {
+      const originalDue = due;
+      const alreadyPaid = transactions.some((tx) => paidMatch(tx, item, originalDue));
+      if (!alreadyPaid) {
+        events.push({ date: today, kind: "commitment", name: item.name + " (possibly overdue)", amountMinor: item.expectedAmountMinor, confidence: "known" });
+      }
+      let guard = 0;
+      while (due <= today && item.frequency !== "custom" && guard++ < 36) {
+        due = nextCommitmentDate(due, item.frequency);
+      }
+      if (item.frequency === "custom") continue;
     }
-    if (due < today) due = today; // stale dates are treated as due, not assumed paid
     for (let i = 0; due <= horizon && i < 12; i++) {
-      if (!transactions.some((tx) => paidMatch(tx, item, due))) events.push({ date: due, kind: "commitment", name: item.name, amountMinor: item.expectedAmountMinor, confidence: "known" });
+      if (!transactions.some((tx) => paidMatch(tx, item, due))) {
+        events.push({ date: due, kind: "commitment", name: item.name, amountMinor: item.expectedAmountMinor, confidence: "known" });
+      }
       if (item.frequency === "custom") break;
       due = nextCommitmentDate(due, item.frequency);
     }
@@ -164,6 +174,15 @@ function savingsData(transactions: readonly Transaction[], budgets: readonly Bud
   return { opportunities, monthly: opportunities.reduce((sum, x) => sum + x.possibleMonthlySavingMinor, 0), budgetWarnings,
     matchingGoal: goal ? { name: goal.name, savedMinor: goal.currentMinor, remainingMinor: Math.max(0, goal.targetMinor - goal.currentMinor) } : null };
 }
+export function calculateSavingsOpportunities(
+  transactions: readonly Transaction[],
+  budgets: readonly Budget[],
+  monthKey: string,
+): { opportunities: SavingsOpportunity[]; monthlyPotentialMinor: number; budgetWarnings: Array<{ category: string; overByMinor: number }> } {
+  const summary = savingsData(transactions, budgets, [], monthKey);
+  return { opportunities: summary.opportunities, monthlyPotentialMinor: summary.monthly, budgetWarnings: summary.budgetWarnings };
+}
+
 function simulate(balance: number, price: number, buyDate: string, today: string, horizon: string, reserve: number, daily: number | null, events: CashFlowEvent[], payday: string | null) {
   let current = balance, minimum = Number.POSITIVE_INFINITY, firstBelow: string | null = null, paydayBalance: number | null = null;
   for (let t = day(today)!; t <= day(horizon)!; t += DAY) {
