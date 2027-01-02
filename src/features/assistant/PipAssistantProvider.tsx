@@ -13,6 +13,7 @@ import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 import { getPipSpeechDelivery } from "./speech-emotion";
 import { findShortfallMatch, isShortfallQuestion } from "./historical-shortfall";
+import { buildPurchasePlanReply, calculatePurchaseAffordability, detectFuturePurchaseIdea, parsePurchasePrice } from "./purchase-planner";
 
 type BrowserSpeechRecognition = {
  lang:string; continuous:boolean; interimResults:boolean; maxAlternatives:number; processLocally?:boolean;
@@ -71,7 +72,7 @@ function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
 }
 
 export function PipAssistantProvider({children}:{children:ReactNode}) {
- const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,updateTransaction,setActiveMonth}=useFinPilot();
+ const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,updateTransaction,setActiveMonth,financialProfile}=useFinPilot();
  const sample=useMemo(()=>buildPipSampleSnapshot(activeMonth),[activeMonth]);
  const snapshot=useMemo(()=>{
   if(!authReady)return null;
@@ -101,6 +102,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
  const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
+ const pendingPurchaseRef=useRef<{item:string;amountMinor:number}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
  const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
  const [localSpeechAvailable,setLocalSpeechAvailable]=useState(false);
@@ -169,9 +171,14 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   let source="Verified local calculation";
   let tool=selectMoneyAgentTool(prompt);
   try{
+   const purchaseIdea=detectFuturePurchaseIdea(prompt);
+   const pendingPurchase=pendingPurchaseRef.current;
+   const purchasePriceReply=pendingPurchase ? parsePurchasePrice(prompt) : null;
+   const purchaseRecheck=Boolean(pendingPurchase && /\b(check|again|now|safe|updated|update|reassess)\b|फिर से|अब बताओ|अब देखो/i.test(prompt));
+   const isPurchaseFlow=Boolean(purchaseIdea || pendingPurchase && (purchasePriceReply !== null || purchaseRecheck || /\b(cancel|nevermind|never mind)\b|रद्द/i.test(prompt)));
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
    const isShortfall=isPersonal && isShortfallQuestion(prompt);
-   if(modelStatus==="ready" && !isShortfall){
+   if(modelStatus==="ready" && !isShortfall && !isPurchaseFlow){
     try{
      const rawIntent=await askLocalModel(prompt,"interpret");
      modelIntent=validateModelIntent(rawIntent);
@@ -183,13 +190,33 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const parsed=isShortfall?{kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const parsed=isShortfall || isPurchaseFlow ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|udhaar|udhar|purchase|bought|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\b|(?:उधार|उधार दिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
    const purposeLabel=/\b(?:loan|lent|udhaar|udhar)\b|उधार/i.test(prompt)?"loan given"
     :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
     :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
     :purposeConfirmation?"purchase or payment":null;
-   if(pendingShortfallRef.current && purposeConfirmation && purposeLabel){
+   if(isPurchaseFlow){
+    const cancelPurchase=/^(?:cancel|nevermind|never mind|stop|रद्द|रद्द करो)$/i.test(prompt.trim());
+    if(cancelPurchase){
+     pendingPurchaseRef.current=null;
+     answer=language==="hi"?"ठीक है, खरीद की जाँच रद्द कर दी। कोई खर्च सेव नहीं हुआ।":"Okay, I cancelled the purchase check. No expense was saved.";
+     source="Purchase planning";
+    }else{
+     const price=purchaseIdea?.amountMinor ?? purchasePriceReply ?? pendingPurchase?.amountMinor ?? null;
+     const item=purchaseIdea?.item && purchaseIdea.item!=="this purchase" ? purchaseIdea.item : pendingPurchase?.item ?? "this purchase";
+     if(price===null){
+      pendingPurchaseRef.current={item,amountMinor:0};
+      answer=language==="hi"?item+" की अनुमानित कीमत कितनी है? ₹ में बताएं, जैसे 50,000 या 50k।":"What price are you expecting for "+item+"? Tell me the amount in rupees, for example ₹50,000 or 50k.";
+      source="Purchase details";
+     }else{
+      const plan=calculatePurchaseAffordability(item,price,transactions,commitments,budgets,goals,financialProfile,getTodayIsoDate());
+      answer=buildPurchasePlanReply(plan,language);
+      source="Purchase affordability plan";
+      pendingPurchaseRef.current=plan.status==="needs_balance" || plan.status==="stale_balance" ? {item,amountMinor:price} : null;
+     }
+    }
+   }else if(pendingShortfallRef.current && purposeConfirmation && purposeLabel){
     const matched=pendingShortfallRef.current;
     const recipient=matched.description || matched.merchant || "the recipient";
     const updatedNote=[matched.note,"User confirmed transaction purpose: "+purposeLabel+"."].filter(Boolean).join("\n");
@@ -288,9 +315,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"||source==="Sign-in required"?"Pip · Transaction assistant":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Pip · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Saved to your private account"||source==="Save failed"||source==="Sign-in required"?"Pip · Transaction assistant":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
-   const finalMascotAction=source==="Saved to your private account"
+   const finalMascotAction=source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account"
     ? "celebrating"
     : source==="Save failed" ? "reviewing"
     : source==="Transaction details"||source==="Sign-in required" ? "thinking"
