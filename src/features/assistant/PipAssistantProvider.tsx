@@ -64,7 +64,7 @@ const FOLLOW_UPS:Partial<Record<MoneyAgentTool,MoneyAgentTool[]>>={
  spending_forecast:["bill_tracker","budget_monitor","savings_planner"]
 };
 const PROMPT_BY_TOOL=new Map(SUGGESTIONS.map(item=>[item.tool,item.text]));
-const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Pip! Ask in English, हिन्दी or Hinglish. You can say “Maine chai par 50 rs kharch kiye”, “46 rs gajar li”, or simply “20 rs diye” — I’ll ask what’s missing before saving. Typed messages get text replies; voice messages get spoken replies."};
+const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Piggy! Ask in English, हिन्दी or Hinglish. You can say “Maine chai par 50 rs kharch kiye”, “46 rs gajar li”, or simply “20 rs diye” — I’ll ask what’s missing before saving. Typed messages get text replies; voice messages get spoken replies."};
 const HINDI_PURPOSE_LABELS:Record<string,string>={
  "tea":"चाय","coffee":"कॉफी","carrots":"गाजर","vegetables":"सब्ज़ी","fruit":"फल","car purchase":"कार की खरीद",
  "milk":"दूध","auto":"ऑटो","groceries":"किराना","samosa":"समोसा","snacks":"नाश्ता"
@@ -81,10 +81,10 @@ function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
 
 async function callHostedMoneyCoach(mode:"interpret"|"answer",prompt:string):Promise<string>{
  const {data,error}=await supabase.functions.invoke("money-coach",{body:{mode,prompt}});
- if(error)throw new Error(error.message||"Hosted Pip AI is unavailable.");
- if(!data||typeof data!=="object")throw new Error("Hosted Pip AI returned an invalid response.");
+ if(error)throw new Error(error.message||"Hosted Piggy AI is unavailable.");
+ if(!data||typeof data!=="object")throw new Error("Piggy returned an invalid response.");
  const field=mode==="interpret"?(data as {result?:unknown}).result:(data as {answer?:unknown}).answer;
- if(typeof field!=="string"||!field.trim())throw new Error("Hosted Pip AI returned an empty response.");
+ if(typeof field!=="string"||!field.trim())throw new Error("Piggy returned an empty response.");
  return field.trim();
 }
 function couldBeCompletedTransaction(message:string):boolean{
@@ -861,7 +861,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source.startsWith("Urgent cash")?"Pip · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Pip · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Pip · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Pip · Finance assistant":source==="Sign-in required"?"Pip · Account required":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
    const finalMascotAction=source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account" ? "counting" : source==="Finance action saved"
     ? "celebrating"
@@ -1076,7 +1076,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      };
      recorder.start(250);
      recordingTimeoutRef.current=window.setTimeout(()=>{
-      if(recorder.state==="recording"){setVoiceError("This spoken turn reached 90 seconds and is being sent to Pip.");recorder.stop();}
+      if(recorder.state==="recording"){setVoiceError("This spoken turn reached 90 seconds and is being sent to Piggy.");recorder.stop();}
      },90_000);
     };
     startRecorder();startMonitoring();
@@ -1092,6 +1092,6 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[user,isPersonal,releaseVoiceResources]);
 
  const personalLink=isPersonal?"/app/insights":"/login";
- const modeLabel=!authReady?"Getting Pip ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
+ const modeLabel=!authReady?"Getting Piggy ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
  return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isTranscribing,isSpeaking,voiceTranscript,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
 }
