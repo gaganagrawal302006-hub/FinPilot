@@ -27,6 +27,14 @@ describe("Pip urgent cash need detection", () => {
     assert.equal(detectUrgentCashNeed("I need to save 5k for my laptop"), null);
   });
 
+  it("recognises an urgent Roman Hindi/Hinglish cash request", () => {
+    assert.deepEqual(detectUrgentCashNeed("Mujhe 5k urgently chahiye"), {
+      amountMinor: 500000,
+      deadlineDays: null,
+      deadlineLabel: null,
+    });
+  });
+
   it("asks for an amount when the user expresses an urgent need without one", () => {
     assert.deepEqual(detectUrgentCashNeed("I need money urgently"), {
       amountMinor: null,
@@ -40,6 +48,8 @@ describe("Pip person-to-person transfer clarification", () => {
   it("distinguishes a loan given from a loan received", () => {
     assert.equal(classifyPersonTransferPurpose("I lent 2000 to Vishal"), "loan_given");
     assert.equal(classifyPersonTransferPurpose("I borrowed 2000 from Vishal"), "loan_received");
+    assert.equal(classifyPersonTransferPurpose("Maine udhar diya tha"), "loan_given");
+    assert.equal(classifyPersonTransferPurpose("Maine udhar lia tha"), "loan_received");
   });
 
   it("recognises a purchase but does not force an ambiguous loan direction", () => {
@@ -47,6 +57,7 @@ describe("Pip person-to-person transfer clarification", () => {
     assert.equal(classifyPersonTransferPurpose("Udhar liya tha"), "loan_received");
     assert.equal(classifyPersonTransferPurpose("Kuch kharida tha ya udhar liya tha"), "ambiguous");
     assert.equal(classifyPersonTransferPurpose("Udhar"), "ambiguous");
+    assert.equal(classifyPersonTransferPurpose("Kuch kharida tha ki udhar lia h"), "ambiguous");
   });
 
   it("recognises gifts and own-account transfers", () => {
