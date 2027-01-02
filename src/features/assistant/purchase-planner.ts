@@ -93,7 +93,7 @@ function salaryEvents(
   const events: CashFlowEvent[] = [];
   for (let offset = 0; offset < 3; offset++) {
     const due = monthlyDate(current.getUTCFullYear(), current.getUTCMonth() + offset, payDay);
-    if (due > today && due <= horizon) events.push({ date: due, kind: "salary", name: "Expected salary", amountMinor: amount, confidence: profile.salaryPaydayDay ? "known" : "estimated" });
+    if (due > today && due <= horizon) events.push({ date: due, kind: "salary", name: "Expected salary", amountMinor: amount, confidence: "estimated" });
   }
   return { events, date: events[0]?.date ?? null, amount, source: profile.salaryPaydayDay ? "profile" : events.length ? "history" : "unknown" };
 }
@@ -217,6 +217,7 @@ export function calculatePurchaseAffordability(
   const warnings = [
     daily === null ? "There is not enough recent spending history to estimate day-to-day spending before payday." : "Day-to-day spending is estimated from recent complete months and is not a fixed bill.",
     salary.source === "history" ? "The next payday and salary amount are inferred from repeated salary entries, not confirmed by an employer." : "",
+    salary.source === "profile" ? "The payday and expected salary amount come from your planning settings and may change." : "",
     salary.source === "unknown" ? "No reliable monthly salary date and amount are available, so no future salary is counted." : "",
     recurring.length ? "Possible recurring payments are estimates and are shown separately from confirmed bills." : "",
   ].filter(Boolean);
@@ -251,7 +252,7 @@ export function detectFuturePurchaseIdea(text: string): { item: string; amountMi
   if (!intent.test(text) && !hinglish.test(text)) return null;
   const amountMinor = parsePurchasePrice(text);
   const item = text.replace(intent, " ")
-    .replace(/\b(?:for|at|around|about|price|costing|costs?|worth|rs\.?|inr|rupees?|ka|ki|ke|lene|lena|kharidne|kharidna|soch|raha|rahi|rahe|rha|hu|hoon|hun|hai|hain|main|mein|mai|i|am|a|the|buying|buy|get|thinking|about)\b/gi, " ")
+    .replace(/[₹]/g, " ").replace(/\b(?:for|at|around|about|price|costing|costs?|worth|rs\.?|inr|rupees?|ka|ki|ke|lene|lena|kharidne|kharidna|soch|raha|rahi|rahe|rha|hu|hoon|hun|hai|hain|main|mein|mai|i|am|a|the|buying|buy|get|thinking|about)\b/gi, " ")
     .replace(/[\d,]+(?:\.\d+)?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?/gi, " ").replace(/\s+/g, " ")
     .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "").trim();
   return { item: item.slice(0, 60) || "this purchase", amountMinor };
@@ -276,6 +277,12 @@ export function buildPurchasePlanReply(plan: PurchaseAffordabilityPlan, language
   else lines.push(language === "hi"
     ? `अभी खरीदने पर ${plan.firstDateBelowReserve ?? "आने वाले दिनों"} में रिज़र्व से नीचे जा सकते हैं और अगली सैलरी के बाद भी खरीद सुरक्षित नहीं दिखती। अभी लगभग ${m(plan.gapToSafePurchaseMinor)} अतिरिक्त चाहिए।`
     : `Buying now would fall below your reserve on ${plan.firstDateBelowReserve ?? "an upcoming day"}, and waiting until the next expected payday still does not make it safe. You need about ${m(plan.gapToSafePurchaseMinor)} more.`);
+  if (plan.upcomingEvents.length) {
+    const upcoming = plan.upcomingEvents.slice(0, 5).map((event) =>
+      `${event.name}: ${m(event.amountMinor)} on ${event.date}${event.confidence === "estimated" ? " (estimated)" : ""}`,
+    ).join("; ");
+    lines.push(language === "hi" ? `आने वाली तारीखें: ${upcoming}।` : `Upcoming cash-flow dates: ${upcoming}.`);
+  }
   if (plan.fixedCommitmentsBeforeSalaryMinor > 0) lines.push(language === "hi"
     ? `अगली सैलरी से पहले तय बिल और सब्सक्रिप्शन ${m(plan.fixedCommitmentsBeforeSalaryMinor)} हैं।`
     : `Known bills and subscriptions before the next salary total ${m(plan.fixedCommitmentsBeforeSalaryMinor)}.`);
@@ -287,8 +294,8 @@ export function buildPurchasePlanReply(plan: PurchaseAffordabilityPlan, language
     : `Budget pressure to review: ${plan.budgetWarnings.slice(0, 2).map((x) => `${x.category} ${m(x.overByMinor)} over`).join(", ")}.`);
   if (plan.savingsOpportunities.length) {
     lines.push(language === "hi"
-      ? `संभावित बचत: ${plan.savingsOpportunities.slice(0, 3).map((x) => `${x.category} में ${x.suggestedCutPercent}% कम करने पर लगभग ${m(x.possibleMonthlySavingMinor)}/माह`).join("; ")}।`
-      : `Possible cuts: ${plan.savingsOpportunities.slice(0, 3).map((x) => `${x.category} by ${x.suggestedCutPercent}% ≈ ${m(x.possibleMonthlySavingMinor)}/month`).join("; ")}.`);
+      ? `संभावित बचत: ${plan.savingsOpportunities.slice(0, 3).map((x) => `${x.category} (औसत ${m(x.averageMonthlySpendMinor)}/माह) में ${x.suggestedCutPercent}% कम करने पर लगभग ${m(x.possibleMonthlySavingMinor)}/माह`).join("; ")}।`
+      : `Possible cuts: ${plan.savingsOpportunities.slice(0, 3).map((x) => `${x.category} (avg ${m(x.averageMonthlySpendMinor)}/month): cut ${x.suggestedCutPercent}% ≈ ${m(x.possibleMonthlySavingMinor)}/month`).join("; ")}.`);
     if (plan.monthsToSave !== null && plan.status !== "safe_now") lines.push(language === "hi"
       ? `इन कटौतियों से लगभग ${plan.monthsToSave} महीने में जरूरी राशि जमा हो सकती है।`
       : `At that pace, the current gap could take about ${plan.monthsToSave} months to cover.`);
