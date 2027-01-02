@@ -33,10 +33,12 @@
 ## Zero-API FinPilot Money Agent
 
 - `src/lib/money-agent.ts` contains deterministic finance tools and verified facts.
-- `src/workers/money-agent.worker.ts` runs Qwen 2.5 0.5B Instruct in the browser using Transformers.js, 4-bit quantization and WebGPU.
-- Model files are fetched from Hugging Face on first use and cached in the browser.
+- `src/workers/money-agent.worker.ts` runs Qwen 2.5 0.5B Instruct locally in the browser using Transformers.js and 4-bit quantization.
+- Pip probes for a usable WebGPU adapter and device before selecting GPU inference; the existence of `navigator.gpu` alone is not treated as proof of support.
+- Compatible devices use WebGPU (Q4F16 only when `shader-f16` is supported). Devices without a usable adapter use the default CPU/WASM runtime with Q4 weights. If WebGPU initialization fails inside the worker, it retries through CPU/WASM automatically.
+- Model files are fetched from Hugging Face on first use and cached in the browser. CPU/WASM inference can be significantly slower and still requires the optional model download.
 - The question and finance summary are passed to the local worker only; there is no OpenAI, Gemini, Groq or hosted inference API call.
-- Devices without WebGPU can still use verified deterministic insights.
+- If the optional model cannot run even through CPU/WASM, verified deterministic finance insights remain available.
 - The local model explains figures; it does not calculate financial arithmetic. The verified facts panel is authoritative.
 - No provider API key or AI Edge Function secret is required.
 
