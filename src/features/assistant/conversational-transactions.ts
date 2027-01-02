@@ -174,16 +174,16 @@ function cleanDescription(value: string): string {
 }
 
 const KNOWN_PURPOSES: Array<{ description: string; patterns: RegExp }> = [
-  { description: "Tea", patterns: /\b(?:tea|chai|chay)\b|चाय/i },
-  { description: "Coffee", patterns: /\bcoffee\b|कॉफी/i },
-  { description: "Carrots", patterns: /\b(?:gajar|gaajar|carrot|carrots)\b|गाजर/i },
-  { description: "Vegetables", patterns: /\b(?:vegetable|vegetables|sabzi|sabji|tarkari|bhaji)\b|सब्जी|सब्ज़ी/i },
-  { description: "Fruit", patterns: /\b(?:fruit|fruits|apple|banana|mango|orange)\b|फल|सेब|केला|आम/i },
-  { description: "Milk", patterns: /\bmilk\b|दूध/i },
-  { description: "Auto", patterns: /\b(?:auto|rickshaw|rapido)\b|ऑटो|रिक्शा/i },
-  { description: "Groceries", patterns: /\b(?:grocery|groceries|kirana|ration)\b|किराना|राशन/i },
-  { description: "Samosa", patterns: /\bsamosa\b|समोसा/i },
-  { description: "Snacks", patterns: /\b(?:snack|snacks|namkeen)\b|नाश्ता|नमकीन/i },
+  { description: "tea", patterns: /\b(?:tea|chai|chay)\b|चाय/i },
+  { description: "coffee", patterns: /\bcoffee\b|कॉफी/i },
+  { description: "carrots", patterns: /\b(?:gajar|gaajar|carrot|carrots)\b|गाजर/i },
+  { description: "vegetables", patterns: /\b(?:vegetable|vegetables|sabzi|sabji|tarkari|bhaji)\b|सब्जी|सब्ज़ी/i },
+  { description: "fruit", patterns: /\b(?:fruit|fruits|apple|banana|mango|orange)\b|फल|सेब|केला|आम/i },
+  { description: "milk", patterns: /\bmilk\b|दूध/i },
+  { description: "auto", patterns: /\b(?:auto|rickshaw|rapido)\b|ऑटो|रिक्शा/i },
+  { description: "groceries", patterns: /\b(?:grocery|groceries|kirana|ration)\b|किराना|राशन/i },
+  { description: "samosa", patterns: /\bsamosa\b|समोसा/i },
+  { description: "snacks", patterns: /\b(?:snack|snacks|namkeen)\b|नाश्ता|नमकीन/i },
 ];
 
 function extractPurpose(text: string, type: TransactionType, learnedAliases: readonly PipLearnedAlias[] = []): { description?: string; category?: string; merchant?: string; note?: string } {

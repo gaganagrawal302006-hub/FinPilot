@@ -239,7 +239,7 @@ test("understands Hinglish tea spending with the rupee suffix after the amount",
   if (result.kind === "ready") {
     assert.equal(result.transaction.type, "expense");
     assert.equal(result.transaction.amountMinor, 5000);
-    assert.equal(result.transaction.description, "Tea");
+    assert.equal(result.transaction.description, "tea");
     assert.equal(result.transaction.category, "Food and drinks");
   }
 });
@@ -249,7 +249,7 @@ test("understands casual Hinglish spending slang such as uda diye", () => {
   assert.equal(result.kind, "ready");
   if (result.kind === "ready") {
     assert.equal(result.transaction.amountMinor, 5000);
-    assert.equal(result.transaction.description, "Tea");
+    assert.equal(result.transaction.description, "tea");
     assert.equal(result.transaction.category, "Food and drinks");
   }
 });
@@ -259,7 +259,7 @@ test("classifies English-Hindi mixed carrot purchases as groceries", () => {
   assert.equal(result.kind, "ready");
   if (result.kind === "ready") {
     assert.equal(result.transaction.amountMinor, 4600);
-    assert.equal(result.transaction.description, "Carrots");
+    assert.equal(result.transaction.description, "carrots");
     assert.equal(result.transaction.category, "Groceries");
   }
 });
@@ -269,7 +269,7 @@ test("understands a Roman-Hindi purchase sentence with no explicit English verb"
   assert.equal(result.kind, "ready");
   if (result.kind === "ready") {
     assert.equal(result.transaction.amountMinor, 4600);
-    assert.equal(result.transaction.description, "Carrots");
+    assert.equal(result.transaction.description, "carrots");
     assert.equal(result.transaction.category, "Groceries");
   }
 });
@@ -282,7 +282,7 @@ test("merges a short Hinglish clarification into the pending expense", () => {
   assert.equal(second.kind, "ready");
   if (second.kind === "ready") {
     assert.equal(second.transaction.amountMinor, 2000);
-    assert.equal(second.transaction.description, "Tea");
+    assert.equal(second.transaction.description, "tea");
     assert.equal(second.transaction.category, "Food and drinks");
   }
 });

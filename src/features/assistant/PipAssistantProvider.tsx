@@ -55,8 +55,8 @@ const FOLLOW_UPS:Partial<Record<MoneyAgentTool,MoneyAgentTool[]>>={
 const PROMPT_BY_TOOL=new Map(SUGGESTIONS.map(item=>[item.tool,item.text]));
 const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Pip! Ask in English, हिन्दी or Hinglish. You can say “Maine chai par 50 rs kharch kiye”, “46 rs gajar li”, or simply “20 rs diye” — I’ll ask what’s missing before saving. Typed messages get text replies; voice messages get spoken replies."};
 const HINDI_PURPOSE_LABELS:Record<string,string>={
- "Tea":"चाय","Coffee":"कॉफी","Carrots":"गाजर","Vegetables":"सब्ज़ी","Fruit":"फल",
- "Milk":"दूध","Auto":"ऑटो","Groceries":"किराना","Samosa":"समोसा","Snacks":"नाश्ता"
+ "tea":"चाय","coffee":"कॉफी","carrots":"गाजर","vegetables":"सब्ज़ी","fruit":"फल",
+ "milk":"दूध","auto":"ऑटो","groceries":"किराना","samosa":"समोसा","snacks":"नाश्ता"
 };
 function getPipPurposeLabel(description:string,language:PipLanguage):string{
  return language==="hi"?(HINDI_PURPOSE_LABELS[description]??description):description;
@@ -157,6 +157,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  });
  const ask=async(value:string,inputMode:PipInputMode="text")=>{
   const prompt=value.trim();if(!prompt||!snapshot||loading)return;
+  setQuestionInputMode(inputMode);
   const version=++requestVersionRef.current;
   const language=detectPipLanguage(prompt);
   const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
