@@ -228,12 +228,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      const progressMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:progressText,source:"Saving transaction",tool:"Pip · Transaction assistant"};
      setMessages(previous=>[...previous,progressMessage].slice(-7));
      try{
-      const saveAndSpeech=await Promise.allSettled([
+      const [savedTransaction]=await Promise.all([
        addTransaction(parsed.transaction),
        inputMode==="voice" ? speakReply(progressText,language) : Promise.resolve()
       ]);
-      if(saveAndSpeech[0]?.status==="rejected")throw saveAndSpeech[0].reason;
-      const savedTransaction=saveAndSpeech[0].value;
       if(/person-to-person payment/i.test(parsed.transaction.note ?? ""))pendingShortfallRef.current=savedTransaction;
       setActiveMonth(parsed.transaction.date.slice(0,7));
       rememberPipAlias(user.id,parsed.transaction.description,parsed.transaction.description,parsed.transaction.category);
