@@ -500,8 +500,15 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      const options=pendingUrgent.goalOptions??[];
      const selectedGoal=options.find((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")));
      const keepAll=/\b(?:no|nahi|nope|protect all|keep all|don't touch|do not touch|keep them|safe)\b|(?:नहीं|सुरक्षित रखें|नहीं छूना)/i.test(prompt.trim());
+     const keepSelectedGoal=/\b(?:protect|keep|preserve|don't use|do not use|leave|save)\b|(?:सुरक्षित|मत इस्तेमाल|नहीं छूना)/i.test(prompt);
      const wantsReallocation=/\b(?:yes|haan|हाँ|हां|use|reallocate|delay|touch|goal)\b|(?:इस्तेमाल|उपयोग|लक्ष्य)/i.test(prompt);
-     if(selectedGoal || (options.length===1 && wantsReallocation)){
+     if(selectedGoal && keepSelectedGoal){
+      answer=language==="hi"
+       ?"ठीक है, "+selectedGoal.name+" लक्ष्य सुरक्षित रखेंगे। हाल के लचीले खर्चों से लगभग "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" प्रति माह बचाने का विकल्प है। कोई लक्ष्य या वित्तीय रिकॉर्ड नहीं बदला गया।"
+       :"Okay, we'll protect the "+selectedGoal.name+" goal. Recent flexible-spending patterns suggest about "+formatMoney(pendingUrgent.monthlyPotentialMinor??0)+" per month in possible reductions. No goal or financial record was changed.";
+      pendingUrgentCashNeedRef.current=null;
+      source="Urgent cash · goal decision";
+     }else if(selectedGoal || (options.length===1 && wantsReallocation)){
       const goal=selectedGoal??options[0]!;
       answer=language==="hi"
        ?"आपके "+goal.name+" लक्ष्य में "+formatMoney(goal.savedMinor)+" सेव दर्ज हैं। इस लक्ष्य की रकम तभी उपयोग करने पर विचार करें जब वह वास्तव में आपके बैंक/UPI में उपलब्ध हो। इससे लक्ष्य की तारीख आगे बढ़ सकती है। FinPilot पैसा ट्रांसफर नहीं करेगा; अभी कोई रिकॉर्ड नहीं बदला है।"
