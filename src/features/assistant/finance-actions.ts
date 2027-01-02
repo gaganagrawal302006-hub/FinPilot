@@ -139,14 +139,14 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
   if (goalAction && !/\?|\b(how much|what is|show|check|track|can i reach)\b/i.test(q)) {
     const operation = /\b(contribute|put|add)\b.*\b(to|towards|into)\b/i.test(q) && /\b(goal|savings|fund)\b/i.test(q)
       ? "contribute"
-      : /\b(update|change|increase|reduce)\b/i.test(q) ? "update" : "create";
+      : /\b(update|change|increase|reduce|raise|lower)\b/i.test(q) ? "update" : "create";
     const name = cleanName(
       q.match(/\b(?:goal|fund)\s+(?:for|named|called)\s+(.+?)(?=\s+(?:of|to|by|with|target|₹|rs\b)|$)/i)?.[1]
       ?? q.match(/\b(?:create|add|start|set)\s+(?:a|an|new)?\s*(.+?)\s+(?:savings\s+)?goal\b/i)?.[1],
     );
     const targetName = cleanName(
       q.match(/\b(?:contribute|add)\b.*?\b(?:to|towards|into)\s+(?:my\s+)?(.+?)\s+(?:savings\s+)?goal\b/i)?.[1]
-      ?? q.match(/\b(?:update|change|contribute|add)\b\s+(?:my\s+)?(.+?)\s+(?:savings\s+)?goal\b/i)?.[1]
+      ?? q.match(/\b(?:update|change|increase|reduce|raise|lower|contribute|add)\b\s+(?:my\s+)?(.+?)\s+(?:savings\s+)?goal\b/i)?.[1]
       ?? q.match(/\b(?:update|change|contribute|add)\b.*?\b(?:goal|fund)\s+(?:for|named|called)\s+(.+?)(?=\s+(?:by|to|with|target|₹|rs\b)|$)/i)?.[1],
     );
     const relativeAmountChange = operation === "update" && /\b(increase|raise|reduce|lower)\b.*\bby\b/i.test(q);
@@ -188,12 +188,12 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
     };
   }
 
-  const commitmentAction = /\b(add|create|track|set|update|change|cancel|pause|resume|stop)\b.*\b(bill|subscription|commitment|recurring payment)\b|\b(cancel|pause|resume|update)\b.*\b(netflix|spotify|youtube|prime|bill|subscription)\b|\b(bill|subscription|commitment)\b.*\b(add|create|update|change|cancel|pause|resume)\b/i.test(q);
+  const commitmentAction = /\b(add|create|track|set|update|change|increase|reduce|raise|lower|cancel|pause|resume|stop)\b.*\b(bill|subscription|commitment|recurring payment)\b|\b(cancel|pause|resume|update|increase|reduce|raise|lower)\b.*\b(netflix|spotify|youtube|prime|bill|subscription)\b|\b(bill|subscription|commitment)\b.*\b(add|create|update|change|increase|reduce|raise|lower|cancel|pause|resume)\b/i.test(q);
   if (commitmentAction && !/\?| \b(which|what|show|list|how much|when is)\b/i.test(q)) {
     const operation = /\b(cancel|stop)\b|रद्द/i.test(q) ? "cancel"
       : /\bpause\b/i.test(q) ? "pause"
       : /\bresume\b/i.test(q) ? "resume"
-      : /\b(update|change)\b/i.test(q) ? "update" : "create";
+      : /\b(update|change|increase|reduce|raise|lower)\b/i.test(q) ? "update" : "create";
     const kind: CommitmentKind = /\b(subscription|netflix|spotify|youtube premium|prime|hotstar)\b/i.test(q) ? "subscription"
       : /\b(other recurring|recurring payment)\b/i.test(q) ? "other" : "bill";
     const name = cleanName(
@@ -202,7 +202,7 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       ?? q.match(/\b(netflix|spotify|youtube premium|amazon prime|hotstar)\b/i)?.[1],
     );
     const targetName = cleanName(
-      q.match(/\b(?:cancel|stop|pause|resume|update|change)\s+(?:my\s+)?(.+?)\s+(?:bill|subscription|commitment)\b/i)?.[1]
+      q.match(/\b(?:cancel|stop|pause|resume|update|change|increase|reduce|raise|lower)\s+(?:my\s+)?(.+?)\s+(?:bill|subscription|commitment)\b/i)?.[1]
       ?? q.match(/\b(netflix|spotify|youtube premium|amazon prime|hotstar)\b/i)?.[1],
     );
     return {
