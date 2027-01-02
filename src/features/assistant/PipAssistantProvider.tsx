@@ -183,15 +183,15 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }
    if(version!==requestVersionRef.current)return;
    const parsed=parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
-   const purposeConfirmation=/\\b(?:loan|lent|udhaar|udhar|purchase|bought|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\\b|(?:उधार|उधार दिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
-   const purposeLabel=/\\b(?:loan|lent|udhaar|udhar)\\b|उधार/i.test(prompt)?"loan given"
-    :/\\b(?:gift)\\b|गिफ्ट/i.test(prompt)?"gift"
-    :/\\b(?:own account|apne account|khud ke account|transfer|transferred)\\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
+   const purposeConfirmation=/\b(?:loan|lent|udhaar|udhar|purchase|bought|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\b|(?:उधार|उधार दिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
+   const purposeLabel=/\b(?:loan|lent|udhaar|udhar)\b|उधार/i.test(prompt)?"loan given"
+    :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
+    :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
     :purposeConfirmation?"purchase or payment":null;
    if(pendingShortfallRef.current && purposeConfirmation && purposeLabel){
     const matched=pendingShortfallRef.current;
     const recipient=matched.description || matched.merchant || "the recipient";
-    const updatedNote=[matched.note,"User confirmed transaction purpose: "+purposeLabel+"."].filter(Boolean).join("\\n");
+    const updatedNote=[matched.note,"User confirmed transaction purpose: "+purposeLabel+"."].filter(Boolean).join("\n");
     await updateTransaction(matched.id,{note:updatedNote});
     pendingShortfallRef.current=null;
     answer=language==="hi"
