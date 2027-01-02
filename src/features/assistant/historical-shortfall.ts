@@ -36,6 +36,7 @@ export function getSavingsTargetMinor(question: string): number | null {
   const text = normaliseSpokenMoneyAmounts(question);
   const match = text.match(AMOUNT)
     ?? text.match(/\b(?:save|saving|savings|bach|bacha|bachaa|bachao|bachana|bachane|बचत|बचाना|बचाने|बचा)\s+(?:about\s+|around\s+|लगभग\s+)?([\d,]+(?:\.\d{1,2})?)\b/i)
+    ?? text.match(/\b([\d,]+(?:\.\d{1,2})?)\s+(?:(?:kaise|jaldi|jald|soon|quickly|asap|कैसे|जल्दी|जल्द)\s+){0,4}(?:bach|bacha|bachaa|bachana|bachane|save|saving|बचत|बचाने|बचा)\b/i)
     ?? text.match(/([\d,]+(?:\.\d{1,2})?)\s*(?=(?:rupees?|rs\.?|inr|रुपये|रुपए|की बचत|बचाने|बचत|बचा|bach|bacha|save|saving))/i);
   if (!match) return null;
   const raw = (match[1] ?? match[3] ?? match[5])?.replace(/,/g, "");
