@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   calculateUrgentCashPlan,
+  buildUrgentCashPlanReply,
   classifyPersonTransferPurpose,
   detectUrgentCashNeed,
   detectUrgentCashDeadline,
@@ -110,4 +111,22 @@ describe("Pip urgent cash planning", () => {
     assert.equal(plan.estimatedAdditionalCashNeededMinor, null);
     assert.equal(plan.monthsAtSuggestedSavingsRate, null);
   });
+});
+
+
+test("keeps urgent cash guidance short and leaves savings goals to one follow-up", () => {
+  const plan = calculateUrgentCashPlan(
+    500000,
+    [],
+    [],
+    [],
+    [{ id: "laptop", name: "Laptop", targetMinor: 1000000, currentMinor: 300000, targetDate: "2027-06-01", status: "active" }],
+    { availableBalanceMinor: null, balanceAsOfDate: null, minimumReserveMinor: 0, salaryPaydayDay: null, expectedSalaryMinor: null },
+    "2027-01-02",
+    0,
+  );
+  const reply = buildUrgentCashPlanReply(plan, "en");
+  assert.match(reply, /You need/);
+  assert.doesNotMatch(reply, /active goals|Laptop|0 months/i);
+  assert.match(buildUrgentCashPlanReply(plan, "hi"), /आपको/);
 });
