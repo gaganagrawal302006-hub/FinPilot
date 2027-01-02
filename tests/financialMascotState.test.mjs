@@ -34,7 +34,7 @@ test("shows a careful saver expression when recorded spending exceeds recorded i
 
 test("shows budget pressure after upcoming commitments use all headroom", () => {
   const result = getPipFinancialState(snapshot({
-    budgets: [{ limitMinor: 100_000, remainingAfterCommitmentsMinor: 0 }],
+    budgets: [{ limitMinor: 100_000, remainingAfterCommitmentsMinor: -10_000 }],
   }));
   assert.equal(result.mood, "pressure");
   assert.equal(result.outfit, "saver");
@@ -70,4 +70,13 @@ test("keeps Pip gently happy for a positive recorded surplus without claiming it
   assert.equal(result.mood, "steady");
   assert.equal(result.expression, "happy");
   assert.equal(result.outfit, "classic");
+});
+
+
+test("does not keep Pip concerned when a budget is exactly at its limit",()=>{
+ const result=getPipFinancialState(snapshot({
+  budgets:[{limitMinor:100_000,remainingAfterCommitmentsMinor:0}],
+ }));
+ assert.equal(result.mood,"unknown");
+ assert.equal(result.expression,"curious");
 });
