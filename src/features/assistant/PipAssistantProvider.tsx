@@ -12,6 +12,7 @@ import { parseConversationalTransaction, type ConversationalTransactionDraft } f
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 import { getPipSpeechDelivery } from "./speech-emotion";
+import { findShortfallMatch } from "./historical-shortfall";
 
 type BrowserSpeechRecognition = {
  lang:string; continuous:boolean; interimResults:boolean; maxAlternatives:number; processLocally?:boolean;
@@ -227,6 +228,17 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       source="Save failed";
      }
     }
+   }else if(isPersonal && findShortfallMatch(prompt,transactions,getTodayIsoDate())){
+    const match=findShortfallMatch(prompt,transactions,getTodayIsoDate());
+    if(!match)throw new Error("Historical transaction match disappeared.");
+    const dateLabel=new Date(match.transaction.date+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+    const amountLabel=formatMoney(match.transaction.amountMinor);
+    const person=match.counterparty;
+    answer=language==="hi"
+     ? "मैंने आपके पुराने UPI खर्चों में एक संभावित मैच पाया: "+dateLabel+" को "+(person?person+" को ":"")+" "+amountLabel+" भेजे गए थे। क्या यह उधार दिया था, किसी चीज़ का भुगतान था या अपना ट्रांसफर था? अभी मैंने कोई रिकॉर्ड नहीं बदला है।"
+     : "I found a possible match in your older UPI outflows: "+amountLabel+" "+(person?"to "+person+" ":"")+"on "+dateLabel+". Was this money lent, a purchase/payment, or a transfer between your own accounts? I haven't changed any record.";
+    source="Historical transaction match · confirmation needed";
+    triggerMascotAction("reviewing");
    }else{
     triggerMascotAction(getMascotActionForTool(tool));
     answer=buildFallbackMoneyAnswer(prompt,snapshot,language);
