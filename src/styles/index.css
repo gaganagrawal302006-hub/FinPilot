@@ -1198,3 +1198,40 @@
 @media (prefers-reduced-motion: reduce) {
   .fp-landing-money-note { animation: none !important; }
 }
+
+/* Give the first-visit welcome a little more time to land and make the brand legible. */
+.fp-cinematic-intro { animation-duration: 520ms; }
+.fp-intro-core {
+  width: clamp(220px, 30vw, 360px);
+  animation: fp-intro-fast-core 1.3s cubic-bezier(.2,.8,.2,1) both;
+}
+.fp-intro-core-inner { width: 42%; }
+.fp-intro-core-inner svg { width: 124px !important; height: 124px !important; }
+.fp-intro-kicker { animation-duration: 850ms; animation-delay: 140ms; }
+.fp-intro-copy h1 {
+  font-size: clamp(52px, 8.2vw, 96px);
+  animation-duration: 1s;
+  animation-delay: 260ms;
+}
+.fp-intro-copy h1 span { font-size: .38em; }
+.fp-intro-copy p {
+  font-size: clamp(16px, 1.8vw, 20px);
+  animation-duration: 1s;
+  animation-delay: 500ms;
+}
+.fp-intro-enter { animation-duration: 950ms; animation-delay: 720ms; }
+
+@media (max-width: 640px) {
+  .fp-intro-core { top: 5%; width: 190px; }
+  .fp-intro-core-inner { width: 60%; }
+  .fp-intro-core-inner svg { width: 118px !important; height: 118px !important; }
+  .fp-intro-copy { margin-top: 19vh; padding: 18px; }
+  .fp-intro-copy h1 { font-size: clamp(48px, 12.5vw, 66px); }
+  .fp-intro-copy p { font-size: clamp(15px, 3.9vw, 17px); }
+}
+@media (max-height: 720px) and (min-width: 641px) {
+  .fp-intro-core { top: 1%; width: 210px; }
+  .fp-intro-core-inner { width: 55%; }
+  .fp-intro-core-inner svg { width: 114px !important; height: 114px !important; }
+  .fp-intro-copy { margin-top: 17vh; }
+}
