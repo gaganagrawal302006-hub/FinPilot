@@ -530,6 +530,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       pendingUrgentCashNeedRef.current=pendingUrgent;
       source="Urgent cash · goal choice";
      }
+    }
    }else if(financeActionResult.kind==="cancelled"){
     pendingFinanceActionRef.current=null;
     answer=language==="hi"?"ठीक है, वित्तीय बदलाव रद्द कर दिया गया। कोई रिकॉर्ड नहीं बदला।":"Okay, I cancelled that finance change. No records were changed.";
