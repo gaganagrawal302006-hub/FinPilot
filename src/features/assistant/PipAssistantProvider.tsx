@@ -41,6 +41,11 @@ type PendingUrgentCashNeed = {
  monthlyPotentialMinor?: number;
  monthsAtSuggestedSavingsRate?: number | null;
 };
+function requireUrgentAmount(need: PendingUrgentCashNeed): number {
+ if (need.amountMinor === null) throw new Error("The urgent cash amount has not been provided yet.");
+ return need.amountMinor;
+}
+
 type WorkerResponse =
  | {type:"progress";status:string;progress?:number;file?:string}
  | {type:"ready";dtype:"q4"|"q4f16";device:"webgpu"|"wasm"} | {type:"answer";text:string} | {type:"interpretation";text:string} | {type:"error";message:string};
@@ -402,7 +407,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        need.transfer=recentOutflow.transaction;
        const dateLabel=new Date(recentOutflow.transaction.date+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
        answer=language==="hi"
-        ?"समझ गया — आपको "+formatMoney(need.amountMinor)+" की जरूरत है। मुझे "+dateLabel+" को "+(recentOutflow.counterparty?recentOutflow.counterparty+" को ":"")+"भेजे गए "+formatMoney(recentOutflow.transaction.amountMinor)+" का रिकॉर्ड मिला। क्या यह उन्हें दिया हुआ उधार था, कोई खरीदारी/पेमेंट, गिफ्ट या आपके अपने खातों के बीच ट्रांसफर? अभी मैं इसे वापस मिलने वाली रकम नहीं मान रहा।"
+        ?"समझ गया — आपको "+formatMoney(requireUrgentAmount(need))+" की जरूरत है। मुझे "+dateLabel+" को "+(recentOutflow.counterparty?recentOutflow.counterparty+" को ":"")+"भेजे गए "+formatMoney(recentOutflow.transaction.amountMinor)+" का रिकॉर्ड मिला। क्या यह उन्हें दिया हुआ उधार था, कोई खरीदारी/पेमेंट, गिफ्ट या आपके अपने खातों के बीच ट्रांसफर? अभी मैं इसे वापस मिलने वाली रकम नहीं मान रहा।"
         :"I understand this is urgent. I found a "+formatMoney(recentOutflow.transaction.amountMinor)+" outgoing payment "+(recentOutflow.counterparty?"to "+recentOutflow.counterparty+" ":"")+"dated "+dateLabel+" in your records. Was this money you lent them, a purchase/payment, a gift, or a transfer between your own accounts? I won't count it as recoverable cash until you confirm.";
        source="Urgent cash · transaction clarification";
        pendingUrgentCashNeedRef.current=need;
@@ -411,8 +416,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        need.stage="deadline";
        pendingUrgentCashNeedRef.current=need;
        answer=language==="hi"
-        ?"आपको "+formatMoney(need.amountMinor)+" किस समय तक चाहिए — आज, कल या अगले 7 दिनों में?"
-        :"When do you need "+formatMoney(need.amountMinor)+" — today, tomorrow, or within the next 7 days?";
+        ?"आपको "+formatMoney(requireUrgentAmount(need))+" किस समय तक चाहिए — आज, कल या अगले 7 दिनों में?"
+        :"When do you need "+formatMoney(requireUrgentAmount(need))+" — today, tomorrow, or within the next 7 days?";
        source="Urgent cash · deadline details";
       }else{
        finishUrgentPlan(need);
@@ -484,8 +489,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
         pendingUrgent.stage="deadline";
         pendingUrgentCashNeedRef.current=pendingUrgent;
         answer=language==="hi"
-         ?"समझ गया। अब बताएं, आपको "+formatMoney(pendingUrgent.amountMinor)+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?"
-         :"Got it. When do you need "+formatMoney(pendingUrgent.amountMinor)+" — today, tomorrow, or within the next 7 days?";
+         ?"समझ गया। अब बताएं, आपको "+formatMoney(requireUrgentAmount(pendingUrgent))+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?"
+         :"Got it. When do you need "+formatMoney(requireUrgentAmount(pendingUrgent))+" — today, tomorrow, or within the next 7 days?";
         source="Urgent cash · deadline details";
        }else{
         finishUrgentPlan(pendingUrgent);
@@ -528,7 +533,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       :(promised?"Thanks. Treat that as a possible repayment, not cash you already have. We should count it only after it reaches your account.":"Understood. I won't rely on that repayment in the urgent cash plan.");
      if(pendingUrgent.deadlineDays===null){
       pendingUrgent.stage="deadline";
-      answer+="\n\n"+(language==="hi"?"अब बताएं, आपको "+formatMoney(pendingUrgent.amountMinor)+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?":"Now, when do you need "+formatMoney(pendingUrgent.amountMinor)+" — today, tomorrow, or within the next 7 days?");
+      answer+="\n\n"+(language==="hi"?"अब बताएं, आपको "+formatMoney(requireUrgentAmount(pendingUrgent))+" कब तक चाहिए — आज, कल या अगले 7 दिनों में?":"Now, when do you need "+formatMoney(requireUrgentAmount(pendingUrgent))+" — today, tomorrow, or within the next 7 days?");
       pendingUrgentCashNeedRef.current=pendingUrgent;
       source="Urgent cash · deadline details";
      }else{
