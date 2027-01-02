@@ -1064,3 +1064,80 @@
     animation: none !important;
   }
 }
+
+
+/* Rich, higher-visibility FinPilot rupee-inspired prop notes. */
+.fp-landing-currency-decor { z-index: 1; }
+.fp-landing-money-note {
+  width: clamp(150px, 15vw, 224px);
+  aspect-ratio: 2.14;
+  border: 0;
+  border-radius: 5px;
+  padding: 0;
+  opacity: .88;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow: 0 18px 32px rgba(7, 18, 14, .22), 0 3px 7px rgba(7, 18, 14, .18);
+  filter: saturate(1.08) contrast(1.03);
+  animation-duration: 28s;
+}
+.fp-landing-money-note::before,
+.fp-landing-money-note::after { display: none; }
+.fp-landing-money-note > span { display: none; }
+.fp-landing-money-note--one,
+.fp-landing-money-note--six,
+.fp-landing-money-note--nine,
+.fp-landing-money-note--fourteen { background-image: url('/images/currency/finpilot-green-note.svg'); }
+.fp-landing-money-note--two,
+.fp-landing-money-note--seven,
+.fp-landing-money-note--ten,
+.fp-landing-money-note--fifteen { background-image: url('/images/currency/finpilot-violet-note.svg'); }
+.fp-landing-money-note--three,
+.fp-landing-money-note--five,
+.fp-landing-money-note--eleven { background-image: url('/images/currency/finpilot-blue-note.svg'); }
+.fp-landing-money-note--four,
+.fp-landing-money-note--eight,
+.fp-landing-money-note--twelve,
+.fp-landing-money-note--sixteen { background-image: url('/images/currency/finpilot-orange-note.svg'); }
+.fp-landing-money-note--thirteen { background-image: url('/images/currency/finpilot-rose-note.svg'); }
+/* Place notes in the outer gutters and open side spaces, not over the copy. */
+.fp-landing-money-note--one { top: 270px; right: 1.2%; rotate: -12deg; }
+.fp-landing-money-note--two { top: 760px; left: .8%; rotate: 10deg; }
+.fp-landing-money-note--three { top: 1320px; right: .8%; rotate: 8deg; }
+.fp-landing-money-note--four { top: 1870px; left: .8%; rotate: -9deg; }
+.fp-landing-money-note--five { top: 2440px; right: 1%; rotate: 11deg; }
+.fp-landing-money-note--six { top: 3020px; left: 1%; rotate: -8deg; }
+.fp-landing-money-note--seven { top: 3580px; right: 1%; rotate: -10deg; }
+.fp-landing-money-note--eight { top: 4140px; left: 1%; rotate: 9deg; }
+.fp-landing-money-note--nine { top: 470px; left: 17%; width: clamp(124px, 12vw, 180px); rotate: 13deg; scale: .9; animation-delay: -6s; }
+.fp-landing-money-note--ten { top: 1080px; right: 17%; width: clamp(130px, 13vw, 190px); rotate: -14deg; scale: .88; animation-delay: -11s; }
+.fp-landing-money-note--eleven { top: 1580px; left: 18%; width: clamp(126px, 12vw, 180px); rotate: -7deg; scale: .9; animation-delay: -16s; }
+.fp-landing-money-note--twelve { top: 2180px; right: 17%; width: clamp(130px, 13vw, 190px); rotate: 12deg; scale: .9; animation-delay: -8s; }
+.fp-landing-money-note--thirteen { top: 2760px; left: 16%; width: clamp(128px, 12vw, 184px); rotate: 9deg; scale: .88; animation-delay: -13s; }
+.fp-landing-money-note--fourteen { top: 3340px; right: 17%; width: clamp(132px, 13vw, 192px); rotate: -12deg; scale: .9; animation-delay: -19s; }
+.fp-landing-money-note--fifteen { top: 3900px; left: 18%; width: clamp(126px, 12vw, 180px); rotate: -10deg; scale: .88; animation-delay: -4s; }
+.fp-landing-money-note--sixteen { top: 4460px; right: 16%; width: clamp(130px, 13vw, 190px); rotate: 8deg; scale: .9; animation-delay: -15s; }
+@media (max-width: 1024px) {
+  .fp-landing-money-note--nine,
+  .fp-landing-money-note--ten,
+  .fp-landing-money-note--eleven,
+  .fp-landing-money-note--twelve,
+  .fp-landing-money-note--thirteen,
+  .fp-landing-money-note--fourteen,
+  .fp-landing-money-note--fifteen,
+  .fp-landing-money-note--sixteen { display: none; }
+}
+@media (max-width: 640px) {
+  .fp-landing-money-note { width: 126px; opacity: .82; }
+  .fp-landing-money-note--one { top: 610px; right: -32px; }
+  .fp-landing-money-note--four { top: 1500px; left: -38px; }
+  .fp-landing-money-note--five { top: 2260px; right: -38px; }
+  .fp-landing-money-note--eight { top: 3100px; left: -38px; }
+  .fp-landing-money-note--two,
+  .fp-landing-money-note--three,
+  .fp-landing-money-note--six,
+  .fp-landing-money-note--seven { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-landing-money-note { animation: none !important; }
+}

@@ -88,6 +88,14 @@ export function LandingPage() {
         <div className="fp-landing-money-note fp-landing-money-note--six"><span>₹500</span><span className="fp-landing-money-seal">✦</span></div>
         <div className="fp-landing-money-note fp-landing-money-note--seven"><span>₹100</span><span className="fp-landing-money-seal">✦</span></div>
         <div className="fp-landing-money-note fp-landing-money-note--eight"><span>₹20</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-money-note fp-landing-money-note--nine"></div>
+        <div className="fp-landing-money-note fp-landing-money-note--ten"></div>
+        <div className="fp-landing-money-note fp-landing-money-note--eleven"></div>
+        <div className="fp-landing-money-note fp-landing-money-note--twelve"></div>
+        <div className="fp-landing-money-note fp-landing-money-note--thirteen"></div>
+        <div className="fp-landing-money-note fp-landing-money-note--fourteen"></div>
+        <div className="fp-landing-money-note fp-landing-money-note--fifteen"></div>
+        <div className="fp-landing-money-note fp-landing-money-note--sixteen"></div>
         <div className="fp-landing-coin-pile fp-landing-coin-pile--one"><span>₹</span><span>₹</span><span>₹</span><span>₹</span></div>
         <div className="fp-landing-coin-pile fp-landing-coin-pile--two"><span>₹</span><span>₹</span><span>₹</span></div>
         <div className="fp-landing-coin-pile fp-landing-coin-pile--three"><span>₹</span><span>₹</span><span>₹</span><span>₹</span></div>
