@@ -71,7 +71,7 @@ const CASH_EXAMPLES = [
 ];
 
 export function LandingPage() {
-  const { preferences, toggleTheme } = useFinPilot();
+  const { user, preferences, toggleTheme } = useFinPilot();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -142,19 +142,31 @@ export function LandingPage() {
             >
               Explore demo
             </Link>
-            <Link
-              to="/login"
-              className="rounded-[10px] px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-            >
-              Sign in
-            </Link>
-            <Link
-              to="/signup"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-contrast)] transition-colors hover:bg-[var(--primary-hover)]"
-            >
-              Get started
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            {user ? (
+              <Link
+                to="/app/overview"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-contrast)] transition-colors hover:bg-[var(--primary-hover)]"
+              >
+                Dashboard
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="rounded-[10px] px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  to="/signup"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-contrast)] transition-colors hover:bg-[var(--primary-hover)]"
+                >
+                  Get started
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 md:hidden">
@@ -218,21 +230,33 @@ export function LandingPage() {
               >
                 Explore demo
               </Link>
-              <Link
-                to="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1 text-[var(--text-secondary)]"
-              >
-                Sign in
-              </Link>
-              <Link
-                to="/signup"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mt-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-[11px] bg-[var(--primary)] px-4 font-semibold text-[var(--primary-contrast)]"
-              >
-                Get started
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              {user ? (
+                <Link
+                  to="/app/overview"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-1 font-semibold text-[var(--primary)]"
+                >
+                  Dashboard
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-1 text-[var(--text-secondary)]"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    to="/signup"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="mt-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-[11px] bg-[var(--primary)] px-4 font-semibold text-[var(--primary-contrast)]"
+                  >
+                    Get started
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -248,16 +272,16 @@ export function LandingPage() {
                 
               </div>
 
-              <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
-                Know what you owe. See what you spend.{" "}
-                <span className="text-[var(--primary)]">
-                  Decide what to do next.
-                </span>
+              <h1 className="max-w-2xl text-[clamp(3.4rem,7.2vw,5.6rem)] font-semibold leading-[0.96] tracking-[-0.065em] text-[var(--text-primary)]">
+                <span className="block text-[0.36em] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-secondary)]">Welcome to</span>
+                <span className="block bg-gradient-to-r from-[var(--primary)] via-[var(--text-primary)] to-[var(--accent-gold)] bg-clip-text pb-2 text-transparent">FinPilot<span className="text-[var(--accent-gold)]">.</span></span>
               </h1>
 
+              <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+                Your money, in focus.
+              </h2>
               <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
-                FinPilot brings everyday expenses, recurring bills and payment
-                evidence into one simple financial picture.
+                Track everyday spending, stay ahead of bills and make clearer plans for what comes next—without connecting your bank account.
               </p>
 
               <p className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)]">
@@ -266,10 +290,10 @@ export function LandingPage() {
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
-                  to="/signup"
+                  to={user ? "/app/overview" : "/signup"}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-contrast)] shadow-sm transition-colors hover:bg-[var(--primary-hover)]"
                 >
-                  Get started
+                  {user ? "Open dashboard" : "Start with FinPilot"}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <a
