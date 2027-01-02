@@ -12,7 +12,6 @@ import { DocumentsPage } from "../features/documents/DocumentsPage";
 import { GoalsPage } from "../features/goals/GoalsPage";
 import { InsightsPage } from "../features/insights/InsightsPage";
 import { LandingPage } from "../features/landing/LandingPage";
-import { CinematicWelcome } from "../features/landing/CinematicWelcome";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
@@ -32,14 +31,12 @@ function Protected({ children }: { children: ReactNode }) {
 
 export function AppRoutes() {
   const location = useLocation();
-  const showWelcome = location.pathname === "/" || location.pathname === "/preview";
   const { user, preferences } = useFinPilot();
   const showPipCompanion = shouldShowPipCompanion(location.pathname, Boolean(user), preferences.showPipOnAppPages);
 
   return (
     <PipAssistantProvider key={user?.id ?? "guest"}>
       <>
-      {showWelcome ? <CinematicWelcome /> : null}
       <Routes>
       <Route path="/" element={<LandingPage/>}/>
       <Route path="/preview" element={<PreviewPage/>}/>
