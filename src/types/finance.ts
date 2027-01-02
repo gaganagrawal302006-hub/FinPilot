@@ -186,7 +186,6 @@ export interface AppPreferences {
   notificationsBills: boolean;
   notificationsBudgets: boolean;
   showPipOnAppPages: boolean;
-  pipDisplayName: string;
   onboardingCompleted: boolean;
   profileName: string;
   profileEmail: string;
