@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,17 +31,39 @@ function getSupabasePublishableKey(): string {
 
 async function getAuthenticatedUserId(request: Request): Promise<string | null> {
   const authorization = request.headers.get("authorization");
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const token = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\\/+$/, "");
   const publishableKey = request.headers.get("apikey")?.trim() || getSupabasePublishableKey();
-  if (!authorization?.toLowerCase().startsWith("bearer ") || !supabaseUrl || !publishableKey) return null;
+  if (!token || !supabaseUrl || !publishableKey) return null;
+
   try {
-    const response = await fetch(new URL("/auth/v1/user", supabaseUrl), {
-      headers: { apikey: publishableKey, Authorization: authorization },
+    // Verify the asymmetric Supabase JWT locally. The Auth /user endpoint can
+    // reject a still-valid ES256 access token when its session row is unavailable.
+    const client = createClient(supabaseUrl, publishableKey, {
+      auth: {
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        persistSession: false,
+      },
     });
-    if (!response.ok) return null;
-    const user = await response.json() as { id?: unknown };
-    return typeof user.id === "string" && user.id.length > 0 ? user.id : null;
-  } catch { return null; }
+    const { data, error } = await client.auth.getClaims(token);
+    if (error || !data?.claims) return null;
+
+    const claims = data.claims as {
+      aud?: string | string[];
+      iss?: string;
+      role?: string;
+      sub?: unknown;
+    };
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    const expectedIssuer = `${supabaseUrl}/auth/v1`;
+    if (claims.iss !== expectedIssuer || claims.role !== "authenticated" || !audiences.includes("authenticated")) {
+      return null;
+    }
+    return typeof claims.sub === "string" && claims.sub.length > 0 ? claims.sub : null;
+  } catch {
+    return null;
+  }
 }
 
 function isRateLimited(userId: string): boolean {
