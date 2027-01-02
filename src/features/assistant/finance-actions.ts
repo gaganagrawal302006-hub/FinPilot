@@ -216,20 +216,32 @@ function mergeDraft(base: PipFinanceActionDraft, input: string, today: string): 
   const simpleAnswer = input.trim().replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "").slice(0, 80);
   const canUseAsName = simpleAnswer.length >= 2 && !amountMinor && !date && !category && !frequency
     && !/^(yes|no|haan|nahi|हाँ|नहीं)$/i.test(simpleAnswer);
+  const targetDate = base.kind === "transaction" && !base.targetName ? date : undefined;
+  const transactionDate = base.kind === "transaction" && base.targetName ? date : undefined;
+  const transactionName = base.kind === "transaction" && canUseAsName ? cleanName(input) : undefined;
   return {
     ...base,
     ...(amountMinor !== undefined ? { amountMinor } : {}),
-    ...(date ? (base.kind === "goal" ? { targetDate: date } : { dueDate: date }) : {}),
+    ...(date && base.kind === "goal" ? { targetDate: date } : {}),
+    ...(date && base.kind === "commitment" ? { dueDate: date } : {}),
+    ...(targetDate ? { recordDate: targetDate } : {}),
+    ...(transactionDate ? { date: transactionDate } : {}),
     ...(category ? { category } : {}),
     ...(frequency ? { frequency } : {}),
-    ...(canUseAsName && base.kind !== "budget" && !base.name && base.operation === "create" ? { name: simpleAnswer } : {}),
-    ...(canUseAsName && base.kind !== "budget" && base.operation !== "create" && !base.targetName ? { targetName: simpleAnswer } : {}),
+    ...(transactionName && !base.targetName ? { targetName: transactionName } : {}),
+    ...(canUseAsName && base.kind !== "budget" && base.kind !== "transaction" && !base.name && base.operation === "create" ? { name: simpleAnswer } : {}),
+    ...(canUseAsName && base.kind !== "budget" && base.kind !== "transaction" && base.operation !== "create" && !base.targetName ? { targetName: simpleAnswer } : {}),
   };
 }
 
 type MissingField = "category" | "amount" | "name" | "frequency" | "dueDate" | "targetDate" | "targetName" | "amountOrTarget";
 
 function missingField(draft: PipFinanceActionDraft): MissingField | null {
+  if (draft.kind === "transaction") {
+    if (!draft.targetName) return "targetName";
+    return draft.amountMinor === undefined && !draft.category && !draft.date && !draft.description && !draft.paymentMethod
+      ? "amountOrTarget" : null;
+  }
   if (draft.kind === "budget") return !draft.category ? "category" : draft.amountMinor === undefined ? "amount" : null;
   if (draft.kind === "commitment") {
     if (draft.operation === "create") return !draft.name ? "name" : draft.amountMinor === undefined ? "amount" : !draft.frequency ? "frequency" : !draft.dueDate ? "dueDate" : null;
@@ -249,11 +261,11 @@ function questionFor(field: MissingField, language: "en" | "hi", kind: PipFinanc
     const questions: Record<MissingField, string> = {
       category: "किस खर्च की श्रेणी के लिए बजट बनाना है? जैसे Groceries या Transport.",
       amount: "कितनी राशि रखनी है? ₹ में बताएं।",
-      name: kind === "commitment" ? "इस बिल या सब्सक्रिप्शन का नाम क्या है?" : "इस बचत लक्ष्य का नाम क्या रखें?",
+      name: kind === "commitment" ? "इस बिल या सब्सक्रिप्शन का नाम क्या है?" : kind === "transaction" ? "किस लेन-देन को बदलना है? उसका विवरण या व्यापारी का नाम बताएं।" : "इस बचत लक्ष्य का नाम क्या रखें?",
       frequency: "यह भुगतान कितनी बार होता है: weekly, monthly, quarterly या yearly?",
       dueDate: "इसकी अगली देय तारीख क्या है? कृपया YYYY-MM-DD में बताएं।",
       targetDate: "आप इस बचत लक्ष्य को किस तारीख तक पूरा करना चाहते हैं? YYYY-MM-DD में बताएं।",
-      targetName: "कौन सा पहले से मौजूद बिल या बचत लक्ष्य बदलना है? उसका नाम बताएं।",
+      targetName: kind === "transaction" ? "किस लेन-देन को बदलना है? उसका विवरण या व्यापारी का नाम और जरूरत हो तो तारीख बताएं।" : "कौन सा पहले से मौजूद बिल या बचत लक्ष्य बदलना है? उसका नाम बताएं।",
       amountOrTarget: "कौन सी राशि या तारीख बदलनी है? नई राशि ₹ में या नई तारीख YYYY-MM-DD में बताएं。",
     };
     return questions[field];
@@ -261,11 +273,11 @@ function questionFor(field: MissingField, language: "en" | "hi", kind: PipFinanc
   const questions: Record<MissingField, string> = {
     category: "Which spending category should this budget cover? For example, Groceries or Transport.",
     amount: "What amount should I use? Please give the amount in rupees.",
-    name: kind === "commitment" ? "What should I call this bill or subscription?" : "What should I call this savings goal?",
+    name: kind === "commitment" ? "What should I call this bill or subscription?" : kind === "transaction" ? "Which transaction should I update? Give its description or merchant name." : "What should I call this savings goal?",
     frequency: "How often is this payment due: weekly, monthly, quarterly or yearly?",
     dueDate: "What is its next due date? Please use YYYY-MM-DD.",
     targetDate: "By what date do you want to reach this savings goal? Please use YYYY-MM-DD.",
-    targetName: "Which existing bill or savings goal should I update? Tell me its name.",
+    targetName: kind === "transaction" ? "Which transaction should I update? Give its description or merchant name, and its date if there are similar entries." : "Which existing bill or savings goal should I update? Tell me its name.",
     amountOrTarget: "Which amount or date should I change? Give the new amount in rupees or the new date as YYYY-MM-DD.",
   };
   return questions[field];
@@ -299,6 +311,24 @@ export function findCommitmentTarget(draft: PipFinanceActionDraft, commitments: 
       return normalized.length >= 2 && (normalized === target || normalized.includes(target) || target.includes(normalized));
     }));
   return matches.length === 1 ? matches[0] : null;
+}
+
+export function findTransactionTarget(draft: PipFinanceActionDraft, transactions: readonly Transaction[]): Transaction | null {
+  const target = (draft.targetName ?? "").toLowerCase().trim();
+  if (!target) return null;
+  const candidates = transactions.filter((item) => {
+    if (draft.recordDate && item.date !== draft.recordDate) return false;
+    const description = item.description.toLowerCase();
+    const merchant = (item.merchant ?? "").toLowerCase();
+    return description.includes(target) || merchant.includes(target)
+      || target.includes(description) || (merchant.length > 0 && target.includes(merchant));
+  });
+  const exact = candidates.filter((item) =>
+    item.description.toLowerCase() === target || (item.merchant ?? "").toLowerCase() === target,
+  );
+  if (exact.length === 1) return exact[0] ?? null;
+  if (exact.length > 1) return null;
+  return candidates.length === 1 ? candidates[0] ?? null : null;
 }
 
 export function findGoalTarget(draft: PipFinanceActionDraft, goals: readonly SavingsGoal[]): SavingsGoal | null {
