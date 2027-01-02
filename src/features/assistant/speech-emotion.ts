@@ -17,7 +17,7 @@ export function getPipSpeechDelivery(text: string): PipSpeechDelivery {
   if (/\b(?:hurray|congratulations|saved more|savings improved|goal reached|great progress|well done|you did it)\b|वाह|शाबाश|बधाई|बचत.{0,18}(?:बढ़ी|बेहतर|ज्यादा)|कमाल/i.test(value)) {
     return { emotion: "joyful", pitch: 1.12, rate: 1.22 };
   }
-  if (/\b(?:urgent|urgently|emergency|shortfall|not enough|fell short|difficult month|time-sensitive|i understand this is stressful|that sounds stressful|let's work through this)\b|तुरंत|जरूरी|ज़रूरी|परेशानी|परेशान|कम पड़|कमी|घाटा|समझ सकता|समझ सकती/i.test(value)) {
+  if (/\b(?:urgent|urgently|emergency|shortfall|not enough|fell short|difficult month|time-sensitive|overwhelmed|worried|anxious|panic|panicking|scared|frustrated|stressed|i understand this is stressful|that sounds stressful|let's work through this)\b|तुरंत|जरूरी|ज़रूरी|परेशानी|परेशान|कम पड़|कमी|घाटा|तनाव|चिंता|घबराहट|डर|समझ गया|समझ गई|समझ सकता|समझ सकती/i.test(value)) {
     return { emotion: "empathetic", pitch: 1.02, rate: 1.16 };
   }
   if (/\b(?:let me check|one moment|looking through|checking your records|analysing|analyzing|based on your records)\b|एक मिनट|जांचता|देखता हूं|देखती हूं|तुलना कर|रिकॉर्ड के आधार पर/i.test(value)) {
