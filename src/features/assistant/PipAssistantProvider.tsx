@@ -33,9 +33,9 @@ type BrowserSpeechRecognitionConstructor = {
 };
 type PipSpeechWindow = Window & {SpeechRecognition?:BrowserSpeechRecognitionConstructor;webkitSpeechRecognition?:BrowserSpeechRecognitionConstructor};
 type PendingUrgentCashNeed = {
- amountMinor: number;
+ amountMinor: number | null;
  deadlineDays: number | null;
- stage: "classify_transfer" | "loan_direction" | "verify_direction" | "repayment" | "deadline" | "available_balance" | "goal_review";
+ stage: "amount" | "classify_transfer" | "loan_direction" | "verify_direction" | "repayment" | "deadline" | "available_balance" | "goal_review";
  transfer: Transaction | null;
  goalOptions?: UrgentCashGoalOption[];
  monthlyPotentialMinor?: number;
@@ -295,6 +295,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\b/i.test(prompt.trim())
     || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
     || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
+    || pendingUrgent.stage==="amount" && parsePurchasePrice(prompt)!==null
     || pendingUrgent.stage==="available_balance" && parsePurchasePrice(prompt)!==null
     || pendingUrgent.stage==="goal_review" && (/^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\b|\b(?:use|touch|protect|delay|reallocate)\b/i.test(prompt.trim()) || Boolean(pendingUrgent.goalOptions?.some((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")))))
     || /^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim())
@@ -387,9 +388,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      source="Urgent cash planning cancelled";
     }else if(urgentNeedIntent){
      if(urgentNeedIntent.amountMinor===null){
-      pendingUrgentCashNeedRef.current=null;
-      answer=language==="hi"?"कितने रुपये चाहिए और कब तक? उदाहरण: आज ₹5,000 चाहिए।":"How much do you need, and by when? For example: ₹5,000 by today.";
-      source="Urgent cash details";
+      const need:PendingUrgentCashNeed={amountMinor:null,deadlineDays:urgentNeedIntent.deadlineDays,stage:"amount",transfer:null};
+      pendingUrgentCashNeedRef.current=need;
+      answer=language==="hi"?"कितनी रकम चाहिए? रुपये में बताएं, जैसे ₹5,000।":"How much do you need? Tell me the amount in rupees, for example ₹5,000.";
+      if(need.deadlineDays===null)answer+="\\n\\n"+(language==="hi"?"और यह रकम कब तक चाहिए — आज, कल या कुछ दिनों में?":"Also, when do you need it — today, tomorrow or within a few days?");
+      source="Urgent cash · amount required";
      }else{
       const need:PendingUrgentCashNeed={
        amountMinor:urgentNeedIntent.amountMinor,deadlineDays:urgentNeedIntent.deadlineDays,stage:"deadline",transfer:null,
@@ -414,6 +417,23 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        source="Urgent cash · deadline details";
       }else{
        finishUrgentPlan(need);
+      }
+     }
+    }else if(pendingUrgent?.stage==="amount"){
+     const amountMinor=parsePurchasePrice(prompt);
+     if(amountMinor===null){
+      answer=language==="hi"?"रुपये में सही रकम बताएं, जैसे ₹5,000।":"Please enter a valid amount in rupees, for example ₹5,000.";
+      pendingUrgentCashNeedRef.current=pendingUrgent;
+      source="Urgent cash · amount required";
+     }else{
+      pendingUrgent.amountMinor=amountMinor;
+      if(pendingUrgent.deadlineDays===null){
+       pendingUrgent.stage="deadline";
+       pendingUrgentCashNeedRef.current=pendingUrgent;
+       answer=language==="hi"?"आपको "+formatMoney(amountMinor)+" कब तक चाहिए — आज, कल या कितने दिनों में?":"When do you need "+formatMoney(amountMinor)+" — today, tomorrow or within how many days?";
+       source="Urgent cash · deadline details";
+      }else{
+       finishUrgentPlan(pendingUrgent);
       }
      }
     }else if(pendingUrgent?.stage==="classify_transfer"&&pendingUrgent.transfer){
