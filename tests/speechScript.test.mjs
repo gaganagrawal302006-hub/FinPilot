@@ -36,3 +36,8 @@ test("speaks rupee amounts as natural Hindi words",()=>{
 test("prepares speech with both human-readable dates and currency",()=>{
  assert.equal(preparePipSpeechText("Paid ₹200 on 2027-01-01","en"),"Paid two hundred rupees on 1 January 2027");
 });
+
+
+test("repairs the observed voice transcription of borrower lookup", () => {
+ assert.equal(formatVoiceTranscript("Voest de bor ouar.", "en"), "Who is the borrower?");
+});
