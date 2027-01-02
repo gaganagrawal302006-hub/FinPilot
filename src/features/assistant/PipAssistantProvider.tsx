@@ -311,7 +311,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    const loanRepaymentIntent=isPersonal?parseLoanRepaymentIntent(prompt,getTodayIsoDate()):null;
    const matchedRepaymentLoans=loanRepaymentIntent?findOpenLoansForRecipient(transactions,loanRepaymentIntent.recipient):[];
    const isLoanRepayment=Boolean(loanRepaymentIntent);
-   const isLoanLookupQuery=isPersonal && isOutstandingLoanQuestion(prompt);
+   const isLoanLookupQuery=isOutstandingLoanQuestion(prompt);
    if(isPersonal && couldBeCompletedTransaction(prompt) && !isLoanRepayment && !isMerchantFollowUp && tool!=="budget_monitor" && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action"){
     try{
      const rawIntent=await callHostedMoneyCoach("interpret",prompt);
@@ -458,27 +458,34 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       }
      }
    }else if(isLoanLookupQuery){
-    const outstandingLoans=findOutstandingLoans(transactions);
-    if(!outstandingLoans.length){
+    if(!user||!isPersonal){
      answer=language==="hi"
-      ?"आपके रिकॉर्ड में अभी कोई बकाया दिया हुआ उधार नहीं मिला।"
-      :"I couldn't find any currently outstanding loans in your records.";
+      ?"अपने निजी रिकॉर्ड में उधार की जानकारी देखने के लिए पहले साइन इन करें।"
+      :"Sign in to check borrower names and outstanding loans in your private records.";
+     source="Sign-in required";
     }else{
-     const loanLines=outstandingLoans.map((loan)=>{
-      const borrower=loan.loanRecipient?.trim()||null;
-      const dateLabel=new Date(loan.date+"T12:00:00").toLocaleDateString(language==="hi"?"hi-IN":"en-IN",{day:"numeric",month:"long",year:"numeric"});
-      const outstandingLabel=formatMoney(getLoanOutstandingMinor(loan,transactions));
-      if(language==="hi"){
-       return "• "+(borrower??"उधार लेने वाले का नाम दर्ज नहीं")+" — "+outstandingLabel+" अभी वापस आना बाकी है ("+dateLabel+" को दिया था)।";
-      }
-      return "• "+(borrower??"Borrower name not recorded")+" — "+outstandingLabel+" still to be collected (lent on "+dateLabel+").";
-     });
-     answer=language==="hi"
-      ?"आपके रिकॉर्ड में "+outstandingLoans.length+" बकाया दिए हुए उधार हैं:\\n"+loanLines.join("\\n")
-      :"You have "+outstandingLoans.length+" outstanding "+(outstandingLoans.length===1?"loan":"loans")+":\\n"+loanLines.join("\\n");
+     const outstandingLoans=findOutstandingLoans(transactions);
+     if(!outstandingLoans.length){
+      answer=language==="hi"
+       ?"आपके रिकॉर्ड में अभी कोई बकाया दिया हुआ उधार नहीं मिला।"
+       :"I couldn't find any currently outstanding loans in your records.";
+     }else{
+      const loanLines=outstandingLoans.map((loan)=>{
+       const borrower=loan.loanRecipient?.trim()||null;
+       const dateLabel=new Date(loan.date+"T12:00:00").toLocaleDateString(language==="hi"?"hi-IN":"en-IN",{day:"numeric",month:"long",year:"numeric"});
+       const outstandingLabel=formatMoney(getLoanOutstandingMinor(loan,transactions));
+       if(language==="hi"){
+        return "• "+(borrower??"उधार लेने वाले का नाम दर्ज नहीं")+" — "+outstandingLabel+" अभी वापस आना बाकी है ("+dateLabel+" को दिया था)।";
+       }
+       return "• "+(borrower??"Borrower name not recorded")+" — "+outstandingLabel+" still to be collected (lent on "+dateLabel+").";
+      });
+      answer=language==="hi"
+       ?"आपके रिकॉर्ड में "+outstandingLoans.length+" बकाया दिए हुए उधार हैं:\n"+loanLines.join("\n")
+       :"You have "+outstandingLoans.length+" outstanding "+(outstandingLoans.length===1?"loan":"loans")+":\n"+loanLines.join("\n");
+     }
+     source="Loan lookup";
+     triggerMascotAction("reviewing");
     }
-    source="Loan lookup";
-    triggerMascotAction("reviewing");
    }else if(isLoanRepayment && loanRepaymentIntent){
     if(!user||!isPersonal){
      answer="Sign in to match this repayment to your private loan records.";source="Sign-in required";
