@@ -47,7 +47,7 @@ function parseSpokenNumber(phrase: string): number | null {
 /** Convert spoken Indian-English/Hindi amount phrases to numeric rupees deterministically. */
 export function normaliseSpokenMoneyAmounts(input: string): string {
   let text = input
-    .replace(/(\d+(?:\.\d+)?)\s*(?:hazaar|hazar|hajar|हजार|हज़ार)(?=$|[^\p{L}])/giu, "$1 thousand")
+    .replace(/(\d+(?:\.\d+)?)\s*(?:hazaar|hazar|hajar|hzar|hazr|hajaar|हजार|हज़ार)(?=$|[^\p{L}])/giu, "$1 thousand")
     .replace(/(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)(?=$|[^\p{L}])/giu, "$1 lakh");
 
   const spokenUnit = new RegExp(
@@ -61,7 +61,7 @@ export function normaliseSpokenMoneyAmounts(input: string): string {
     return lead + String(value * multiplier);
   });
 
-  const amountCue = "(?:spent|spend|paid|pay|bought|purchase|purchased|received|receive|earned|save|saving|budget|limit|target|goal|amount|kharch(?:a)?|bachao|bachana|bachat|लक्ष्य|बचत|बचाना|खर्च|खर्चा|दिए|दिया|मिले|मिला|मिली)";
+  const amountCue = "(?:spent|spend|paid|pay|bought|purchase|purchased|received|receive|earned|save|saving|budget|limit|target|goal|amount|kharch(?:a)?|bach|bacha|bachao|bachana|bachat|लक्ष्य|बचत|बचाना|खर्च|खर्चा|दिए|दिया|मिले|मिला|मिली)";
   const bareAmount = new RegExp(
     "(\\b" + amountCue + "\\s+(?:(?:to|for|of|ka|ki|ke|में|पर|के लिए)\\s+)?|(?:₹|rs\\.?|inr)\\s*)(" + NUMBER_SEQUENCE + ")(?=$|\\s+(?:on|for|from|to|at|by|in|पर|पे|प्र|में|से|के लिए|की|का|के|खर्च|खर्चा|बचाना))",
     "giu",
