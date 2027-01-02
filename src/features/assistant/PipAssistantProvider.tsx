@@ -12,7 +12,7 @@ import { parseConversationalTransaction, type ConversationalTransactionDraft } f
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 import { getPipSpeechDelivery } from "./speech-emotion";
-import { findShortfallMatch } from "./historical-shortfall";
+import { findShortfallMatch, isShortfallQuestion } from "./historical-shortfall";
 
 type BrowserSpeechRecognition = {
  lang:string; continuous:boolean; interimResults:boolean; maxAlternatives:number; processLocally?:boolean;
@@ -170,7 +170,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   let tool=selectMoneyAgentTool(prompt);
   try{
    let modelIntent:null|ReturnType<typeof validateModelIntent>=null;
-   if(modelStatus==="ready"){
+   const isShortfall=isPersonal && isShortfallQuestion(prompt);
+   if(modelStatus==="ready" && !isShortfall){
     try{
      const rawIntent=await askLocalModel(prompt,"interpret");
      modelIntent=validateModelIntent(rawIntent);
@@ -182,7 +183,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const parsed=parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const parsed=isShortfall?{kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|udhaar|udhar|purchase|bought|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\b|(?:उधार|उधार दिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
    const purposeLabel=/\b(?:loan|lent|udhaar|udhar)\b|उधार/i.test(prompt)?"loan given"
     :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
@@ -256,9 +257,12 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       source="Save failed";
      }
     }
-   }else if(isPersonal && findShortfallMatch(prompt,transactions,getTodayIsoDate())){
+   }else if(isShortfall){
     const match=findShortfallMatch(prompt,transactions,getTodayIsoDate());
-    if(!match)throw new Error("Historical transaction match disappeared.");
+    if(!match){
+     answer=language==="hi"?"मुझे पुराने रिकॉर्ड में कोई साफ़ UPI या किसी व्यक्ति को भेजा गया भुगतान नहीं मिला। किस तारीख या किस व्यक्ति वाला ट्रांजैक्शन देखना है?":"I could not find a clear matching UPI or person-to-person outflow in your records. Which date or person should I check?";
+     source="Historical transaction search";
+    }else{
     pendingShortfallRef.current=match.transaction;
     const dateLabel=new Date(match.transaction.date+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
     const amountLabel=formatMoney(match.transaction.amountMinor);
@@ -268,6 +272,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      : "I found a possible match in your older UPI outflows: "+amountLabel+" "+(person?"to "+person+" ":"")+"on "+dateLabel+". Was this money lent, a purchase/payment, or a transfer between your own accounts? I haven't changed any record.";
     source="Historical transaction match · confirmation needed";
     triggerMascotAction("reviewing");
+    }
    }else{
     triggerMascotAction(getMascotActionForTool(tool));
     answer=buildFallbackMoneyAnswer(prompt,snapshot,language);
