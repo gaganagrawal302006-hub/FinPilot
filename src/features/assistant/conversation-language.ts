@@ -8,7 +8,7 @@ const HINDI_CUES = new Set([
   "kitne", "kitni", "kal", "kharch", "kharcha", "kharchaa", "kitne", "kya",
   "mujhe", "mera", "meri", "mere", "maine", "mein", "mila", "mili",
   "paise", "paisa", "rupaye", "rupay", "se", "tha", "thi",
-  "bataiye", "dikhao", "chahiye", "kam", "zyada", "kitni", "bachana", "bachao", "bachat", "bacha", "bach", "skta", "sakta", "sakti", "kaise", "jaldi", "jald", "ksiney", "kisne", "lia", "udhra", "hzar",
+  "bataiye", "dikhao", "chahiye", "kam", "zyada", "kitni", "bachana", "bachao", "bachat", "bacha", "bach", "skta", "sakta", "sakti", "kaise", "jaldi", "jald", "ksiney", "kisne", "lia", "udhra", "hzar", "jod", "jodna", "jama", "ikhatta",
   "chai", "chay", "gajar", "gaajar", "sabji", "sabzi", "diye", "diya", "udhar", "udhaar",
   "khareeda", "khareedi", "khareede", "paise", "chahta", "chahti", "hoon", "hun", "raha", "rahi",
   "de", "liya", "liye", "lii", "kharch", "kharcha", "uda", "rupaye",
