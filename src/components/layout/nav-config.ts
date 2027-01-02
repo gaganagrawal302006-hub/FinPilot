@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, CalendarClock, CircleHelp,
+  ArrowLeftRight, CalendarClock, ChartNoAxesCombined, CircleHelp,
   FileText, FolderOpen, Home, PiggyBank, Settings, Sparkles,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -18,6 +18,7 @@ export const APP_NAV_ITEMS: readonly NavItemConfig[] = [
   { path: "/app/transactions", label: "Transactions", shortLabel: "Activity", icon: ArrowLeftRight, group: "primary", showMonthSelector: true },
   { path: "/app/commitments", label: "Bills & subscriptions", shortLabel: "Bills", icon: CalendarClock, group: "primary" },
   { path: "/app/goals", label: "Savings goals", shortLabel: "Savings", icon: PiggyBank, group: "primary" },
+  { path: "/app/budgets", label: "Spending budgets", shortLabel: "Budgets", icon: ChartNoAxesCombined, group: "primary" },
   { path: "/app/insights", label: "Money guide", shortLabel: "Guide", icon: Sparkles, group: "secondary", showMonthSelector: true },
   { path: "/app/reports", label: "Reports", icon: FileText, group: "secondary", showMonthSelector: true },
   { path: "/app/documents", label: "Documents", icon: FolderOpen, group: "secondary" },
