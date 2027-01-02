@@ -1,4 +1,4 @@
-import { formatPipDatesForSpeech } from "./speech-script";
+import { formatPipDatesForSpeech, formatPipMoneyForSpeech } from "./speech-script";
 
 export type PipSpeechEmotion = "joyful" | "empathetic" | "thinking" | "encouraging" | "calm";
 
