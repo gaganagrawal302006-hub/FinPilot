@@ -13,7 +13,7 @@ export function CinematicWelcome({ onStart }: { onStart: () => void }) {
       <div className="fp-intro-orbit fp-intro-orbit-one" aria-hidden="true" />
       <div className="fp-intro-orbit fp-intro-orbit-two" aria-hidden="true" />
       <div className="fp-intro-core" aria-hidden="true">
-        <div className="fp-intro-core-inner"><BrandMark size={92} /></div>
+        <div className="fp-intro-core-inner"><BrandMark size={124} /></div>
       </div>
       <div className="fp-intro-copy">
         <span className="fp-intro-kicker">Your money, in focus</span>
