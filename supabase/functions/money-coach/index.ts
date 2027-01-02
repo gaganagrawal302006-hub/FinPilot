@@ -90,7 +90,9 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "Pip is receiving requests too quickly. Please try again shortly.", code: "PIP_RATE_LIMIT" }, 429);
   }
 
-  const apiKey = Deno.env.get("QWEN_API_KEY")?.trim();
+  // Generic PIP_AI_* overrides let the project test another OpenAI-compatible provider
+  // without changing browser code; QWEN_* remains the default configuration.
+  const apiKey = (Deno.env.get("PIP_AI_API_KEY") ?? Deno.env.get("QWEN_API_KEY"))?.trim();
   if (!apiKey) {
     return jsonResponse({
       error: "Hosted AI is not configured yet. Pip is using its verified answer fallback.",
@@ -116,7 +118,7 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "The Pip prompt must contain between 1 and 18,000 characters." }, 400);
   }
 
-  const endpoint = Deno.env.get("QWEN_BASE_URL")?.trim()
+  const endpoint = (Deno.env.get("PIP_AI_BASE_URL") ?? Deno.env.get("QWEN_BASE_URL"))?.trim()
     || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions";
   let endpointUrl: URL;
   try {
@@ -126,7 +128,7 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "The Qwen endpoint configuration is invalid." }, 503);
   }
 
-  const model = Deno.env.get("QWEN_MODEL")?.trim() || "qwen3.8-flash";
+  const model = (Deno.env.get("PIP_AI_MODEL") ?? Deno.env.get("QWEN_MODEL"))?.trim() || "qwen3.8-flash";
   const systemPrompt = mode === "interpret"
     ? [
       "Classify the user's message for FinPilot. Understand natural English, spelling mistakes, Hindi, Roman Hindi and Hinglish.",
@@ -164,7 +166,7 @@ Deno.serve(async (request: Request) => {
         ],
         temperature: mode === "interpret" ? 0 : 0.25,
         max_tokens: mode === "interpret" ? 120 : 420,
-        enable_thinking: false,
+        ...(endpointUrl.hostname.endsWith("aliyuncs.com") ? { enable_thinking: false } : {}),
         stream: false,
       }),
       signal: controller.signal,
