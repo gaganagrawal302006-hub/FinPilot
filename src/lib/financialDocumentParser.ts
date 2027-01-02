@@ -22,9 +22,9 @@ function parseDate(value: string | undefined): string | null {
   const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   const monthName = raw.match(/^(\d{1,2})[\s-]+([A-Za-z]{3,9})[\s,-]+(\d{4})$/);
-  let year = 0;
-  let month = 0;
-  let day = 0;
+  let year: number;
+  let month: number;
+  let day: number;
   if (iso) {
     year = Number(iso[1]); month = Number(iso[2]); day = Number(iso[3]);
   } else if (dmy) {
@@ -80,7 +80,7 @@ function extractCounterparty(text: string): string | null {
     /(?:received\s+from|credited\s+by|from)\s*[:#-]?\s*([A-Za-z][A-Za-z .'-]{1,45})/i,
   ];
   for (const pattern of patterns) {
-    const value = text.match(pattern)?.[1]?.split(/\n|  /)[0]?.trim();
+    const value = text.match(pattern)?.[1]?.split(/\n| {2}/)[0]?.trim();
     if (value) return value.replace(/[.,:;]+$/, "").slice(0, 50);
   }
   return null;
