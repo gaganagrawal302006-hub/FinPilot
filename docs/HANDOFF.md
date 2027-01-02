@@ -175,3 +175,13 @@ npm run build
 - Speech synthesis now uses faster, sentence-sized utterances, waits briefly for browser voices to load, selects a matching English/Hindi voice where available, and changes speech rate/pitch plus mascot action for supportive, thoughtful and urgent replies. The browser speech engine still controls the actual voice quality and expressiveness; no paid or hosted speech API is used.
 - Regression tests cover urgent English/Hinglish wording, deadline detection, loan-direction clarification, earmarked goal balances, faster delivery, speech cleanup and chunking.
 - This work is contained in PR #11 on `feature/ps2-final-completion`. Do not merge or deploy until all GitHub quality checks and manual browser/device QA are complete.
+
+
+## January 2, 2027 — persistent bill-payment matching
+
+- Added a user-confirmed workflow on Bills & recurring commitments to match an existing expense to a commitment for the selected month.
+- Match suggestions are ranked by merchant/name, category and amount similarity; possible duplicates and already-linked expenses are excluded. No payment is auto-confirmed.
+- The match is persisted in the existing commitments.history JSONB field with transaction ID, payment date, actual amount and amount-difference flag. No migration or table change is required.
+- Budget commitment calculations now prefer a confirmed paid-history entry over the legacy text/amount heuristic, preventing a confirmed bill from remaining counted as upcoming.
+- A selected transaction is linked, never copied; the workflow cannot create a duplicate expense.
+- Validation: GitHub Actions quality workflow to run on this branch update. Browser interaction and Supabase persistence still require manual verification before release.

@@ -133,6 +133,10 @@ export function buildMoneyAgentSnapshot(
     .map((item) => item.commitment);
   const normaliseReference = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const commitmentAlreadyPaid = (commitment: Commitment) => {
+    // A user-confirmed bill history entry is stronger evidence than a text/amount heuristic.
+    if ((commitment.history ?? []).some(
+      (entry) => entry.status === "paid" && entry.date.slice(0, 7) === monthKey,
+    )) return true;
     const references = [commitment.name, commitment.merchant ?? ""]
       .map(normaliseReference)
       .filter((value) => value.length >= 4);

@@ -144,3 +144,8 @@ Produce a compact review containing:
 ## Implementation status
 
 This document is the target contract. Existing code already contains deterministic money-agent tools, transaction parsing, purchase/urgent-cash planning, savings/budget/bill operations and optional local-model support. Before claiming full completion, each catalogue item must be mapped to a real operation and covered by tests. A screen or suggestion alone does not count as a working feature.
+
+
+## Implemented bill-payment matching
+
+The Bills screen can now match a user-selected existing expense to a commitment. Candidate expenses are limited to the selected month, exclude possible duplicates and transactions already linked to another commitment, and are ranked by merchant/name, category and amount similarity. The user must confirm the match. The selected transaction ID, amount and date are stored in the commitment's existing JSONB history field, so this requires no new table or schema migration. A confirmed paid-history entry takes precedence over the older heuristic when calculating unpaid commitments for budget headroom. A transaction is never duplicated by the matching workflow.

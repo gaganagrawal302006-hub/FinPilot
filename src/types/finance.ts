@@ -73,6 +73,10 @@ export interface CommitmentHistoryEntry {
   date: string;
   billedMinor: number;
   status: "paid" | "recorded" | "changed";
+  /** Existing transaction confirmed as the payment evidence for this entry. */
+  transactionId?: string;
+  /** True when the linked payment differs from the expected commitment amount. */
+  amountChanged?: boolean;
   note?: string;
 }
 
