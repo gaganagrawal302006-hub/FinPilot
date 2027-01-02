@@ -65,7 +65,9 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
     const details = documentScan.details;
     const amount = details.amountMinor === null ? "an unclear amount" : formatMoney(details.amountMinor);
     const person = details.counterparty ? " to " + details.counterparty : "";
-    setQuestion("I uploaded a payment proof showing " + amount + person + ". Help me classify it as a purchase, money lent, repayment or my own transfer. Do not save it until I confirm.");
+    const direction = details.direction === "credit" ? "incoming credit" : details.direction === "debit" ? "outgoing debit" : "payment";
+    const date = details.date ? " dated " + details.date : "";
+    setQuestion("I uploaded a payment proof showing an " + direction + " of " + amount + person + date + ". Help me classify it as a purchase, money lent, loan repayment, gift or my own transfer. Do not save it until I confirm.");
     setQuestionInputMode("text");
   };
   const compact = variant === "drawer";
