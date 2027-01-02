@@ -1,5 +1,5 @@
 import type { Budget, Commitment, SavingsGoal, Transaction } from "../types/finance";
-import { shiftMonthKey } from "./dates";
+import { formatMonthLabel, shiftMonthKey } from "./dates";
 import { formatMoney } from "./formatters";
 import { normaliseExpenseCategory } from "./categories";
 import { buildBudgetPlanSuggestions, type BudgetPlanSuggestion } from "./budget-planner";
@@ -259,7 +259,7 @@ export function buildMoneyAgentSnapshot(
 
 export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
   const facts: string[] = [];
-  facts.push(`Recorded spending in ${snapshot.monthKey}: ${formatMoney(snapshot.spentMinor)}.`);
+  facts.push(`Recorded spending in ${formatMonthLabel(snapshot.monthKey)}: ${formatMoney(snapshot.spentMinor)}.`);
   if (snapshot.loans.length) facts.push(`Outstanding personal loans: ${snapshot.loans.map((loan) => `${loan.recipient}: ${formatMoney(loan.outstandingMinor)} remaining from ${formatMoney(loan.originalAmountMinor)} lent on ${loan.date}`).join("; ")}.`);
   if (snapshot.incomeMinor > 0) {
     facts.push(`Recorded income: ${formatMoney(snapshot.incomeMinor)}. Recorded difference: ${formatMoney(snapshot.moneyLeftMinor)} (not a bank balance).`);
@@ -269,9 +269,9 @@ export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
 
   if (snapshot.previousMonthHasRecords) {
     const change = snapshot.spentMinor - snapshot.previousSpentMinor;
-    facts.push(`Total spending changed by ${formatMoney(Math.abs(change))} compared with ${snapshot.previousMonthKey} (${change > 0 ? "higher" : change < 0 ? "lower" : "unchanged"}).`);
+    facts.push(`Total spending changed by ${formatMoney(Math.abs(change))} compared with ${formatMonthLabel(snapshot.previousMonthKey)} (${change > 0 ? "higher" : change < 0 ? "lower" : "unchanged"}).`);
     const biggestIncrease = [...snapshot.categories].filter((item) => item.differenceMinor > 0).sort((a, b) => b.differenceMinor - a.differenceMinor)[0];
-    if (biggestIncrease) facts.push(`${biggestIncrease.name} spending is up by ${formatMoney(biggestIncrease.differenceMinor)} compared with ${snapshot.previousMonthKey}.`);
+    if (biggestIncrease) facts.push(`${biggestIncrease.name} spending is up by ${formatMoney(biggestIncrease.differenceMinor)} compared with ${formatMonthLabel(snapshot.previousMonthKey)}.`);
   } else {
     facts.push("There are not enough previous-month records for a fair month-to-month spending comparison.");
   }
@@ -320,7 +320,7 @@ export function getVerifiedMoneyFacts(snapshot: MoneyAgentSnapshot): string[] {
   if (snapshot.nextMonthEstimateMinor !== null) {
     const forecast = snapshot.expenseForecast;
     facts.push(
-      `A next-month spending estimate for ${forecast.nextMonthKey} is ${formatMoney(snapshot.nextMonthEstimateMinor)} including ${formatMoney(forecast.scheduledCommitmentsMinor)} in known commitments. The historical-spending baseline is ${formatMoney(forecast.baseForecastMinor ?? 0)} and is based on ${forecast.monthsObserved} months with recorded expenses.`,
+      `A next-month spending estimate for ${formatMonthLabel(forecast.nextMonthKey)} is ${formatMoney(snapshot.nextMonthEstimateMinor)} including ${formatMoney(forecast.scheduledCommitmentsMinor)} in known commitments. The historical-spending baseline is ${formatMoney(forecast.baseForecastMinor ?? 0)} and is based on ${forecast.monthsObserved} months with recorded expenses.`,
     );
     if (forecast.lowerBoundMinor !== null && forecast.upperBoundMinor !== null) {
       facts.push(`The estimated range is ${formatMoney(forecast.lowerBoundMinor)} to ${formatMoney(forecast.upperBoundMinor)}; this is an estimate, not a guarantee.`);
@@ -419,7 +419,7 @@ export function runMoneyAgentTool(
         return [`Not enough recorded history: ${forecast.monthsObserved} months contain expenses; at least three are needed for a forecast.`];
       }
       return [
-        `Estimated total for ${forecast.nextMonthKey}: ${formatMoney(forecast.totalForecastMinor)}.`,
+        `Estimated total for ${formatMonthLabel(forecast.nextMonthKey)}: ${formatMoney(forecast.totalForecastMinor)}.`,
         `Historical spending baseline: ${formatMoney(forecast.baseForecastMinor ?? 0)}; known scheduled commitments added once: ${formatMoney(forecast.scheduledCommitmentsMinor)}.`,
         `Forecast range: ${formatMoney(forecast.lowerBoundMinor ?? 0)} to ${formatMoney(forecast.upperBoundMinor ?? 0)}; confidence label: ${forecast.confidence}; months observed: ${forecast.monthsObserved}.`,
         ...forecast.categories.slice(0, 6).map((item) => `${item.category}: ${formatMoney(item.estimatedAmountMinor)} estimated from ${item.monthsWithRecords} months with records.`),
@@ -468,8 +468,8 @@ export function runMoneyAgentTool(
           const direction = item.differenceMinor > 0 ? "increased by"
             : item.differenceMinor < 0 ? "decreased by" : "was unchanged at";
           return item.differenceMinor === 0
-            ? `${item.name}: spending ${direction} ${formatMoney(item.spentMinor)} versus ${snapshot.previousMonthKey}.`
-            : `${item.name}: spending ${direction} ${formatMoney(Math.abs(item.differenceMinor))} versus ${snapshot.previousMonthKey}; ${formatMoney(item.spentMinor)} recorded this month.`;
+            ? `${item.name}: spending ${direction} ${formatMoney(item.spentMinor)} versus ${formatMonthLabel(snapshot.previousMonthKey)}.`
+            : `${item.name}: spending ${direction} ${formatMoney(Math.abs(item.differenceMinor))} versus ${formatMonthLabel(snapshot.previousMonthKey)}; ${formatMoney(item.spentMinor)} recorded this month.`;
         })
         : ["Not enough previous-month spending records for a fair category comparison."];
       return [
@@ -496,6 +496,7 @@ export function buildMoneyAgentPrompt(question: string, snapshot: MoneyAgentSnap
     "Your role: explain the user's own recorded spending, compare categories, highlight bills and spending limits, and help with savings goals.",
     language === "hi" ? "उत्तर सरल, स्वाभाविक हिंदी में दें और ₹ राशि का उपयोग करें। शांत, सम्मानजनक और व्यावहारिक रहें। उपयोगकर्ता को शर्मिंदा न करें।" : "Use plain English and ₹ amounts. Be calm, respectful and practical. Never shame the user.",
     "Only explain facts present in the verified facts and structured summary below. Do not invent transactions, merchants, causes, prices, dates or amounts.",
+    "When mentioning month keys, write the month name and year (for example, January 2027). Never read or display a raw YYYY-MM value as a date.",
     "Do not do arithmetic in your response. Reuse only the exact figures supplied below.",
     "Never claim groceries rose because vegetables became expensive. Never predict prices.",
     "Only discuss next-month estimates when one is supplied. Describe it as an estimate based on up to six previous calendar months, with at least three months containing recorded spending required.",
@@ -605,7 +606,7 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
   if (tool === "spending_forecast") {
     const forecast = snapshot.expenseForecast;
     if (forecast.totalForecastMinor === null) return `अगले महीने का कुल खर्च अनुमानित करने के लिए अभी पर्याप्त इतिहास नहीं है। ${forecast.monthsObserved} महीनों में खर्च दर्ज है; कम-से-कम तीन महीने चाहिए। अगले महीने के ज्ञात तय भुगतान ${formatMoney(forecast.scheduledCommitmentsMinor)} हैं।`;
-    return `${forecast.nextMonthKey} के लिए अनुमानित कुल खर्च ${formatMoney(forecast.totalForecastMinor)} है। इसमें पुराने खर्चों का आधार ${formatMoney(forecast.baseForecastMinor ?? 0)} और ज्ञात तय भुगतान ${formatMoney(forecast.scheduledCommitmentsMinor)} शामिल हैं। अनुमानित सीमा ${formatMoney(forecast.lowerBoundMinor ?? 0)} से ${formatMoney(forecast.upperBoundMinor ?? 0)} है; यह गारंटी नहीं है।`;
+    return `${formatMonthLabel(forecast.nextMonthKey)} के लिए अनुमानित कुल खर्च ${formatMoney(forecast.totalForecastMinor)} है। इसमें पुराने खर्चों का आधार ${formatMoney(forecast.baseForecastMinor ?? 0)} और ज्ञात तय भुगतान ${formatMoney(forecast.scheduledCommitmentsMinor)} शामिल हैं। अनुमानित सीमा ${formatMoney(forecast.lowerBoundMinor ?? 0)} से ${formatMoney(forecast.upperBoundMinor ?? 0)} है; यह गारंटी नहीं है।`;
   }
   const top = snapshot.categories[0];
   const rising = snapshot.previousMonthHasRecords
@@ -613,7 +614,7 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
       .sort((a, b) => b.differenceMinor - a.differenceMinor).slice(0, 3)
     : [];
   const lines = [
-    `${snapshot.monthKey} में आपने ${formatMoney(snapshot.spentMinor)} खर्च दर्ज किया है।`,
+    `${formatMonthLabel(snapshot.monthKey)} में आपने ${formatMoney(snapshot.spentMinor)} खर्च दर्ज किया है।`,
     snapshot.incomeMinor > 0
       ? `आपने ${formatMoney(snapshot.incomeMinor)} आय दर्ज की है। आय और खर्च का दर्ज अंतर ${formatMoney(snapshot.moneyLeftMinor)} है; यह बैंक बैलेंस नहीं है।`
       : "अपनी आय जोड़ें, ताकि दर्ज आय और खर्च के बीच का अंतर निकाला जा सके।",
@@ -675,16 +676,16 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
       return `A rough next-month estimate for ${selectedCategory.name} is ${formatMoney(selectedCategory.nextMonthEstimateMinor)}. It is based on the preceding months with recorded activity in this category, not a guarantee.`;
     }
     if (!snapshot.previousMonthHasRecords) {
-      return `I have ${formatMoney(selectedCategory.spentMinor)} recorded for ${selectedCategory.name} in ${snapshot.monthKey}. There is not enough previous-month activity to say whether it increased.`;
+      return `I have ${formatMoney(selectedCategory.spentMinor)} recorded for ${selectedCategory.name} in ${formatMonthLabel(snapshot.monthKey)}. There is not enough previous-month activity to say whether it increased.`;
     }
     const change = selectedCategory.differenceMinor;
     if (change > 0) {
-      return `${selectedCategory.name} spending is ${formatMoney(change)} higher than ${snapshot.previousMonthKey}. You recorded ${formatMoney(selectedCategory.spentMinor)} this month and ${formatMoney(selectedCategory.previousSpentMinor)} last month. The records show the change, but not its reason.`;
+      return `${selectedCategory.name} spending is ${formatMoney(change)} higher than ${formatMonthLabel(snapshot.previousMonthKey)}. You recorded ${formatMoney(selectedCategory.spentMinor)} this month and ${formatMoney(selectedCategory.previousSpentMinor)} last month. The records show the change, but not its reason.`;
     }
     if (change < 0) {
-      return `${selectedCategory.name} spending is ${formatMoney(Math.abs(change))} lower than ${snapshot.previousMonthKey}. You recorded ${formatMoney(selectedCategory.spentMinor)} this month and ${formatMoney(selectedCategory.previousSpentMinor)} last month.`;
+      return `${selectedCategory.name} spending is ${formatMoney(Math.abs(change))} lower than ${formatMonthLabel(snapshot.previousMonthKey)}. You recorded ${formatMoney(selectedCategory.spentMinor)} this month and ${formatMoney(selectedCategory.previousSpentMinor)} last month.`;
     }
-    return `${selectedCategory.name} spending is unchanged at ${formatMoney(selectedCategory.spentMinor)} compared with ${snapshot.previousMonthKey}.`;
+    return `${selectedCategory.name} spending is unchanged at ${formatMoney(selectedCategory.spentMinor)} compared with ${formatMonthLabel(snapshot.previousMonthKey)}.`;
   }
 
   if (selectedTool === "bill_tracker") {
@@ -738,7 +739,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
     if (forecast.totalForecastMinor === null) {
       return `I do not have enough history to estimate next month's total yet. There are ${forecast.monthsObserved} months with recorded expenses; I need at least three. Known commitments due next month total ${formatMoney(forecast.scheduledCommitmentsMinor)}.`;
     }
-    return `The estimated total for ${forecast.nextMonthKey} is ${formatMoney(forecast.totalForecastMinor)}. This includes a historical-spending baseline of ${formatMoney(forecast.baseForecastMinor ?? 0)} plus ${formatMoney(forecast.scheduledCommitmentsMinor)} in known commitments, counted once. The estimated range is ${formatMoney(forecast.lowerBoundMinor ?? 0)} to ${formatMoney(forecast.upperBoundMinor ?? 0)} based on ${forecast.monthsObserved} observed months; it is not a guarantee.`;
+    return `The estimated total for ${formatMonthLabel(forecast.nextMonthKey)} is ${formatMoney(forecast.totalForecastMinor)}. This includes a historical-spending baseline of ${formatMoney(forecast.baseForecastMinor ?? 0)} plus ${formatMoney(forecast.scheduledCommitmentsMinor)} in known commitments, counted once. The estimated range is ${formatMoney(forecast.lowerBoundMinor ?? 0)} to ${formatMoney(forecast.upperBoundMinor ?? 0)} based on ${forecast.monthsObserved} observed months; it is not a guarantee.`;
   }
 
   const topCategory = snapshot.categories[0];
@@ -747,7 +748,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
       .sort((a, b) => b.differenceMinor - a.differenceMinor).slice(0, 2)
     : [];
   const lines = [
-    `For ${snapshot.monthKey}, you recorded ${formatMoney(snapshot.spentMinor)} in spending.`,
+    `For ${formatMonthLabel(snapshot.monthKey)}, you recorded ${formatMoney(snapshot.spentMinor)} in spending.`,
     snapshot.incomeMinor > 0
       ? `You recorded ${formatMoney(snapshot.incomeMinor)} in income, leaving a recorded difference of ${formatMoney(snapshot.moneyLeftMinor)}. This is not your bank balance.`
       : "Add your income to calculate an estimated difference between money received and spent.",
@@ -795,7 +796,7 @@ export function buildMonthlyReview(snapshot: MoneyAgentSnapshot): MonthlyReview 
     if (snapshot.previousMonthHasRecords) {
       const difference = snapshot.spentMinor - snapshot.previousSpentMinor;
       observations.push(
-        `Total spending is ${formatMoney(Math.abs(difference))} ${difference > 0 ? "higher" : difference < 0 ? "lower" : "unchanged"} than ${snapshot.previousMonthKey}.`,
+        `Total spending is ${formatMoney(Math.abs(difference))} ${difference > 0 ? "higher" : difference < 0 ? "lower" : "unchanged"} than ${formatMonthLabel(snapshot.previousMonthKey)}.`,
       );
     } else {
       observations.push("There is not enough previous-month spending history for a fair comparison.");
@@ -875,7 +876,7 @@ export function buildMonthlyReview(snapshot: MoneyAgentSnapshot): MonthlyReview 
 
   if (snapshot.expenseForecast.totalForecastMinor !== null) {
     observations.push(
-      `Estimated spending for ${snapshot.expenseForecast.nextMonthKey}: ${formatMoney(snapshot.expenseForecast.totalForecastMinor)}, including ${formatMoney(snapshot.expenseForecast.scheduledCommitmentsMinor)} in known commitments. This is a forecast, not a guarantee.`,
+      `Estimated spending for ${formatMonthLabel(snapshot.expenseForecast.nextMonthKey)}: ${formatMoney(snapshot.expenseForecast.totalForecastMinor)}, including ${formatMoney(snapshot.expenseForecast.scheduledCommitmentsMinor)} in known commitments. This is a forecast, not a guarantee.`,
     );
   } else {
     observations.push(
@@ -891,7 +892,7 @@ export function buildMonthlyReview(snapshot: MoneyAgentSnapshot): MonthlyReview 
 
   return {
     monthKey: snapshot.monthKey,
-    title: `Your ${snapshot.monthKey} money review`,
+    title: `Your ${formatMonthLabel(snapshot.monthKey)} money review`,
     observations: observations.slice(0, 10),
     actionItems: uniqueActions,
   };
