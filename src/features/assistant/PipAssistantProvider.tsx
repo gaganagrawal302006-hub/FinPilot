@@ -71,7 +71,7 @@ function getSuggestions(topics:MoneyAgentTool[]):PipSuggestion[] {
 }
 
 export function PipAssistantProvider({children}:{children:ReactNode}) {
- const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,setActiveMonth}=useFinPilot();
+ const {user,authReady,dataReady,transactions,commitments,budgets,goals,activeMonth,addTransaction,updateTransaction,setActiveMonth}=useFinPilot();
  const sample=useMemo(()=>buildPipSampleSnapshot(activeMonth),[activeMonth]);
  const snapshot=useMemo(()=>{
   if(!authReady)return null;
@@ -100,6 +100,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingAnswerRef=useRef<{resolve:(value:string)=>void;reject:(reason:Error)=>void}|null>(null);
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
+ const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
  const [voiceLanguage,setVoiceLanguage]=useState<PipLanguage>("en");
  const [localSpeechAvailable,setLocalSpeechAvailable]=useState(false);
@@ -182,7 +183,25 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }
    if(version!==requestVersionRef.current)return;
    const parsed=parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
-   if(parsed.kind==="cancelled"){
+   const purposeConfirmation=/\\b(?:loan|lent|udhaar|udhar|purchase|bought|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\\b|(?:उधार|उधार दिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
+   const purposeLabel=/\\b(?:loan|lent|udhaar|udhar)\\b|उधार/i.test(prompt)?"loan given"
+    :/\\b(?:gift)\\b|गिफ्ट/i.test(prompt)?"gift"
+    :/\\b(?:own account|apne account|khud ke account|transfer|transferred)\\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
+    :purposeConfirmation?"purchase or payment":null;
+   if(pendingShortfallRef.current && purposeConfirmation && purposeLabel){
+    const matched=pendingShortfallRef.current;
+    const recipient=matched.description || matched.merchant || "the recipient";
+    const updatedNote=[matched.note,"User confirmed transaction purpose: "+purposeLabel+"."].filter(Boolean).join("\\n");
+    await updateTransaction(matched.id,{note:updatedNote});
+    pendingShortfallRef.current=null;
+    answer=language==="hi"
+     ? "समझ गया। मैंने "+recipient+" वाली एंट्री को "+(purposeLabel==="loan given"?"दिया हुआ उधार":purposeLabel==="gift"?"गिफ्ट":purposeLabel==="own-account transfer"?"अपने खाते में ट्रांसफर":"पेमेंट") +" के रूप में नोट कर लिया है। मूल राशि और तारीख वही रखी है।"
+     : "Understood. I've labelled the "+recipient+" transaction as "+purposeLabel+". The original amount and date are unchanged.";
+    source="Historical transaction classified";
+   }else if(pendingShortfallRef.current && /^(?:yes|haan|हाँ|हां|correct|right|exactly)$/i.test(prompt.trim())){
+    answer=language==="hi"?"कृपया बताएं: उधार, खरीदारी/पेमेंट, गिफ्ट या अपने खाते में ट्रांसफर?":"Please specify whether it was a loan, purchase/payment, gift, or transfer between your own accounts.";
+    source="Transaction details";
+   }else if(parsed.kind==="cancelled"){
     pendingTransactionRef.current=null;
     answer=language==="hi"?"ठीक है, यह एंट्री रद्द कर दी गई है। कुछ भी सेव नहीं हुआ।":"Okay, I cancelled that entry. Nothing was saved.";
     source="Transaction entry";
@@ -214,13 +233,19 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
        inputMode==="voice" ? speakReply(progressText,language) : Promise.resolve()
       ]);
       if(saveAndSpeech[0]?.status==="rejected")throw saveAndSpeech[0].reason;
+      const savedTransaction=saveAndSpeech[0].value;
+      if(/person-to-person payment/i.test(parsed.transaction.note ?? ""))pendingShortfallRef.current=savedTransaction;
       setActiveMonth(parsed.transaction.date.slice(0,7));
       rememberPipAlias(user.id,parsed.transaction.description,parsed.transaction.description,parsed.transaction.category);
       setMemoryRevision((revision)=>revision+1);
       const label=parsed.transaction.type==="income"?(language==="hi"?"आय":"income"):(language==="hi"?"खर्च":"expense");
-      answer=language==="hi"
-       ? "बस, काम पूरा! "+amountLabel+" की "+purposeLabel+" वाली "+label+" एंट्री "+parsed.transaction.date+" को सेव हो गई है। आपका डैशबोर्ड और गतिविधि अपडेट हो गए हैं।"
-       : "Done! "+amountLabel+" for "+purposeLabel+" has been added as "+label+". Your dashboard and activity are updated.";
+      answer=/person-to-person payment/i.test(parsed.transaction.note ?? "")
+       ? (language==="hi"
+          ? "मैंने "+amountLabel+" का "+purposeLabel+" को भेजा गया भुगतान सेव कर लिया है। अभी इसे खरीदारी नहीं माना है। क्या यह उधार था, कोई पेमेंट, गिफ्ट या आपका अपना अकाउंट ट्रांसफर?"
+          : "I've recorded the "+amountLabel+" payment to "+purposeLabel+" as an unclassified person-to-person outflow, not a purchase. Was it a loan, a payment, a gift, or a transfer between your own accounts?")
+       : language==="hi"
+          ? "बस, काम पूरा! "+amountLabel+" की "+purposeLabel+" वाली "+label+" एंट्री "+parsed.transaction.date+" को सेव हो गई है। आपका डैशबोर्ड और गतिविधि अपडेट हो गए हैं।"
+          : "Done! "+amountLabel+" for "+purposeLabel+" has been added as "+label+". Your dashboard and activity are updated.";
       source="Saved to your private account";
      }catch(cause){
       const detail=cause instanceof Error?cause.message:"The database did not confirm the save.";
@@ -231,6 +256,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }else if(isPersonal && findShortfallMatch(prompt,transactions,getTodayIsoDate())){
     const match=findShortfallMatch(prompt,transactions,getTodayIsoDate());
     if(!match)throw new Error("Historical transaction match disappeared.");
+    pendingShortfallRef.current=match.transaction;
     const dateLabel=new Date(match.transaction.date+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
     const amountLabel=formatMoney(match.transaction.amountMinor);
     const person=match.counterparty;
