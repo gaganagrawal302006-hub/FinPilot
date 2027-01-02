@@ -6,7 +6,7 @@ import { PipMascot } from "./PipMascot";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { extractImageText } from "../../lib/imageOcr";
 import { parseFinancialDocumentText } from "../../lib/financialDocumentParser";
-import { formatMoney } from "../../lib/formatters";
+import { formatMoney, parseRupeesToPaise } from "../../lib/formatters";
 import { getTodayIsoDate } from "../../lib/dates";
 
 interface PipChatPanelProps { variant?: "home" | "drawer"; onClose?: () => void; }
@@ -109,9 +109,13 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
         {documentError ? <p role="alert" className="mt-2 text-xs text-[var(--danger)]">{documentError}</p> : null}
         {documentScan ? <div className="mt-3 space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
           <div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{documentScan.file.name}</p><span className="text-[10px] text-[var(--text-muted)]">{documentScan.confidence}% OCR confidence</span></div>
-          <p className="text-xs text-[var(--text-secondary)]">Amount: {documentScan.details.amountMinor === null ? "Not identified" : formatMoney(documentScan.details.amountMinor)} · {documentScan.details.direction} · {documentScan.details.documentKind}</p>
-          {documentScan.details.merchant ? <p className="text-xs text-[var(--text-secondary)]">Merchant: {documentScan.details.merchant}</p> : null}
-          {documentScan.details.counterparty ? <p className="text-xs text-[var(--text-secondary)]">Person: {documentScan.details.counterparty}</p> : null}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1 text-[10px] font-semibold text-[var(--text-secondary)]">Amount (₹)<input type="number" min="0.01" step="0.01" value={documentScan.details.amountMinor === null ? "" : (documentScan.details.amountMinor / 100).toFixed(2)} onChange={(event) => setDocumentScan((current) => current ? { ...current, details: { ...current.details, amountMinor: parseRupeesToPaise(event.target.value) } } : current)} className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--text-primary)]"/></label>
+            <label className="space-y-1 text-[10px] font-semibold text-[var(--text-secondary)]">Transaction date<input type="date" value={documentScan.details.date ?? ""} onChange={(event) => setDocumentScan((current) => current ? { ...current, details: { ...current.details, date: event.target.value || null } } : current)} className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--text-primary)]"/></label>
+            <label className="space-y-1 text-[10px] font-semibold text-[var(--text-secondary)]">Merchant / store<input value={documentScan.details.merchant ?? ""} onChange={(event) => setDocumentScan((current) => current ? { ...current, details: { ...current.details, merchant: event.target.value || null } } : current)} className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--text-primary)]"/></label>
+            <label className="space-y-1 text-[10px] font-semibold text-[var(--text-secondary)]">Person / counterparty<input value={documentScan.details.counterparty ?? ""} onChange={(event) => setDocumentScan((current) => current ? { ...current, details: { ...current.details, counterparty: event.target.value || null } } : current)} className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs text-[var(--text-primary)]"/></label>
+          </div>
+          <p className="text-[10px] text-[var(--text-muted)]">Direction: {documentScan.details.direction} · Type: {documentScan.details.documentKind} · Category suggestion: {documentScan.details.category}</p>
           <details className="text-xs"><summary className="cursor-pointer text-[var(--primary)]">View extracted text</summary><pre className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap text-[10px]">{documentScan.text}</pre></details>
           {documentScan.details.documentKind === "purchase_receipt" && documentScan.details.direction === "debit" && documentScan.details.amountMinor !== null
             ? <button type="button" disabled={documentSaving} onClick={() => void saveScannedReceipt()} className="rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-contrast)] disabled:opacity-50">{documentSaving ? "Saving…" : "Confirm and save purchase"}</button>
