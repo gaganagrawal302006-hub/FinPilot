@@ -218,7 +218,9 @@ function mergeDraft(base: PipFinanceActionDraft, input: string, today: string): 
     && !/^(yes|no|haan|nahi|हाँ|नहीं)$/i.test(simpleAnswer);
   const targetDate = base.kind === "transaction" && !base.targetName ? date : undefined;
   const transactionDate = base.kind === "transaction" && base.targetName ? date : undefined;
-  const transactionName = base.kind === "transaction" && canUseAsName ? cleanName(input) : undefined;
+  const transactionName = base.kind === "transaction" && !base.targetName
+    ? cleanName(input.replace(/\b20\d{2}-\d{2}-\d{2}\b/g, " ").replace(/\b\d{1,2}[/-]\d{1,2}[/-]20\d{2}\b/g, " ").replace(/\b(?:on|dated)\b/gi, " "))
+    : undefined;
   return {
     ...base,
     ...(amountMinor !== undefined ? { amountMinor } : {}),
