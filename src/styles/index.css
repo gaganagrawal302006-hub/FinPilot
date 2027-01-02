@@ -722,7 +722,7 @@
   .fp-pip-companion-trigger { min-height: 56px; padding-right: 10px; }
   .fp-pip-companion-avatar { width: 42px; height: 42px; }
   .fp-pip-companion-drawer { width: calc(100vw - 24px); height: min(69vh, 650px); padding: 12px; border-radius: 20px; }
-  .fp-pip-chat-panel--home { min-height: 500px; }
+  .fp-pip-chat-panel--home { height: min(680px, calc(100dvh - 170px)); min-height: 0; max-height: calc(100dvh - 96px); }
   .fp-pip-chat-panel--drawer { height: min(66vh, 610px); }
 }
 @media (prefers-reduced-motion: reduce) {
