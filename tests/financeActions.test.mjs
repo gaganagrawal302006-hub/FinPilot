@@ -75,6 +75,48 @@ test("recognises a Hindi voice request to update a coffee record", () => {
   }
 });
 
+test("matches an existing expense by a natural-language date", () => {
+  const result = parsePipFinanceAction(
+    "Change my vegetables entry on 29 December 2026 to ₹50",
+    "2027-01-02",
+    "2027-01",
+  );
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.draft.targetName, "vegetables");
+    assert.equal(result.draft.recordDate, "2026-12-29");
+    assert.equal(result.draft.amountMinor, 5000);
+  }
+});
+
+test("matches yesterday's transaction by date when the description is supplied", () => {
+  const result = parsePipFinanceAction(
+    "Change yesterday's vegetables entry to ₹50",
+    "2027-01-02",
+    "2027-01",
+  );
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.draft.targetName, "vegetables");
+    assert.equal(result.draft.recordDate, "2027-01-01");
+    assert.equal(result.draft.amountMinor, 5000);
+  }
+});
+
+test("can target the only transaction on a date when the user calls it simply 'the entry'", () => {
+  const result = parsePipFinanceAction(
+    "Change the entry on 29 December 2026 to ₹50",
+    "2027-01-02",
+    "2027-01",
+  );
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.draft.targetName, undefined);
+    assert.equal(result.draft.recordDate, "2026-12-29");
+    assert.equal(result.draft.amountMinor, 5000);
+  }
+});
+
 test("deduplicates repeated correction amounts but asks about conflicting amounts", () => {
   const repeated = parsePipFinanceAction("₹50 की कॉफी एंट्री अपडेट कर दो, मैंने ₹50 खर्च की थी", "2027-01-02", "2027-01", null, "hi");
   assert.equal(repeated.kind, "ready");
