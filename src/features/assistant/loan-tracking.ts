@@ -40,8 +40,8 @@ export function findOutstandingLoans(transactions: readonly Transaction[]): Tran
 /** Recognises questions about money the user lent and has not yet collected. */
 export function isOutstandingLoanQuestion(input: string): boolean {
   const text = input.normalize("NFKC").toLocaleLowerCase("en-IN");
-  const loanTopic = /\b(?:loan|loans|borrower|borrowers|borrowed|borrow|lend|lent|udhaar|udhar)\b|उधार|लोन|कर्ज|क़र्ज़/i.test(text);
-  const lookupIntent = /\b(?:who|whose|which person|what person|name|borrower|any person|anyone|someone|outstanding|unpaid|not returned|has(?:n't| not) returned|have(?:n't| not) returned|repayment|collection|left|remaining|balance|owed to me|owe me|borrowed from me|lent to|given a loan|given loan|loan given|still due|due back)\b|किसने|कौन|किस व्यक्ति|नाम|बकाया|बाकी|वापस|लौटाया|कितना बाकी|मुझे लौटाना/i.test(text);
+  const loanTopic = /\b(?:loan|loans|borrower|borrowers|borrowed|borrow|lend|lent|loaned|udhaar?|udhraa?|udhra|karz|karja)\b|उधार|लोन|कर्ज|क़र्ज़/i.test(text);
+  const lookupIntent = /\b(?:who|whom|whose|who all|who took|which person|what person|name|borrower|any person|anyone|someone|outstanding|unpaid|not returned|has(?:n't| not) returned|have(?:n't| not) returned|repayment|collection|left|remaining|balance|owed to me|owe me|borrowed from me|lent to|given a loan|given loan|loan given|still due|due back|kisne|kis ney|ksiney|kisne|kise|kisko|kis ko|kaun|kon|kin log|liya|lia|liye|li thi|liya tha|liya hai|wapas|wapis|baaki|baki)\b|किसने|कौन|किस व्यक्ति|किसने लिया|कितना|कितने|कितनी|नाम|बकाया|बाकी|वापस|लौटाया|कितना बाकी|मुझे लौटाना/i.test(text);
   return loanTopic && lookupIntent;
 }
 
