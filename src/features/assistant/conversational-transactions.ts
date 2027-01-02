@@ -18,6 +18,9 @@ export interface ConversationalTransactionDraft {
   paymentMethod: PaymentMethod;
   merchant?: string;
   note?: string;
+  loanRecipient?: string;
+  loanRepaymentExpectation?: "unknown" | "expected" | "not_expected";
+  loanExpectedRepaymentDate?: string;
 }
 
 type ParsedTransaction = Omit<Transaction, "id">;
@@ -121,6 +124,13 @@ function extractDate(text: string, today: string): string {
     const value = `${local[3]}-${month}-${day}`;
     if (validIsoDate(value)) return value;
   }
+  const namedMonths: Record<string, string> = { jan: "01", january: "01", feb: "02", february: "02", mar: "03", march: "03", apr: "04", april: "04", may: "05", jun: "06", june: "06", jul: "07", july: "07", aug: "08", august: "08", sep: "09", sept: "09", september: "09", oct: "10", october: "10", nov: "11", november: "11", dec: "12", december: "12" };
+  const named = text.match(/\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(20\d{2})\b/i);
+  if (named) {
+    const month = namedMonths[(named[2] ?? "").toLowerCase()];
+    const value = `${named[3]}-${month}-${String(Number(named[1])).padStart(2, "0")}`;
+    if (month && validIsoDate(value)) return value;
+  }
   return today;
 }
 
@@ -162,6 +172,7 @@ function getCategory(type: TransactionType, text: string): string {
   if (type === "income") {
     return INCOME_CATEGORIES.find((item) => item.patterns.test(text))?.category ?? "Other income";
   }
+  if (/\b(?:loan|lent|lending|udhaar|udhar)\b|उधार/i.test(text)) return "Loans";
   return CATEGORY_RULES.find((item) => item.patterns.test(text))?.category ?? "Other";
 }
 
@@ -340,6 +351,9 @@ export function parseConversationalTransaction(
       paymentMethod: extractPaymentMethod(text),
       ...(purpose.merchant ? { merchant: purpose.merchant } : {}),
       ...(purpose.note ? { note: purpose.note } : {}),
+      ...(type === "expense" && getCategory(type, text) === "Loans" && purpose.description
+        ? { loanRecipient: purpose.description, loanRepaymentExpectation: "unknown" as const }
+        : {}),
     };
   } else if (isPendingReply && pending) {
     const amountMinor = extractAmount(text);
@@ -382,6 +396,7 @@ export function parseConversationalTransaction(
         verificationStatus: "user_entered",
         hasReceipt: false,
         ...(draft.note ? { note: draft.note } : {}),
+        ...(draft.loanRecipient ? { loanRecipient: draft.loanRecipient, loanRepaymentExpectation: draft.loanRepaymentExpectation ?? "unknown" } : {}),
       },
     };
   }
