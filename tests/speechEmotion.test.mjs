@@ -10,12 +10,14 @@ test("uses a brighter delivery for evidence-based celebration language", () => {
 test("uses a warm, clear, conversational pace for stressful situations", () => {
   const delivery = getPipSpeechDelivery("You had a shortfall this month.");
   assert.equal(delivery.emotion, "empathetic");
-  assert.ok(delivery.rate >= 1.15);
+  assert.ok(delivery.rate >= 1.2);
   assert.ok(delivery.pitch >= 0.95);
 });
 
 test("uses a thoughtful delivery for investigation", () => {
-  assert.equal(getPipSpeechDelivery("Let me check your older transactions.").emotion, "thinking");
+  const delivery = getPipSpeechDelivery("Let me check your older transactions.");
+  assert.equal(delivery.emotion, "thinking");
+  assert.ok(delivery.rate >= 1.18);
 });
 
 test("uses an encouraging delivery for supportive messages", () => {
@@ -27,7 +29,7 @@ test("keeps ordinary transaction confirmations calm", () => {
 });
 
 test("speaks ordinary replies faster than the previous slow default", () => {
-  assert.ok(getPipSpeechDelivery("Your ₹50 tea expense has been recorded.").rate >= 1.18);
+  assert.ok(getPipSpeechDelivery("Your ₹50 tea expense has been recorded.").rate >= 1.24);
 });
 
 test("cleans markdown and line breaks before speech", () => {
@@ -58,11 +60,11 @@ test("splits long answers into manageable speech chunks", () => {
 test("recognises a time-sensitive answer as empathetic without slowing it down", () => {
   const delivery = getPipSpeechDelivery("I understand this is time-sensitive. Let's protect your essentials.");
   assert.equal(delivery.emotion, "empathetic");
-  assert.ok(delivery.rate >= 1.15);
+  assert.ok(delivery.rate >= 1.2);
 });
 
 test("uses an empathetic profile when the user sounds stressed or anxious", () => {
   const delivery = getPipSpeechDelivery("I'm anxious and stressed. I urgently need help.");
   assert.equal(delivery.emotion, "empathetic");
-  assert.ok(delivery.rate >= 1.15);
+  assert.ok(delivery.rate >= 1.2);
 });
