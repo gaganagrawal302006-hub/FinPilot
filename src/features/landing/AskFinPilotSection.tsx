@@ -6,21 +6,21 @@ import { usePipAssistant } from "../assistant/PipAssistantContext";
 export function AskFinPilotSection() {
   const { mascotAction, motionKey, financialState } = usePipAssistant();
   const actionCaption = mascotAction === "counting"
-    ? "Pip is counting notes and checking the numbers."
+    ? "Pip is counting things up."
     : mascotAction === "coin-toss"
-      ? "Pip is checking your savings progress."
+      ? "Pip is cheering on your savings."
       : mascotAction === "reviewing"
-        ? "Pip is carefully reviewing the payment patterns."
+        ? "Pip is taking a closer look."
         : mascotAction === "celebrating"
-          ? "Pip has an update for you."
-          : "Your friendly money companion is ready to help.";
+          ? "Pip is celebrating your progress."
+          : "Pip is ready when you are.";
   return (
     <section id="ask-ai" className="border-t border-[var(--border)] py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mb-7 max-w-2xl">
           <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--primary)]"><Sparkles size={14}/> Meet your money guide</p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">Big questions. Clearer money decisions.</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">Ask in everyday language. FinPilot checks the numbers first, then explains what they mean—without inventing missing details.</p>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">Ask about spending, bills or savings in your own words. Pip uses your recorded numbers to give you a clear answer.</p>
         </div>
         <div className="relative isolate overflow-hidden rounded-[28px] border border-[var(--border-strong)] bg-[var(--surface)] shadow-[0_24px_80px_rgba(0,0,0,0.16)]">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_14%_30%,var(--hero-glow),transparent_34%),radial-gradient(circle_at_90%_8%,var(--primary-soft),transparent_32%)] opacity-80"/>
