@@ -30,10 +30,12 @@ test("ranks matching existing bill-payment expenses without writing any records"
     expense("match", "2027-01-12", 109900, "Bills and utilities", "Airtel Broadband"),
   ];
   const candidates = getCommitmentPaymentCandidates(bill, [bill], payments, "2027-01");
-  assert.equal(candidates.length, 1);
+  assert.equal(candidates.length, 2);
   assert.equal(candidates[0].transaction.id, "match");
   assert.ok(candidates[0].reasons.includes("name matches"));
   assert.ok(candidates[0].reasons.includes("same category"));
+  assert.equal(candidates[1].transaction.id, "other");
+  assert.deepEqual(candidates[1].reasons, []);
 });
 
 test("excludes duplicate, already-linked and non-expense transactions", () => {
@@ -79,4 +81,10 @@ test("rejects income and invalid payment records", () => {
   const bill = commitment();
   assert.equal(buildCommitmentPaymentEntry(bill, { ...expense("tx-1", "2027-01-13", 109900), type: "income" }, "h-1"), null);
   assert.equal(buildCommitmentPaymentEntry(bill, expense("tx-1", "2027-01-13", 109900), ""), null);
+});
+
+test("does not flag an expected variable-bill fluctuation as a changed fixed amount", () => {
+  const variableBill = commitment({ amountMode: "variable" });
+  const entry = buildCommitmentPaymentEntry(variableBill, expense("tx-variable", "2027-01-13", 119900), "history-variable");
+  assert.equal(entry.amountChanged, false);
 });

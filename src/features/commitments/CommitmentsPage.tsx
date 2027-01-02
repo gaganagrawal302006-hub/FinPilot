@@ -123,7 +123,10 @@ export function CommitmentsPage() {
     const alreadyPaidThisMonth = (latestCommitment.history ?? []).some(
       (entry) => entry.status === "paid" && entry.date.slice(0, 7) === activeMonth,
     );
-    if (alreadyLinked || alreadyPaidThisMonth) {
+    const stillAvailableCandidate = getCommitmentPaymentCandidates(
+      latestCommitment, commitments, transactions, activeMonth,
+    ).some((candidate) => candidate.transaction.id === transaction.id);
+    if (alreadyLinked || alreadyPaidThisMonth || !stillAvailableCandidate) {
       pushToast({ tone: "warning", title: "Payment already matched", description: "A transaction can be linked to only one commitment, and a commitment can have one matched payment per month." });
       setMatchingItem(null);
       return;
@@ -724,7 +727,7 @@ export function CommitmentsPage() {
               <option value="">Choose an expense</option>
               {paymentCandidates.map(({ transaction, reasons }) => (
                 <option key={transaction.id} value={transaction.id}>
-                  {formatDisplayDate(transaction.date, preferences.dateFormat)} · {transaction.merchant || transaction.description} · {formatMoney(transaction.amountMinor)} · {reasons.join(", ")}
+                  {formatDisplayDate(transaction.date, preferences.dateFormat)} · {transaction.merchant || transaction.description} · {formatMoney(transaction.amountMinor)} · {reasons.length ? reasons.join(", ") : "manual review"}
                 </option>
               ))}
             </SelectField>

@@ -5,6 +5,7 @@ export interface CommitmentPaymentCandidate {
   transaction: Transaction;
   score: number;
   reasons: string[];
+  amountDifferenceMinor: number;
 }
 
 function normaliseIdentity(value: string): string {
@@ -68,13 +69,12 @@ export function getCommitmentPaymentCandidates(
         amountDifferenceMinor,
       };
     })
-    .filter((candidate) => candidate.score > 0)
     .sort((a, b) =>
       b.score - a.score
       || a.amountDifferenceMinor - b.amountDifferenceMinor
       || b.transaction.date.localeCompare(a.transaction.date),
     )
-    .map(({ amountDifferenceMinor: _amountDifferenceMinor, ...candidate }) => candidate);
+    .slice(0, 30);
 }
 
 /** Build a paid-history entry from an existing, user-selected expense. */
