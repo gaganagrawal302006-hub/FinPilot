@@ -28,6 +28,9 @@ export interface FinPilotContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
+  updateProfile: (fullName: string) => Promise<void>;
+  uploadAvatar: (file: File) => Promise<string>;
+  deleteAccount: () => Promise<void>;
   transactions: Transaction[];
   commitments: Commitment[];
   reconciliationItems: ReconciliationItem[];
