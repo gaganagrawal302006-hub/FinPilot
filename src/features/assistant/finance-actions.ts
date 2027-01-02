@@ -228,8 +228,12 @@ function mergeDraft(base: PipFinanceActionDraft, input: string, today: string): 
   const category = extractCategory(input);
   const frequency = extractFrequency(input);
   const simpleAnswer = input.trim().replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "").slice(0, 80);
-  const canUseAsName = simpleAnswer.length >= 2 && !amountMinor && !date && !category && !frequency
-    && !/^(yes|no|haan|nahi|हाँ|नहीं)$/i.test(simpleAnswer);
+  const canUseAsName = simpleAnswer.length >= 2 && simpleAnswer.length <= 60
+    && simpleAnswer.split(/\s+/).length <= 5
+    && !amountMinor && !date && !category && !frequency
+    && !/\b(i|we|want|need|please|thanks|thank|okay|ok|sure|done|got|spent|paid|bought|received|earned|transferred|update|change|create|add|set|show|tell|explain|where|which|what|how|why|yes|no|haan|nahi)\b/i.test(simpleAnswer)
+    && !/[?？]/.test(simpleAnswer)
+    && !/^(हाँ|नहीं|शुक्रिया|धन्यवाद|ठीक है|दिखाओ|बताओ|कहाँ|किस|क्या|कैसे|कितना|कितनी)/.test(simpleAnswer);
   const targetDate = base.kind === "transaction" && !base.targetName ? date : undefined;
   const transactionDate = base.kind === "transaction" && base.targetName ? date : undefined;
   const transactionName = base.kind === "transaction" && !base.targetName
