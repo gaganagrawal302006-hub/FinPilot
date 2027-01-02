@@ -93,6 +93,7 @@ test("asks for the new total instead of applying a budget increase as an absolut
   const result = parsePipFinanceAction("Increase my Groceries budget by ₹500", "2027-01-02", "2027-01");
   assert.equal(result.kind, "pending");
   assert.equal(result.draft.relativeAmountChange, true);
+  assert.equal(result.draft.targetName, "Laptop");
   assert.equal(result.draft.amountMinor, undefined);
   assert.match(result.question, /new total/i);
   const clarified = parsePipFinanceAction("₹5,000", "2027-01-02", "2027-01", result.draft);
@@ -106,4 +107,20 @@ test("asks for the new goal target when the user says to increase it by a delta"
   assert.equal(result.draft.relativeAmountChange, true);
   assert.equal(result.draft.amountMinor, undefined);
   assert.match(result.question, /new total/i);
+});
+
+
+test("asks for a new total before changing a subscription by a delta", () => {
+  const result = parsePipFinanceAction("Increase my Netflix subscription by ₹100", "2027-01-02", "2027-01");
+  assert.equal(result.kind, "pending");
+  assert.equal(result.draft.kind, "commitment");
+  assert.equal(result.draft.operation, "update");
+  assert.equal(result.draft.targetName, "Netflix");
+  assert.equal(result.draft.relativeAmountChange, true);
+  assert.equal(result.draft.amountMinor, undefined);
+  assert.match(result.question, /new total/i);
+
+  const clarified = parsePipFinanceAction("₹599", "2027-01-02", "2027-01", result.draft);
+  assert.equal(clarified.kind, "ready");
+  assert.equal(clarified.draft.amountMinor, 59900);
 });
