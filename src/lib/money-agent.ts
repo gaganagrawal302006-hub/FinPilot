@@ -526,7 +526,7 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
   }
   if (tool === "budget_monitor") {
     if (!snapshot.budgets.length) return "इस महीने अभी कोई बजट सीमा तय नहीं है। किराना, यात्रा या बाहर खाने जैसी श्रेणियों के लिए मासिक सीमा जोड़ें।";
-    return "आपके बजट का आसान हाल:\\n" + snapshot.budgets.map((item) => {
+    return "आपके बजट का आसान हाल:\n" + snapshot.budgets.map((item) => {
       const remaining = item.remainingAfterCommitmentsMinor;
       const status = remaining < 0
         ? "बजट " + formatMoney(Math.abs(remaining)) + " से पार हो रहा है।"
@@ -536,7 +536,7 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
       return "• " + item.category + ": " + formatMoney(item.limitMinor) + " की सीमा में " +
         formatMoney(item.spentMinor) + " खर्च हुए। आने वाले बिल " +
         formatMoney(item.upcomingCommitmentsMinor) + " हैं। " + status;
-    }).join("\\n");
+    }).join("\n");
   }
   if (tool === "savings_planner") {
     const goalLines = snapshot.goals.map((goal) =>
@@ -643,7 +643,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
 
   if (selectedTool === "budget_monitor") {
     if (!snapshot.budgets.length) return "You haven't set monthly spending limits yet. Add a limit for essentials, travel or eating out to track them.";
-    return "Here is your budget in simple terms:\\n" + snapshot.budgets.map((item) => {
+    return "Here is your budget in simple terms:\n" + snapshot.budgets.map((item) => {
       const remaining = item.remainingAfterCommitmentsMinor;
       const status = remaining < 0
         ? "You are " + formatMoney(Math.abs(remaining)) + " over this limit."
@@ -653,7 +653,7 @@ export function buildFallbackMoneyAnswer(question: string, snapshot: MoneyAgentS
       return "• " + item.category + ": " + formatMoney(item.spentMinor) + " spent out of " +
         formatMoney(item.limitMinor) + ". Upcoming bills: " + formatMoney(item.upcomingCommitmentsMinor) +
         ". " + status;
-    }).join("\\n");
+    }).join("\n");
   }
 
   if (selectedTool === "savings_planner") {
