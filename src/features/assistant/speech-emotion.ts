@@ -18,18 +18,18 @@ export function getPipSpeechDelivery(text: string): PipSpeechDelivery {
   const value = text.toLowerCase();
 
   if (/\b(?:hurray|congratulations|saved more|savings improved|goal reached|great progress|well done|you did it)\b|वाह|शाबाश|बधाई|बचत.{0,18}(?:बढ़ी|बेहतर|ज्यादा)|कमाल/i.test(value)) {
-    return { emotion: "joyful", pitch: 1.12, rate: 1.22 };
+    return { emotion: "joyful", pitch: 1.12, rate: 1.25 };
   }
   if (/\b(?:urgent|urgently|emergency|shortfall|not enough|fell short|difficult month|time-sensitive|overwhelmed|worried|anxious|panic|panicking|scared|frustrated|stressed|i understand this is stressful|that sounds stressful|let's work through this)\b|तुरंत|जरूरी|ज़रूरी|परेशानी|परेशान|कम पड़|कमी|घाटा|तनाव|चिंता|घबराहट|डर|समझ गया|समझ गई|समझ सकता|समझ सकती/i.test(value)) {
-    return { emotion: "empathetic", pitch: 1.02, rate: 1.16 };
+    return { emotion: "empathetic", pitch: 1.03, rate: 1.2 };
   }
   if (/\b(?:let me check|one moment|looking through|checking your records|analysing|analyzing|based on your records)\b|एक मिनट|जांचता|देखता हूं|देखती हूं|तुलना कर|रिकॉर्ड के आधार पर/i.test(value)) {
-    return { emotion: "thinking", pitch: 1.01, rate: 1.12 };
+    return { emotion: "thinking", pitch: 1.02, rate: 1.18 };
   }
   if (/\b(?:you can still|keep going|small steps|we can improve|try again|you have options|we can work this out)\b|कोई बात नहीं|अभी भी|धीरे धीरे|हिम्मत|कर सकते हैं|रास्ता है/i.test(value)) {
-    return { emotion: "encouraging", pitch: 1.08, rate: 1.2 };
+    return { emotion: "encouraging", pitch: 1.09, rate: 1.24 };
   }
-  return { emotion: "calm", pitch: 1.03, rate: 1.2 };
+  return { emotion: "calm", pitch: 1.04, rate: 1.25 };
 }
 
 /** Normalises readable answer text before it is sent to browser speech synthesis. */
