@@ -1,4 +1,5 @@
 import { formatPipDatesForSpeech } from "./speech-script";
+import { formatRupeeAmountsForSpeech } from "./spoken-currency";
 
 export type PipSpeechEmotion = "joyful" | "empathetic" | "thinking" | "encouraging" | "calm";
 
@@ -33,7 +34,7 @@ export function getPipSpeechDelivery(text: string): PipSpeechDelivery {
 
 /** Normalises readable answer text before it is sent to browser speech synthesis. */
 export function preparePipSpeechText(text: string, language: "en" | "hi" = "en"): string {
-  return formatPipDatesForSpeech(text, language)
+  return formatRupeeAmountsForSpeech(formatPipDatesForSpeech(text, language), language)
     .replace(/\*\*(.*?)\*\*/g, "$1")
     .replace(/^[•*-]\s*/gm, "")
     .replace(/\n+/g, ". ")
