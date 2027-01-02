@@ -702,7 +702,7 @@
 .fp-pip-companion-label { font-size: 13px; font-weight: 750; }
 .fp-pip-companion-icon { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; color: var(--primary); background: var(--primary-soft); }
 .fp-pip-companion-drawer {
-  width: min(430px, calc(100vw - 28px)); height: min(72vh, 700px);
+  width: min(430px, calc(100vw - 28px)); height: min(90vh, 1200px);
   display: flex; padding: 16px; border: 1px solid var(--border-strong); border-radius: 24px;
   background: var(--surface); box-shadow: 0 28px 80px rgba(0,0,0,.27);
   animation: fp-pip-drawer-in .24s cubic-bezier(.2,.8,.2,1) both;
@@ -723,7 +723,7 @@
   .fp-pip-companion { right: 12px; bottom: max(calc(env(safe-area-inset-bottom) + 92px), 104px); }
   .fp-pip-companion-trigger { min-height: 56px; padding-right: 10px; }
   .fp-pip-companion-avatar { width: 42px; height: 42px; }
-  .fp-pip-companion-drawer { width: calc(100vw - 24px); height: min(69vh, 650px); padding: 12px; border-radius: 20px; }
+  .fp-pip-companion-drawer { width: calc(100vw - 24px); height: min(90svh, 1100px); padding: 12px; border-radius: 20px; }
   .fp-pip-chat-panel--home { height: min(175svh, 1400px); min-height: 1100px; max-height: none; }
   .fp-pip-chat-panel--drawer { height: 100%; min-height: 0; }
 }
