@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Camera, LogOut, Moon, ShieldCheck, Sun, Trash2, UserRound } from "lucide-react";
+import { Camera, LogOut, Moon, ShieldCheck, Sparkles, Sun, Trash2, UserRound } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { useToast } from "../../components/feedback/ToastContext";
 import { Button } from "../../components/ui/Button";
@@ -14,7 +14,7 @@ import { getTodayIsoDate } from "../../lib/dates";
 export function SettingsPage() {
   const { user, preferences, updatePreferences, clearForFreshStart, updateProfile, uploadAvatar, deleteAccount, signOut, financialProfile, updateFinancialProfile } = useFinPilot();
   const { pushToast } = useToast();
-  const { financialState } = usePipAssistant();
+  const { financialState, mascotAction, motionKey, modelStatus, modelProgress, modelStatusText, modelError, startLocalModel, learnedAliases, clearLearnedAliases } = usePipAssistant();
   const navigate = useNavigate();
   const [isClearing, setIsClearing] = useState(false);
   const [fullName, setFullName] = useState(String(user?.user_metadata?.full_name ?? ""));
@@ -206,6 +206,24 @@ export function SettingsPage() {
       <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">Pip uses confirmed salary transactions to infer a payday when there is enough history. Entering a day and amount here overrides that estimate. Update available funds whenever your real balance changes; this field does not sync with your bank.</p>
       <div><Button size="sm" loading={isSavingMoneyPlan} loadingLabel="Saving money plan…" onClick={() => void saveMoneyPlan()}>Save money-planning details</Button></div>
     </Card>
+    <Card className="space-y-3 border-[var(--primary)]/20">
+      <div className="flex items-start gap-3">
+        <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
+        <div className="min-w-0">
+          <h3 className="font-semibold">Optional AI upgrade</h3>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Pip already works without downloading anything. You can optionally add a small AI model for more flexible explanations. The first download uses internet data and browser storage, and it needs a compatible device. No hosted AI service or per-message AI API is used.</p>
+        </div>
+      </div>
+      {modelStatus === "available" || modelStatus === "error" ? <Button size="sm" onClick={startLocalModel}><Sparkles size={15}/>{modelStatus === "error" ? "Try optional AI again" : "Enable optional AI"}</Button> : null}
+      {modelStatus === "loading" ? <div role="status" className="space-y-2">
+        <div className="flex items-center justify-between gap-3 text-xs text-[var(--text-secondary)]"><span>{modelStatusText}</span><span className="tabular-nums">{Math.round(modelProgress)}%</span></div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: modelProgress + "%" }}/></div>
+      </div> : null}
+      {modelStatus === "ready" ? <p className="text-xs text-[var(--success)]">Optional AI is ready in this browser.</p> : null}
+      {modelStatus === "unsupported" ? <p className="text-xs text-[var(--text-muted)]">This browser cannot run the optional model. Pip's instant money help still works normally.</p> : null}
+      {modelStatus === "error" ? <p role="status" className="text-xs text-[var(--warning)]">{modelStatusText || modelError}</p> : null}
+      {learnedAliases.length > 0 ? <button type="button" onClick={clearLearnedAliases} className="w-fit text-xs font-medium text-[var(--primary)] hover:underline">Clear Pip's saved words ({learnedAliases.length})</button> : null}
+    </Card>
     <Card className="space-y-4">
       <div><h3 className="font-semibold">Appearance</h3><p className="mt-1 text-xs text-[var(--text-muted)]">Choose the look that feels comfortable.</p></div>
       <div className="grid grid-cols-2 gap-3">
@@ -216,7 +234,7 @@ export function SettingsPage() {
     <Card className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <PipMascot variant="avatar" expression={financialState.expression} outfit={financialState.outfit}/>
+          <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
           <div className="min-w-0"><h3 className="font-semibold">Pip companion</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Let Pip follow you across dashboard, activity, bills, budgets and other finance pages. The homepage mascot always remains visible.</p></div>
         </div>
         <button type="button" role="switch" aria-checked={preferences.showPipOnAppPages} aria-label="Show Pip on other pages"
