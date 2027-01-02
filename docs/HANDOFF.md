@@ -39,7 +39,7 @@
 - Qwen helps classify ambiguous completed-transaction wording and explain the deterministic Money Agent snapshot. It cannot calculate authoritative financial values, access Supabase or report a write as successful.
 - The normal parser, amount/date validation, typed action handlers, Supabase RLS and verified calculations remain authoritative and continue when hosted AI is unavailable.
 - Voice recognition and speech synthesis remain browser-managed; they are separate from hosted Qwen.
-- Before using hosted AI, add `QWEN_API_KEY` in Supabase Project → Edge Functions → Secrets. Optionally set `QWEN_BASE_URL` for the workspace-specific Singapore endpoint. Enable Alibaba Model Studio **Free Quota Only** to stop inference when the free quota is exhausted.
+- Default Qwen setup: add `QWEN_API_KEY` in Supabase Project → Edge Functions → Secrets. Optionally set `QWEN_BASE_URL` to the Singapore workspace API host. To swap providers later, `PIP_AI_API_KEY`, `PIP_AI_BASE_URL` and `PIP_AI_MODEL` override the Qwen-specific values. Enable Alibaba Model Studio **Free Quota Only** to stop inference when the Qwen free quota is exhausted.
 
 ## Local setup
 
