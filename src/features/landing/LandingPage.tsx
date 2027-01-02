@@ -75,7 +75,14 @@ export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="relative isolate min-h-screen bg-[var(--bg)] text-[var(--text-primary)]">
+      <div className="fp-landing-currency-decor" aria-hidden="true">
+        <div className="fp-landing-money-note fp-landing-money-note--one"><span>₹100</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-money-note fp-landing-money-note--two"><span>₹500</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-money-note fp-landing-money-note--three"><span>₹200</span><span className="fp-landing-money-seal">✦</span></div>
+        <div className="fp-landing-coin-pile fp-landing-coin-pile--one"><span>₹</span><span>₹</span><span>₹</span><span>₹</span></div>
+        <div className="fp-landing-coin-pile fp-landing-coin-pile--two"><span>₹</span><span>₹</span><span>₹</span></div>
+      </div>
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -231,7 +238,7 @@ export function LandingPage() {
         )}
       </header>
 
-      <main>
+      <main className="relative z-10">
         {/* Hero */}
         <section id="home" className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 lg:pt-18 lg:pb-20">
           <div className="grid items-center gap-10 lg:grid-cols-12">
@@ -335,8 +342,11 @@ export function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <Card
               padding="lg"
-              className="grid items-center gap-8 border-[var(--border-strong)] bg-[var(--surface)] lg:grid-cols-12"
+              className="fp-landing-cash-card grid items-center gap-8 border-[var(--border-strong)] bg-[var(--surface)] lg:grid-cols-12"
             >
+              <div className="fp-landing-note-border" aria-hidden="true">
+                <span>₹</span><span>₹</span><span>₹</span><span>₹</span><span>₹</span><span>₹</span><span>₹</span>
+              </div>
               <div className="space-y-4 lg:col-span-7">
                 <div className="inline-flex items-center gap-2 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
                   <Coins className="h-3.5 w-3.5" />
@@ -486,7 +496,7 @@ export function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
+      <footer className="relative z-10 border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex items-center gap-2">
