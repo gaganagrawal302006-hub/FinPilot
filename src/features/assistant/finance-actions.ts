@@ -307,6 +307,13 @@ function questionFor(field: MissingField, language: "en" | "hi", kind: PipFinanc
   return questions[field];
 }
 
+function isQuestionOrIndependentTransaction(text: string): boolean {
+  return /[?？]/.test(text)
+    || /^\s*(where|which|what|how|why|show|list|compare|explain|can you|could you|tell me|i spent|we spent|i paid|we paid|i bought|we bought|i received|we received|i earned|we earned)\b/i.test(text)
+    || /^\s*(कहाँ|किस|क्या|कैसे|कितना|कितनी|दिखाओ|बताओ|समझाओ|आज|कल).*(?:₹|rs\.?|रुपये|रुपए|खर्च|दिया|खरीदा|मिला|कमाया)/i.test(text)
+    || /\b(i|we)\s+(spent|paid|bought|received|earned|transferred)\b/i.test(text);
+}
+
 export function parsePipFinanceAction(
   input: string,
   today: string,
@@ -318,6 +325,7 @@ export function parsePipFinanceAction(
   if (!text) return { kind: "not-action" };
   if (pending && /^(cancel|stop|never mind|nevermind|रद्द|रहने दो)$/i.test(text)) return { kind: "cancelled" };
   const parsed = findActionStart(text, today, activeMonth);
+  if (pending && !parsed && isQuestionOrIndependentTransaction(text)) return { kind: "not-action" };
   const draft = parsed ?? (pending ? mergeDraft(pending, text, today) : null);
   if (!draft) return { kind: "not-action" };
   const resolved = { ...draft, monthKey: draft.kind === "budget" ? (draft.monthKey || activeMonth) : activeMonth };
