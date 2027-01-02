@@ -73,7 +73,7 @@ const PAYMENT_METHODS: Array<[RegExp, PaymentMethod]> = [
 const CATEGORY_RULES: Array<{ category: string; patterns: RegExp }> = [
   { category: "Food and drinks", patterns: /\b(tea|chai|chay|coffee|snack|snacks|food|breakfast|lunch|dinner|restaurant|cafe|juice|pizza|burger|meal|samosa)\b|चाय|कॉफी|नाश्ता|खाना|समोसा|जूस/i },
   { category: "Groceries", patterns: /\b(grocery|groceries|vegetable|vegetables|fruit|fruits|milk|kirana|ration|sabzi|sabji|gajar|gaajar|carrot|carrots|aloo|potato|tamatar|tomato|pyaz|onion|bhindi|okra)\b|सब्जी|सब्ज़ी|गाजर|आलू|टमाटर|प्याज|भिंडी|किराना|दूध|फल|राशन/i },
-  { category: "Transport", patterns: /\b(auto|rickshaw|ola|uber|cab|taxi|bus|metro|train|fuel|petrol|diesel|transport|travel|rapido)\b|ऑटो|रिक्शा|बस|मेट्रो|ट्रेन|पेट्रोल|डीजल|यात्रा/i },
+  { category: "Transport", patterns: /\b(auto|rickshaw|ola|uber|cab|taxi|bus|metro|train|fuel|petrol|diesel|transport|travel|rapido|car|vehicle)\b|ऑटो|रिक्शा|बस|मेट्रो|ट्रेन|पेट्रोल|डीजल|यात्रा|कार|गाड़ी/i },
   { category: "Shopping", patterns: /\b(shopping|clothes|shirt|shoes|dress|purchase|bought|mall|kharida|kharidi|kharide|khareeda|khareedi|khareede)\b|कपड़े|जूते|खरीदारी|खरीदा|खरीदी|खरीदे/i },
   { category: "Household", patterns: /\b(household|cleaning|repair|furniture|home supplies)\b|घर का सामान|सफाई|मरम्मत/i },
   { category: "Bills and utilities", patterns: /\b(electricity|water bill|gas bill|mobile bill|internet bill|wifi bill|utility)\b|बिजली बिल|पानी का बिल|गैस बिल|मोबाइल बिल|इंटरनेट बिल/i },
@@ -169,7 +169,7 @@ function cleanDescription(value: string): string {
   return value
     .replace(/\b(?:today|yesterday|tomorrow|kal|aaj|parso|parson|via|using|cash|upi|gpay|google pay|phonepe|paytm|card|debit card|credit card|bank transfer|neft|imps)\b/gi, " ")
     .replace(/\b(?:i|we|maine|mainee|humne|hum|aaj|ek)\b/gi, " ")
-    .replace(/\b(?:have|has|spent|spend|paid|pay|bought|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|kharida|kharidi|kharide|khareeda|khareedi|khareede|hua|hui)\b/gi, " ")
+    .replace(/\b(?:have|has|he|she|it|worth|rupees?|rupaye|spent|spend|paid|pay|bought|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|kharida|kharidi|kharide|khareeda|khareedi|khareede|hua|hui)\b/gi, " ")
     .replace(/(?:₹\s*[\d,]+(?:\.\d{1,2})?|\b[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rup(?:ay|aye)|रुपये|रुपए))/gi, " ")
     .replace(/\b[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?\b/gi, " ")
     .replace(/\b(?:on|for|of|as|a|an|the|my|ek|ka|ki|ke|par|pe|pr|mein|me|ko|se|ke liye)\b/gi, " ")
@@ -180,6 +180,7 @@ function cleanDescription(value: string): string {
 }
 
 const KNOWN_PURPOSES: Array<{ description: string; patterns: RegExp }> = [
+  { description: "car", patterns: /\b(?:car|vehicle|automobile)\b|कार|गाड़ी/i },
   { description: "tea", patterns: /\b(?:tea|chai|chay)\b|चाय/i },
   { description: "coffee", patterns: /\bcoffee\b|कॉफी/i },
   { description: "carrots", patterns: /\b(?:gajar|gaajar|carrot|carrots)\b|गाजर/i },
@@ -225,6 +226,33 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
     ...(atMerchant ? { merchant: atMerchant.replace(/\b(?:yesterday|today|aaj|kal)\b.*$/i, "").trim() } : {}),
     ...(note ? { note: note.slice(0, 240) } : personTransfer ? { note: "Person-to-person payment; purpose needs confirmation. Confirm whether this was a loan, purchase, gift or own-account transfer." } : {}),
   };
+}
+
+export interface SavedTransactionMerchantDetail {
+  merchant: string;
+}
+
+/** Reads a seller/merchant follow-up for a just-saved vehicle purchase without creating another expense. */
+export function parseSavedTransactionMerchantDetail(
+  input: string,
+  transaction: Pick<Transaction, "type" | "description">,
+): SavedTransactionMerchantDetail | null {
+  if (transaction.type !== "expense" || !/\b(?:car|vehicle|automobile)\b|कार|गाड़ी/i.test(transaction.description)) return null;
+  if (!/\b(?:from|at|dealer|showroom)\b/i.test(input)) return null;
+
+  const candidate = input.match(/\b(?:from|at)\s+(?:the\s+)?(.+?)\s*[.!?]?$/i)?.[1]?.trim();
+  if (!candidate) return null;
+
+  const cleaned = candidate.replace(/[’‘]/g, "'").replace(/[.!?]+$/g, "").trim();
+  if (/\bmaruti(?:'s|s)?\b/i.test(cleaned) && /\b(?:soroon|sorun|soroom|shoroom|shoroon|show\s?room)\b/i.test(cleaned)) {
+    return { merchant: "Maruti showroom" };
+  }
+  if (/\bmaruti(?:'s|s)?\s+show\s?room\b/i.test(cleaned)) return { merchant: "Maruti showroom" };
+
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 6 || /^(?:he|she|they|it|i|we|the|a|an)$/i.test(cleaned)) return null;
+  const merchant = words.map((word) => word.charAt(0).toLocaleUpperCase("en-IN") + word.slice(1)).join(" ");
+  return merchant.length >= 2 && merchant.length <= 60 ? { merchant } : null;
 }
 
 function needsDetails(draft: ConversationalTransactionDraft, language: "en" | "hi"): ConversationalTransactionResult {
