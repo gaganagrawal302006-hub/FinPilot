@@ -71,21 +71,53 @@ export async function deleteCachedLocalModel(): Promise<void> {
   }
 }
 
-/** Uses the smaller Q4F16 model only when the current WebGPU adapter advertises shader-f16. */
-export async function getPreferredLocalModelDtype(): Promise<LocalModelDtype> {
-  if (typeof navigator === "undefined") return "q4";
+export type LocalModelDevice = "webgpu" | "wasm";
+export interface LocalModelRuntimePreference {
+  device: LocalModelDevice;
+  dtype: LocalModelDtype;
+}
+
+interface WebGpuAdapterLike {
+  features?: { has: (feature: string) => boolean };
+  requestDevice: () => Promise<{ destroy?: () => void }>;
+}
+
+/**
+ * Selects a compatible local runtime. Without an adapter, Transformers.js
+ * should use its default WASM backend and the broadly compatible Q4 weights.
+ */
+export function selectLocalModelRuntime(
+  adapter: Pick<WebGpuAdapterLike, "features"> | null,
+): LocalModelRuntimePreference {
+  if (!adapter) return { device: "wasm", dtype: "q4" };
+  return {
+    device: "webgpu",
+    dtype: adapter.features?.has("shader-f16") ? "q4f16" : "q4",
+  };
+}
+
+/**
+ * Probes WebGPU by requesting both an adapter and a device. A visible
+ * navigator.gpu object alone is not sufficient: some browsers expose the API
+ * while returning no usable adapter or refusing device creation.
+ *
+ * Any unavailable/failed GPU path falls back to Transformers.js' default
+ * WASM runtime instead of allowing "No available adapters" to break Pip.
+ */
+export async function getPreferredLocalModelRuntime(): Promise<LocalModelRuntimePreference> {
+  if (typeof navigator === "undefined") return selectLocalModelRuntime(null);
   try {
     const gpu = (navigator as unknown as {
-      gpu?: {
-        requestAdapter: () => Promise<{
-          features?: { has: (feature: string) => boolean };
-        } | null>;
-      };
+      gpu?: { requestAdapter: () => Promise<WebGpuAdapterLike | null> };
     }).gpu;
     const adapter = await gpu?.requestAdapter();
-    return adapter?.features?.has("shader-f16") ? "q4f16" : "q4";
+    if (!adapter) return selectLocalModelRuntime(null);
+
+    const device = await adapter.requestDevice();
+    device.destroy?.();
+    return selectLocalModelRuntime(adapter);
   } catch {
-    return "q4";
+    return selectLocalModelRuntime(null);
   }
 }
 
