@@ -100,6 +100,24 @@ test("recognises a Hinglish transfer to a person", () => {
   assert.match(result.transaction.note ?? "", /purpose needs confirmation/i);
 });
 
+test("recognises person-to-person transfers without calling them purchases", () => {
+  const result = parseConversationalTransaction("I gave Vishal ₹10,000", null, "2027-01-03");
+  assert.equal(result.kind, "ready");
+  if (result.kind !== "ready") return;
+  assert.equal(result.transaction.description, "Vishal");
+  assert.equal(result.transaction.category, "Other");
+  assert.match(result.transaction.note ?? "", /person-to-person payment/i);
+});
+
+test("recognises a Hinglish transfer to a person", () => {
+  const result = parseConversationalTransaction("Vishal ko 10000rs diye", null, "2027-01-03");
+  assert.equal(result.kind, "ready");
+  if (result.kind !== "ready") return;
+  assert.equal(result.transaction.amountMinor, 1_000_000);
+  assert.equal(result.transaction.description, "Vishal");
+  assert.match(result.transaction.note ?? "", /purpose needs confirmation/i);
+});
+
 test("does not convert finance questions into transaction writes", () => {
   assert.equal(parseConversationalTransaction("How much did I spend on food?", null, "2027-01-01").kind, "not-transaction");
   assert.equal(parseConversationalTransaction("Should I spend ₹500 on a new shirt?", null, "2027-01-01").kind, "not-transaction");
