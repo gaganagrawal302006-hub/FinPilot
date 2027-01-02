@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useFinPilot } from "./providers/FinPilotContext";
 import { AppShell } from "../components/layout/AppShell";
@@ -12,6 +12,7 @@ import { DocumentsPage } from "../features/documents/DocumentsPage";
 import { GoalsPage } from "../features/goals/GoalsPage";
 import { InsightsPage } from "../features/insights/InsightsPage";
 import { LandingPage } from "../features/landing/LandingPage";
+import { CinematicWelcome } from "../features/landing/CinematicWelcome";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
@@ -28,7 +29,7 @@ function Protected({ children }: { children: ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }
 
-export function AppRoutes() {
+function LandingEntry() {\n  const { user } = useFinPilot();\n  const [welcomeComplete, setWelcomeComplete] = useState(() => {\n    try { return window.sessionStorage.getItem("finpilot_cinematic_welcome_seen") === "1"; }\n    catch { return false; }\n  });\n  if (!welcomeComplete) {\n    return <CinematicWelcome onStart={() => {\n      try { window.sessionStorage.setItem("finpilot_cinematic_welcome_seen", "1"); } catch { /* Storage may be unavailable. */ }\n      setWelcomeComplete(true);\n    }} />;\n  }\n  return user ? <LandingPage /> : <LandingPage />;\n}\n\nexport function AppRoutes() {
   const location = useLocation();
   const { user, preferences } = useFinPilot();
   const showPipCompanion = shouldShowPipCompanion(location.pathname, Boolean(user), preferences.showPipOnAppPages);
@@ -37,7 +38,7 @@ export function AppRoutes() {
     <PipAssistantProvider key={user?.id ?? "guest"}>
       <>
       <Routes>
-      <Route path="/" element={<LandingPage/>}/>
+      <Route path="/" element={<LandingEntry/>}/>
       <Route path="/preview" element={<PreviewPage/>}/>
       <Route path="/auth/callback" element={<OAuthCallbackScreen/>}/>
       <Route path="/login" element={<LoginScreen/>}/>
