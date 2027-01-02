@@ -28,7 +28,7 @@ export function getPipFinancialState(snapshot: Pick<MoneyAgentSnapshot, "incomeM
 
   const cashFlowPressure = snapshot.incomeMinor > 0 && snapshot.moneyLeftMinor < 0;
   const budgetPressure = snapshot.budgets.some((budget) =>
-    budget.limitMinor > 0 && budget.remainingAfterCommitmentsMinor <= 0,
+    budget.limitMinor > 0 && budget.remainingAfterCommitmentsMinor < 0,
   );
   if (cashFlowPressure || budgetPressure) {
     return {
