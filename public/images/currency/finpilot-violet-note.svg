@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420">
+<defs>
+ <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#d7c3df"/><stop offset=".48" stop-color="#f5ead0"/><stop offset="1" stop-color="#d7c3df"/></linearGradient>
+ <linearGradient id="ink" x2="1" y2="1"><stop stop-color="#79508e"/><stop offset="1" stop-color="#47305f"/></linearGradient>
+ <radialGradient id="seal"><stop stop-color="#f1d8a2" stop-opacity=".45"/><stop offset=".72" stop-color="#79508e" stop-opacity=".1"/><stop offset="1" stop-color="#47305f" stop-opacity=".22"/></radialGradient>
+ <pattern id="guilloche" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 21 Q10 -5 21 21 T42 21 M0 21 Q10 47 21 21 T42 21" fill="none" stroke="#79508e" stroke-opacity=".34" stroke-width="1.2"/><circle cx="21" cy="21" r="3" fill="none" stroke="#f1d8a2" stroke-opacity=".6"/></pattern>
+ <pattern id="micro" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 4H8M4 0V8" stroke="#47305f" stroke-opacity=".14" stroke-width=".7"/></pattern>
+ <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .3 0 0 0 .12 0"/></filter>
+</defs>
+<rect x="8" y="8" width="884" height="404" rx="19" fill="url(#paper)" stroke="#47305f" stroke-width="8"/>
+<rect x="24" y="24" width="852" height="372" rx="12" fill="url(#guilloche)" stroke="#79508e" stroke-width="2"/>
+<rect x="35" y="35" width="830" height="350" rx="9" fill="url(#micro)" opacity=".6"/>
+<rect x="45" y="45" width="810" height="330" rx="8" fill="none" stroke="#f1d8a2" stroke-width="3"/>
+<path d="M56 75H844M56 345H844" stroke="#47305f" stroke-opacity=".5" stroke-width="2"/>
+<text x="70" y="68" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#47305f" letter-spacing="4">FINPILOT • RESERVE NOTE</text>
+<text x="72" y="145" font-family="Georgia,serif" font-size="92" font-weight="bold" fill="url(#ink)" stroke="#f1d8a2" stroke-width="1">₹500</text>
+<text x="76" y="177" font-family="Arial,sans-serif" font-size="15" font-weight="bold" fill="#47305f" letter-spacing="5">INDIAN RUPEE COLLECTION</text>
+<circle cx="650" cy="205" r="128" fill="url(#seal)" stroke="#47305f" stroke-opacity=".7" stroke-width="3"/>
+<circle cx="650" cy="205" r="111" fill="none" stroke="#f1d8a2" stroke-width="5" stroke-dasharray="2 5"/>
+<circle cx="650" cy="205" r="97" fill="none" stroke="#79508e" stroke-width="2"/>
+<path d="M650 126c-32 0-55 25-55 58 0 18 8 34 22 44-29 14-47 40-49 73h164c-2-33-20-59-49-73 14-10 22-26 22-44 0-33-23-58-55-58Z" fill="#47305f" fill-opacity=".22" stroke="#47305f" stroke-width="4"/>
+<path d="M628 178q22-20 44 0M635 203q15 12 30 0M625 231q25 13 50 0" fill="none" stroke="#47305f" stroke-width="4" stroke-linecap="round"/>
+<path d="M555 205c20-92 170-120 201-2M556 208c20 92 170 120 201 2" fill="none" stroke="#f1d8a2" stroke-width="3"/>
+<text x="92" y="250" font-family="Georgia,serif" font-size="26" fill="#47305f">भारत • INDIA</text>
+<text x="92" y="282" font-family="Arial,sans-serif" font-size="16" fill="#47305f" letter-spacing="3">PROMISE • PLAN • PROGRESS</text>
+<path d="M80 305h300m-300 10h250" stroke="#79508e" stroke-width="2" stroke-opacity=".65"/>
+<text x="80" y="365" font-family="Arial,sans-serif" font-size="15" font-weight="bold" fill="#47305f" letter-spacing="3">SPECIMEN • NOT LEGAL TENDER</text>
+<text x="820" y="365" text-anchor="end" font-family="Arial,sans-serif" font-size="14" fill="#47305f">FP-VIOLET-2027</text>
+<rect x="8" y="8" width="884" height="404" rx="19" filter="url(#grain)" opacity=".22"/>
+</svg>
