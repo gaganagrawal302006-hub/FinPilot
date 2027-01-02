@@ -190,7 +190,7 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const note = text.match(/\b(?:note|optional note)\s*:\s*(.+)$/i)?.[1]?.trim();
   const atMerchant = text.match(/\b(?:at|from)\s+([a-z0-9 .&'-]{2,60})$/i)?.[1]?.trim();
   const personTransfer = text.match(/\b(?:sent|transferred|gave|given|lent|loaned|paid)\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?)?\s*)?(?:to)\s+([\p{L}][\p{L} .'-]{1,35})/iu)?.[1]
-    ?? text.match(/\b(?:i\s+)?(?:gave|lent|paid|sent)\s+([\p{L}][\p{L} .'-]{1,35})\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?))/iu)?.[1]
+    ?? text.match(/\b(?:i\s+)?(?:gave|lent|paid|sent)\s+([\p{L}][\p{L} .'-]{1,35})\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?)?)/iu)?.[1]
     ?? text.match(/\b([\p{L}][\p{L} .'-]{1,35})\s+ko\s+(?:₹?\s*[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|rupees?)?\s*)?(?:diye|diya|bheje|bheja|udhaar|udhar)\b/iu)?.[1];
   const learned = learnedAliases.find((item) => {
     const phrase = item.phrase.toLocaleLowerCase("en-IN");
