@@ -206,7 +206,7 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const customPhrase = [trailingPurpose, afterPreposition]
     .map((value) => value ? cleanDescription(value) : "")
     .find((value) => value.split(/\s+/).filter(Boolean).length > 1 && !/[\d₹]/.test(value) && !/\b(?:rs\.?|inr|rupees?|rup(?:ay|aye))\b/i.test(value));
-  const incomeSource = type === "income" ? text.match(/\bfrom\s+([\p{L}][\p{L} .\'-]{1,35})$/iu)?.[1] : undefined;
+  const incomeSource = type === "income" ? text.match(/\bfrom\s+([\p{L}][\p{L} .'-]{1,35})$/iu)?.[1] : undefined;
   const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
   const description = cleanDescription(purpose);
   return {
@@ -359,7 +359,9 @@ export interface ConversationalTransactionBatch {
 
 function startsTransactionClause(value: string): boolean {
   const text = value.trim();
-  return /^(?:(?:(?:i|we|maine|humne)\s+)?(?:spent|spend|paid|pay|bought|purchased|debited|sent|transferred|gave|given|lent|loaned|kharch(?:a)?|kharch kiya|kharch kiye|diye|de diya|received|receive|got|earned|salary|stipend|allowance|credited|refund|gift|kamaya|kamaye|mila|mili|aaye|aayi)\b|(?:₹|rs\.?|inr)\s*[\d,]+|[\d,]+(?:\.\d{1,2})?\s*(?:(?:k|thousand|lakh|lac|lakhs|lacs|rs\.?|inr|rupees?|rupaye|रुपये|रुपए)\s*)?(?:on|for|at|from|to|par|pe|pr|ko|mein|me)\b)/i.test(text);
+  return /^(?:(?:(?:i|we|maine|humne)\s+)?(?:spent|spend|paid|pay|bought|purchased|debited|sent|transferred|gave|given|lent|loaned|kharch(?:a)?|kharch kiya|kharch kiye|diye|de diya|received|receive|got|earned|salary|stipend|allowance|credited|refund|gift|kamaya|kamaye|mila|mili|aaye|aayi|खर्च|खर्चा|खर्च किए|खर्च किये|दिए|दिया|भेजे|भेजा|मिला|मिली|आया|आई)\b|(?:₹|rs\.?|inr)\s*[\d,]+|[\d,]+(?:\.\d{1,2})?\s*(?:(?:k|thousand|lakh|lac|lakhs|lacs|rs\.?|inr|rupees?|rupaye|रुपये|रुपए)\s*)?(?:on|for|at|from|to|par|pe|pr|ko|mein|me)\b)/iu.test(text)
+    || /^[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rupaye|रुपये|रुपए)\b/iu.test(text)
+    || /^[\p{L}\p{M}][\p{L}\p{M}\s'-]{0,28}\s+(?:₹\s*[\d,]+|[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rupaye|रुपये|रुपए)\b).*(?:spent|paid|kharch|diye|diya|खर्च|दिए|दिया)/iu.test(text);
 }
 
 function hasDatePhrase(value: string): boolean {

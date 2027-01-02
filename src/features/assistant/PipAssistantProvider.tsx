@@ -104,6 +104,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
  const pendingTransactionQueueRef=useRef<ConversationalTransactionDraft[]>([]);
+ const pendingBatchActiveRef=useRef(false);
+ const pendingBatchSavedCountRef=useRef(0);
  const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
  const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
@@ -170,7 +172,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   pendingAnswerRef.current=null;
   setModelProgress(0);
   setModelStatusText("Cancelling download and clearing incomplete model files…");
-  void (modelInstalled ? Promise.resolve() : deleteCachedLocalModel()).finally(()=>{
+  void (modelInstalled ? Promise.resolve() : deleteCachedLocalModel()).catch(()=>{}).finally(()=>{
    setModelStatus(supportsWebGpu?"available":"unsupported");
    setModelStatusText("Download cancelled. You can download the model again at any time.");
   });
@@ -274,6 +276,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     pendingTransactionQueueRef.current=[...batch.pendingDrafts];
     if(!user||!isPersonal){
      pendingTransactionQueueRef.current=[];
+     pendingBatchActiveRef.current=false;
+     pendingBatchSavedCountRef.current=0;
      answer=language==="hi"
       ?"मैंने कई अलग-अलग एंट्री पहचानी हैं। उन्हें सेव करने के लिए पहले साइन इन करें।"
       :"I recognised multiple separate entries. Please sign in before I save them.";
@@ -295,6 +299,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      if(savedDescriptions.length)setMemoryRevision((revision)=>revision+1);
      const nextDraft=pendingTransactionQueueRef.current.shift()??null;
      pendingTransactionRef.current=nextDraft;
+     pendingBatchActiveRef.current=Boolean(nextDraft);
+     pendingBatchSavedCountRef.current=nextDraft?savedDescriptions.length:0;
      const savedSummary=savedDescriptions.length
       ? language==="hi"
        ?savedDescriptions.length+" अलग-अलग एंट्री अलग-अलग सेव हो गई हैं: "+savedDescriptions.join(", ")+"."
@@ -323,9 +329,14 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     answer=language==="hi"?"कृपया बताएं: उधार, खरीदारी/पेमेंट, गिफ्ट या अपने खाते में ट्रांसफर?":"Please specify whether it was a loan, purchase/payment, gift, or transfer between your own accounts.";
     source="Transaction details";
    }else if(parsed.kind==="cancelled"){
+    const previouslySaved=pendingBatchSavedCountRef.current;
     pendingTransactionRef.current=null;
     pendingTransactionQueueRef.current=[];
-    answer=language==="hi"?"ठीक है, यह एंट्री रद्द कर दी गई है। कुछ भी सेव नहीं हुआ।":"Okay, I cancelled that entry. Nothing was saved.";
+    pendingBatchActiveRef.current=false;
+    pendingBatchSavedCountRef.current=0;
+    answer=previouslySaved>0
+     ?language==="hi"?"ठीक है, बाकी एंट्री रद्द कर दी गईं। पहले से सेव "+previouslySaved+" एंट्री आपके रिकॉर्ड में रहेंगी।":"Okay, I cancelled the remaining entries. The "+previouslySaved+" entries already saved will stay in your records."
+     :language==="hi"?"ठीक है, यह एंट्री रद्द कर दी गई है। कुछ भी सेव नहीं हुआ।":"Okay, I cancelled that entry. Nothing was saved.";
     source="Transaction entry";
    }else if(parsed.kind==="needs-clarification"){
     answer=parsed.question;
@@ -378,11 +389,15 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       source="Save failed";
      }
      if(source==="Saved to your private account"){
+      if(pendingBatchActiveRef.current)pendingBatchSavedCountRef.current+=1;
       const nextDraft=pendingTransactionQueueRef.current.shift()??null;
       pendingTransactionRef.current=nextDraft;
       if(nextDraft){
        answer+="\n\n"+getConversationalTransactionFollowUp(nextDraft,language);
        source="Transaction details";
+      }else{
+       pendingBatchActiveRef.current=false;
+       pendingBatchSavedCountRef.current=0;
       }
      }else if(source==="Save failed"){
       pendingTransactionRef.current={

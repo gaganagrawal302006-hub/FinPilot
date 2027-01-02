@@ -241,7 +241,7 @@ export function SettingsPage() {
           <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-hover)]">
             <div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: modelProgress + "%" }}/>
           </div>
-          <Button variant="secondary" block onClick={cancelLocalModel}>Cancel download</Button>
+          <Button variant="secondary" className="w-full" onClick={cancelLocalModel}>Cancel download</Button>
         </div>
       </Modal>
       {learnedAliases.length > 0 ? <button type="button" onClick={clearLearnedAliases} className="w-fit text-xs font-medium text-[var(--primary)] hover:underline">Clear Pip's saved words ({learnedAliases.length})</button> : null}
