@@ -87,3 +87,23 @@ test("does not guess which repeated transaction to update", () => {
   assert.equal(findTransactionTarget({ ...draft, recordDate: "2027-01-02" }, transactions)?.id, "tea-2");
 });
 
+
+
+test("asks for the new total instead of applying a budget increase as an absolute amount", () => {
+  const result = parsePipFinanceAction("Increase my Groceries budget by ₹500", "2027-01-02", "2027-01");
+  assert.equal(result.kind, "pending");
+  assert.equal(result.draft.relativeAmountChange, true);
+  assert.equal(result.draft.amountMinor, undefined);
+  assert.match(result.question, /new total/i);
+  const clarified = parsePipFinanceAction("₹5,000", "2027-01-02", "2027-01", result.draft);
+  assert.equal(clarified.kind, "ready");
+  assert.equal(clarified.draft.amountMinor, 500000);
+});
+
+test("asks for the new goal target when the user says to increase it by a delta", () => {
+  const result = parsePipFinanceAction("Increase my Laptop goal by ₹5,000", "2027-01-02", "2027-01");
+  assert.equal(result.kind, "pending");
+  assert.equal(result.draft.relativeAmountChange, true);
+  assert.equal(result.draft.amountMinor, undefined);
+  assert.match(result.question, /new total/i);
+});
