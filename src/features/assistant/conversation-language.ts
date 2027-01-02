@@ -27,15 +27,6 @@ export function detectPipLanguage(input: string): PipLanguage {
 /** A bare loan topic is ambiguous; it must not trigger a generated monthly overview. */
 export function isBareLoanTopic(input: string): boolean {
   const topic = input.normalize("NFKC").toLocaleLowerCase("en-IN")
-    .replace(/[.,!?;:।]+/gu, " ")
-    .replace(/\\s+/g, " ")
-    .trim();
-  return /^(?:loans?|udhar|udhaar|udhra|karz|karja|उधार|लोन|कर्ज|क़र्ज़)$/u.test(topic);
-}
-
-/** A bare loan topic is ambiguous; it must not trigger a generated monthly overview. */
-export function isBareLoanTopic(input: string): boolean {
-  const topic = input.normalize("NFKC").toLocaleLowerCase("en-IN")
     .replace(/[.,!?;:।]+/gu, " ").replace(/\s+/g, " ").trim();
   return /^(?:loans?|udhar|udhaar|udhra|karz|karja|उधार|लोन|कर्ज|क़र्ज़)$/u.test(topic);
 }
