@@ -43,3 +43,17 @@ test("loan repayments are shown separately and do not inflate earned income", ()
   assert.equal(totals.receivedMinor, 0);
   assert.equal(totals.loanRepaymentsMinor, 50000);
 });
+
+
+test("recognises borrower and uncollected-loan questions without treating spending questions as loan lookups", async () => {
+  const { isOutstandingLoanQuestion, findOutstandingLoans } = await import("../src/features/assistant/loan-tracking.ts");
+  assert.equal(isOutstandingLoanQuestion("Who is the borrower?"), true);
+  assert.equal(isOutstandingLoanQuestion("Have I given a loan to anyone who has not returned it yet?"), true);
+  assert.equal(isOutstandingLoanQuestion("Tell me how much loan repayment collection is left."), true);
+  assert.equal(isOutstandingLoanQuestion("Show my monthly spending."), false);
+
+  const unnamed = { ...loan, id: "loan-unnamed", description: "Personal loan", loanRecipient: undefined };
+  const paid = { ...loan, id: "loan-paid", loanRecipient: "Riya" };
+  const repayment = { id: "repayment-full", type: "income", amountMinor: paid.amountMinor, currency: "INR", description: "Loan repayment", category: "Loan repayments", date: "2027-01-08", paymentMethod: "cash", source: "manual", verificationStatus: "user_entered", hasReceipt: false, relatedLoanTransactionId: "loan-paid" };
+  assert.deepEqual(findOutstandingLoans([loan, unnamed, paid, repayment]).map((item) => item.id), ["loan-1", "loan-unnamed"]);
+});
