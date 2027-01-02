@@ -410,10 +410,10 @@ export function runMoneyAgentTool(
     }
     case "category_comparison": {
       const topCategory = snapshot.categories[0];
-      const increases = snapshot.categories
+      const increases = snapshot.previousMonthHasRecords ? snapshot.categories
         .filter((item) => item.differenceMinor > 0)
         .sort((a, b) => b.differenceMinor - a.differenceMinor)
-        .slice(0, 5);
+        .slice(0, 5) : [];
       const changes = snapshot.previousMonthHasRecords
         ? snapshot.categories.slice(0, 8).map((item) => {
           const direction = item.differenceMinor > 0 ? "increased by"
