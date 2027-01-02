@@ -408,10 +408,31 @@ export function runMoneyAgentTool(
       const opportunities = (snapshot.savingsOpportunities ?? []).map((item) => `${item.category}: average ${formatMoney(item.averageMonthlySpendMinor)} per month; a monthly cap near ${formatMoney(item.recommendedMonthlyBudgetMinor)} could free around ${formatMoney(item.possibleMonthlySavingMinor)}.`);
       return [...goalLines, ...opportunities, ...(goalLines.length || opportunities.length ? [] : ["Not enough spending history to suggest specific flexible-category savings yet."])];
     }
-    case "category_comparison":
-      return snapshot.categories.length > 0
-        ? snapshot.categories.map((item) => `${item.name}: ${formatMoney(item.spentMinor)} recorded this month; change versus last month ${formatMoney(Math.abs(item.differenceMinor))}.`)
-        : ["No expense categories have recorded activity for this month."];
+    case "category_comparison": {
+      const topCategory = snapshot.categories[0];
+      const increases = snapshot.categories
+        .filter((item) => item.differenceMinor > 0)
+        .sort((a, b) => b.differenceMinor - a.differenceMinor)
+        .slice(0, 5);
+      const changes = snapshot.previousMonthHasRecords
+        ? snapshot.categories.slice(0, 8).map((item) => {
+          const direction = item.differenceMinor > 0 ? "increased by"
+            : item.differenceMinor < 0 ? "decreased by" : "was unchanged at";
+          return item.differenceMinor === 0
+            ? `${item.name}: spending ${direction} ${formatMoney(item.spentMinor)} versus ${snapshot.previousMonthKey}.`
+            : `${item.name}: spending ${direction} ${formatMoney(Math.abs(item.differenceMinor))} versus ${snapshot.previousMonthKey}; ${formatMoney(item.spentMinor)} recorded this month.`;
+        })
+        : ["Not enough previous-month spending records for a fair category comparison."];
+      return [
+        ...(topCategory
+          ? [`Highest spending category: ${topCategory.name} at ${formatMoney(topCategory.spentMinor)} this month.`]
+          : ["No expense categories have recorded activity for this month."]),
+        ...(increases.length > 0
+          ? [`Largest category increases: ${increases.map((item) => `${item.name} +${formatMoney(item.differenceMinor)}`).join(", ")}.`]
+          : snapshot.previousMonthHasRecords ? ["No category has increased versus last month in the available records."] : []),
+        ...changes,
+      ];
+    }
     case "monthly_overview":
       return getVerifiedMoneyFacts(snapshot);
   }
@@ -516,13 +537,19 @@ function buildHindiFallbackMoneyAnswer(question: string, snapshot: MoneyAgentSna
     return `${forecast.nextMonthKey} के लिए अनुमानित कुल खर्च ${formatMoney(forecast.totalForecastMinor)} है। इसमें पुराने खर्चों का आधार ${formatMoney(forecast.baseForecastMinor ?? 0)} और ज्ञात तय भुगतान ${formatMoney(forecast.scheduledCommitmentsMinor)} शामिल हैं। अनुमानित सीमा ${formatMoney(forecast.lowerBoundMinor ?? 0)} से ${formatMoney(forecast.upperBoundMinor ?? 0)} है; यह गारंटी नहीं है।`;
   }
   const top = snapshot.categories[0];
+  const rising = snapshot.previousMonthHasRecords
+    ? snapshot.categories.filter((item) => item.differenceMinor > 0)
+      .sort((a, b) => b.differenceMinor - a.differenceMinor).slice(0, 3)
+    : [];
   const lines = [
     `${snapshot.monthKey} में आपने ${formatMoney(snapshot.spentMinor)} खर्च दर्ज किया है।`,
     snapshot.incomeMinor > 0
       ? `आपने ${formatMoney(snapshot.incomeMinor)} आय दर्ज की है। आय और खर्च का दर्ज अंतर ${formatMoney(snapshot.moneyLeftMinor)} है; यह बैंक बैलेंस नहीं है।`
       : "अपनी आय जोड़ें, ताकि दर्ज आय और खर्च के बीच का अंतर निकाला जा सके।",
     top ? `${top.name} आपका सबसे अधिक खर्च वाला दर्ज वर्ग है: ${formatMoney(top.spentMinor)}।` : "इस महीने अभी कोई खर्च दर्ज नहीं है।",
-    snapshot.previousMonthHasRecords ? "पिछले महीने की जानकारी से तुलना की जा सकती है।" : "सही तुलना के लिए पिछले महीने का खर्च भी दर्ज करें।",
+    rising.length
+      ? `पिछले महीने की तुलना में सबसे ज़्यादा बढ़े खर्च: ${rising.map((item) => `${item.name} (+${formatMoney(item.differenceMinor)})`).join(", ")}।`
+      : snapshot.previousMonthHasRecords ? "दर्ज जानकारी में पिछले महीने से किसी श्रेणी का खर्च नहीं बढ़ा।" : "सही तुलना के लिए पिछले महीने का खर्च भी दर्ज करें।",
   ];
   if (!facts.length) return "कुछ आय, खर्च, बिल या बचत लक्ष्य दर्ज करें। फिर मैं आपकी जानकारी समझाने में मदद करूँगा।";
   return lines.join("\n\n");
