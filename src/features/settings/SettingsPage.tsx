@@ -84,7 +84,7 @@ export function SettingsPage() {
   useEffect(() => {
     let active = true;
     const path = user?.user_metadata?.avatar_path;
-    if (typeof path !== "string" || !path.startsWith(user.id + "/")) {
+    if (!user || typeof path !== "string" || !path.startsWith(user.id + "/")) {
       setAvatarUrl("");
       return;
     }
