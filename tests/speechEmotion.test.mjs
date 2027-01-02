@@ -33,8 +33,20 @@ test("speaks ordinary replies faster than the previous slow default", () => {
 test("cleans markdown and line breaks before speech", () => {
   assert.equal(
     preparePipSpeechText("**Good news**\n\n- You saved ₹500."),
-    "Good news. You saved ₹500.",
+    "Good news. You saved five hundred rupees.",
   );
+});
+
+test("speaks rupee amounts as natural Indian English words", () => {
+  assert.equal(preparePipSpeechText("You paid ₹200.", "en"), "You paid two hundred rupees.");
+  assert.equal(preparePipSpeechText("The car cost ₹2,00,000.", "en"), "The car cost two lakh rupees.");
+  assert.equal(preparePipSpeechText("You saved ₹100.45.", "en"), "You saved one hundred rupees and forty-five paise.");
+});
+
+test("speaks rupee amounts as natural Hindi words", () => {
+  assert.equal(preparePipSpeechText("आपने ₹200 खर्च किए।", "hi"), "आपने दो सौ रुपये खर्च किए।");
+  assert.equal(preparePipSpeechText("कार की कीमत ₹2,00,000 है।", "hi"), "कार की कीमत दो लाख रुपये है।");
+  assert.equal(preparePipSpeechText("₹100.45", "hi"), "एक सौ रुपये और पैंतालीस पैसे");
 });
 
 test("splits long answers into manageable speech chunks", () => {
