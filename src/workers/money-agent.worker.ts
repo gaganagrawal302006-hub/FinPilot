@@ -1,11 +1,11 @@
 type WorkerRequest =
-  | { type: "initialize" }
+  | { type: "initialize"; dtype?: "q4" | "q4f16" }
   | { type: "generate"; prompt: string }
   | { type: "interpret"; prompt: string };
 
 type WorkerResponse =
   | { type: "progress"; status: string; progress?: number; file?: string }
-  | { type: "ready" }
+  | { type: "ready"; dtype: "q4" | "q4f16" }
   | { type: "answer"; text: string }
   | { type: "interpretation"; text: string }
   | { type: "error"; message: string };
@@ -26,7 +26,7 @@ interface TransformersModule {
     model: string,
     options: {
       device: "webgpu";
-      dtype: "q4";
+      dtype: "q4" | "q4f16";
       progress_callback: (event: { status?: string; progress?: number; file?: string }) => void;
     },
   ) => Promise<LocalTextGenerator>;
@@ -64,8 +64,9 @@ const SYSTEM_PROMPT = [
 
 let generator: LocalTextGenerator | null = null;
 let generatorPromise: Promise<LocalTextGenerator> | null = null;
+let generatorDtype: "q4" | "q4f16" = "q4";
 
-async function initialize() {
+async function initialize(requestedDtype: "q4" | "q4f16" = "q4") {
   if (generator) return generator;
   if (generatorPromise) return generatorPromise;
 
@@ -75,21 +76,41 @@ async function initialize() {
     module.env.useBrowserCache = true;
     module.env.allowLocalModels = false;
 
-    const loaded = await module.pipeline("text-generation", MODEL_ID, {
-      device: "webgpu",
-      dtype: "q4",
-      progress_callback: (event) => {
-        const status = event.status ?? "Downloading model";
-        scope.postMessage({
-          type: "progress",
-          status,
-          progress: typeof event.progress === "number" ? event.progress : undefined,
-          file: event.file,
-        });
-      },
-    });
+    const reportProgress = (event: { status?: string; progress?: number; file?: string }) => {
+      const status = event.status ?? "Downloading model";
+      scope.postMessage({
+        type: "progress",
+        status,
+        progress: typeof event.progress === "number" ? event.progress : undefined,
+        file: event.file,
+      });
+    };
+
+    let loaded: LocalTextGenerator;
+    let activeDtype = requestedDtype;
+    try {
+      loaded = await module.pipeline("text-generation", MODEL_ID, {
+        device: "webgpu",
+        dtype: requestedDtype,
+        progress_callback: reportProgress,
+      });
+    } catch (error) {
+      if (requestedDtype !== "q4f16") throw error;
+      activeDtype = "q4";
+      scope.postMessage({
+        type: "progress",
+        status: "This device could not initialize Q4F16. Switching to the compatible Q4 model…",
+      });
+      loaded = await module.pipeline("text-generation", MODEL_ID, {
+        device: "webgpu",
+        dtype: "q4",
+        progress_callback: reportProgress,
+      });
+    }
+
     generator = loaded;
-    scope.postMessage({ type: "ready" });
+    generatorDtype = activeDtype;
+    scope.postMessage({ type: "ready", dtype: generatorDtype });
     return loaded;
   })().catch((error: unknown) => {
     generatorPromise = null;
@@ -103,7 +124,7 @@ scope.addEventListener("message", async (event) => {
   const request = event.data;
   try {
     if (request.type === "initialize") {
-      await initialize();
+      await initialize(request.dtype ?? "q4");
       return;
     }
 
