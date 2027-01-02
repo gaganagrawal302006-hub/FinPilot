@@ -71,19 +71,18 @@ export async function deleteCachedLocalModel(): Promise<void> {
   }
 }
 
-interface WebGpuNavigator extends Navigator {
-  gpu?: {
-    requestAdapter: () => Promise<{
-      features?: { has: (feature: string) => boolean };
-    } | null>;
-  };
-}
-
 /** Uses the smaller Q4F16 model only when the current WebGPU adapter advertises shader-f16. */
 export async function getPreferredLocalModelDtype(): Promise<LocalModelDtype> {
   if (typeof navigator === "undefined") return "q4";
   try {
-    const adapter = await (navigator as WebGpuNavigator).gpu?.requestAdapter();
+    const gpu = (navigator as unknown as {
+      gpu?: {
+        requestAdapter: () => Promise<{
+          features?: { has: (feature: string) => boolean };
+        } | null>;
+      };
+    }).gpu;
+    const adapter = await gpu?.requestAdapter();
     return adapter?.features?.has("shader-f16") ? "q4f16" : "q4";
   } catch {
     return "q4";
