@@ -49,7 +49,7 @@ export function CinematicWelcome() {
   useEffect(() => {
     if (!visible) return undefined;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timeout = window.setTimeout(dismiss, reducedMotion ? 900 : 6000);
+    const timeout = window.setTimeout(dismiss, reducedMotion ? 450 : 1800);
     return () => window.clearTimeout(timeout);
   }, [dismiss, visible]);
 
