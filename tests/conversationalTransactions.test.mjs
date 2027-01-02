@@ -364,3 +364,21 @@ test("does not split ordinary descriptions or planned spending into batches", ()
   assert.equal(parseConversationalTransactionBatch("I spent ₹500 on food and transport", "2027-01-02"), null);
   assert.equal(parseConversationalTransactionBatch("Should I spend ₹500 on food and ₹100 on transport?", "2027-01-02"), null);
 });
+
+
+test("records a generic TV purchase with the amount already supplied",()=>{
+ const result=parseConversationalTransaction("Bought a TV for 10k",null,"2027-01-02");
+ assert.equal(result.kind,"ready");
+ if(result.kind!=="ready")return;
+ assert.equal(result.transaction.description,"TV");
+ assert.equal(result.transaction.amountMinor,1000000);
+ assert.equal(result.transaction.type,"expense");
+ assert.equal(result.transaction.category,"Shopping");
+});
+test("records a TV purchase when a Hinglish amount uses hazaar",()=>{
+ const result=parseConversationalTransaction("Maine TV 10 hazaar ka kharida",null,"2027-01-02");
+ assert.equal(result.kind,"ready");
+ if(result.kind!=="ready")return;
+ assert.equal(result.transaction.description.toLowerCase(),"tv");
+ assert.equal(result.transaction.amountMinor,1000000);
+});

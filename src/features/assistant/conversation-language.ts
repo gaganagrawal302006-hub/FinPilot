@@ -8,8 +8,9 @@ const HINDI_CUES = new Set([
   "kitne", "kitni", "kal", "kharch", "kharcha", "kharchaa", "kitne", "kya",
   "mujhe", "mera", "meri", "mere", "maine", "mein", "mila", "mili",
   "paise", "paisa", "rupaye", "rupay", "se", "tha", "thi",
-  "bataiye", "dikhao", "chahiye", "kam", "zyada", "kitni",
-  "chai", "chay", "gajar", "gaajar", "sabji", "sabzi", "diye", "diya",
+  "bataiye", "dikhao", "chahiye", "kam", "zyada", "kitni", "bachana", "bachao", "bachat",
+  "chai", "chay", "gajar", "gaajar", "sabji", "sabzi", "diye", "diya", "udhar", "udhaar",
+  "khareeda", "khareedi", "khareede", "paise", "chahta", "chahti", "hoon", "hun", "raha", "rahi",
   "de", "liya", "liye", "lii", "kharch", "kharcha", "uda", "rupaye",
 ]);
 
@@ -25,6 +26,11 @@ export function detectPipLanguage(input: string): PipLanguage {
 
 export function getSpeechRecognitionLocale(language: PipVoiceLanguage): "en-IN" | "hi-IN" {
   return language === "hi" ? "hi-IN" : "en-IN";
+}
+
+/** Local speech packs documented by Chromium use en-US for English and hi-IN for Hindi. */
+export function getLocalSpeechRecognitionLocale(language: PipVoiceLanguage): "en-US" | "hi-IN" {
+  return language === "hi" ? "hi-IN" : "en-US";
 }
 
 const ALLOWED_INTENTS = new Set<PipConversationIntent>([

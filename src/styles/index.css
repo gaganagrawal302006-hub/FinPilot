@@ -633,13 +633,20 @@
 
 /* Pip personality layers preserve the original drawing and palette. */
 .fp-pip-expression, .fp-pip-outfit { display: none; }
+.fp-pip-mascot-stage[data-expression="curious"] .fp-pip-brow-default,
+.fp-pip-mascot-stage[data-expression="curious"] .fp-pip-mouth-default,
 .fp-pip-mascot-stage[data-expression="concerned"] .fp-pip-brow-default,
 .fp-pip-mascot-stage[data-expression="concerned"] .fp-pip-mouth-default,
 .fp-pip-mascot-stage[data-expression="happy"] .fp-pip-mouth-default,
 .fp-pip-mascot-stage[data-expression="delighted"] .fp-pip-mouth-default { opacity: 0; }
+.fp-pip-mascot-stage[data-expression="curious"] .fp-pip-expression--curious,
 .fp-pip-mascot-stage[data-expression="concerned"] .fp-pip-expression--concerned,
 .fp-pip-mascot-stage[data-expression="happy"] .fp-pip-expression--happy,
 .fp-pip-mascot-stage[data-expression="delighted"] .fp-pip-expression--delighted { display: inline; }
+.fp-pip-eye-pupil { transform-box: fill-box; transform-origin: center; transition: transform .2s ease; }
+.fp-pip-mascot-stage[data-expression="concerned"] .fp-pip-eye-pupil { transform: translateY(3px) scale(.94); }
+.fp-pip-mascot-stage[data-expression="happy"] .fp-pip-eye-pupil { transform: translateY(-2px) scale(.96); }
+.fp-pip-mascot-stage[data-expression="delighted"] .fp-pip-eye-pupil { transform: translateY(-3px) scale(.9); }
 .fp-pip-mascot-stage[data-outfit="saver"] .fp-pip-outfit--saver,
 .fp-pip-mascot-stage[data-outfit="business"] .fp-pip-outfit--business { display: inline; }
 .fp-pip-mascot-stage--avatar .fp-pip-expression,

@@ -6,6 +6,7 @@ import type {
 import { parseRupeesToPaise } from "../../lib/formatters";
 import { detectPipLanguage, type PipConversationIntent } from "./conversation-language";
 import type { PipLearnedAlias } from "./pip-personal-memory";
+import { normaliseSpokenMoneyAmounts } from "./spoken-numbers";
 
 export interface ConversationalTransactionDraft {
   type: TransactionType;
@@ -52,7 +53,8 @@ const COMMON_CORRECTIONS: Array<[RegExp, string]> = [
 ];
 
 function normaliseText(value: string): string {
-  return COMMON_CORRECTIONS.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), value)
+  const corrected = COMMON_CORRECTIONS.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), value);
+  return normaliseSpokenMoneyAmounts(corrected)
     .replace(/[’‘]/g, "'")
     .replace(/\s+/g, " ")
     .trim();
@@ -142,7 +144,7 @@ function extractAmount(text: string): number | undefined {
   if (unit?.[1]) return amountToMinor(unit[1], unit[2] ?? "");
   const rupees = text.match(/\b([\d,]+(?:\.\d{1,2})?)\s*(?:rupees?|rup(?:ay|aye)|रुपये|रुपए)\b/i);
   if (rupees?.[1]) return amountToMinor(rupees[1]);
-  const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|salary(?:\s+of)?|income(?:\s+of)?|kharch(?:a)?(?:\s+(?:kiya|kiye|ki))?|uda(?:\s+diye)?|diye|de diya|de diye|kharida|kharidi|liya|liye|lii|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
+  const afterIntent = text.match(/\b(?:spent|paid|pay|bought|earned|received|got|save|saving|budget|target|goal|bachao|bachana|kharch(?:a)?(?:\s+(?:kiya|kiye|ki))?|uda(?:\s+diye)?|diye|de diya|de diye|kharida|kharidi|liya|liye|lii|mila|mili)\s+(?:of\s+)?([\d,]+(?:\.\d{1,2})?)\b/i);
   if (afterIntent?.[1]) return amountToMinor(afterIntent[1]);
   return undefined;
 }
@@ -166,7 +168,7 @@ function cleanDescription(value: string): string {
     .replace(/\b(?:have|has|spent|spend|paid|pay|bought|purchase|purchased|received|earned|salary came|came|got|kharch(?:a)?|kiya|kiye|diye|de diya|de diye|diya|uda|lagaye|lagaya|liya|liye|lii|hua|hui)\b/gi, " ")
     .replace(/(?:₹\s*[\d,]+(?:\.\d{1,2})?|\b[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rup(?:ay|aye)|रुपये|रुपए))/gi, " ")
     .replace(/\b[\d,]+(?:\.\d{1,2})?\s*(?:k|thousand|lakh|lac|lakhs|lacs)?\b/gi, " ")
-    .replace(/\b(?:on|for|of|as|ka|ki|ke|par|pe|pr|mein|me|ko|se|ke liye)\b/gi, " ")
+    .replace(/\b(?:on|for|of|as|a|an|the|my|ek|ka|ki|ke|par|pe|pr|mein|me|ko|se|ke liye)\b/gi, " ")
     .replace(/\b(?:note|optional note):.*$/i, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "")
@@ -207,7 +209,8 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
     .map((value) => value ? cleanDescription(value) : "")
     .find((value) => value.split(/\s+/).filter(Boolean).length > 1 && !/[\d₹]/.test(value) && !/\b(?:rs\.?|inr|rupees?|rup(?:ay|aye))\b/i.test(value));
   const incomeSource = type === "income" ? text.match(/\bfrom\s+([\p{L}][\p{L} .'-]{1,35})$/iu)?.[1] : undefined;
-  const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
+  const genericItem = cleanDescription(text);
+  const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? genericItem ?? "";
   const description = cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),

@@ -10,6 +10,7 @@ import type {
 import { parseRupeesToPaise } from "../../lib/formatters";
 import { shiftMonthKey } from "../../lib/dates";
 import { EXPENSE_CATEGORIES } from "../../lib/validation";
+import { normaliseSpokenMoneyAmounts } from "./spoken-numbers";
 
 export type PipFinanceActionDraft = {
   kind: "budget" | "commitment" | "goal" | "transaction";
@@ -36,7 +37,8 @@ export type PipFinanceActionResult =
   | { kind: "pending"; draft: PipFinanceActionDraft; question: string }
   | { kind: "ready"; draft: PipFinanceActionDraft };
 
-function extractAmountMinor(text: string): number | undefined {
+function extractAmountMinor(input: string): number | undefined {
+  const text = normaliseSpokenMoneyAmounts(input);
   const match = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)?|([\d,]+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lac|lakhs|lacs)\b|\b([\d,]+(?:\.\d{1,2})?)\s*(?:rupees?|rup(?:ay|aye)|रुपये|रुपए)\b/i);
   if (!match) return undefined;
   const raw = (match[1] ?? match[3] ?? match[5] ?? "").replace(/,/g, "");
