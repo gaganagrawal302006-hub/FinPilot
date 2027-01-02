@@ -8,7 +8,7 @@ export function PipMascot({variant="hero",action="idle",motionKey=0,expression="
  const skinId=idPrefix+"-pip-skin";
  const jacketId=idPrefix+"-pip-jacket";
  const coinId=idPrefix+"-pip-coin";
- const faceExpression=action==="thinking"?"curious":action==="reviewing"?"concerned":action==="celebrating"?"delighted":action==="coin-toss"?"happy":expression;
+ const faceExpression=action==="thinking"?"curious":action==="reviewing"?(expression==="concerned"?"concerned":"curious"):action==="celebrating"?"delighted":action==="coin-toss"||action==="counting"?"happy":expression;
  const expressionLabel=faceExpression==="concerned"?"careful":faceExpression==="delighted"?"delighted":faceExpression==="happy"?"happy":"curious";
  return <div key={motionKey} className={compact?"fp-pip-mascot-stage fp-pip-mascot-stage--avatar":"fp-pip-mascot-stage fp-pip-mascot-stage--hero"} data-action={action} data-expression={faceExpression} data-outfit={outfit}>
   <svg viewBox={compact?"38 16 294 286":"0 0 360 390"} role="img" aria-label={"Pip looks "+expressionLabel+". FinPilot's friendly pig money guide."} className="fp-pip-mascot-svg" xmlns="http://www.w3.org/2000/svg">
