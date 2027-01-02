@@ -645,21 +645,63 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  };
  const speakReply=(text:string,language:PipLanguage)=>new Promise<void>((resolve)=>{
   if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
-  window.speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(text);
+  const synthesis=window.speechSynthesis;
+  synthesis.cancel();
+  setIsSpeaking(false);
+  const chunks=splitPipSpeechText(text);
+  if(!chunks.length){resolve();return;}
   const locale=getSpeechRecognitionLocale(language);
   const delivery=getPipSpeechDelivery(text);
-  utterance.lang=locale;
-  utterance.pitch=delivery.pitch;
-  utterance.rate=delivery.rate;
-  const voices=window.speechSynthesis.getVoices();
-  const selected=voices.find((voice)=>voice.lang.toLowerCase()===locale.toLowerCase())
-   ??voices.find((voice)=>voice.lang.toLowerCase().startsWith(language==="hi"?"hi":"en"));
-  if(selected)utterance.voice=selected;
-  utterance.onstart=()=>setIsSpeaking(true);
-  utterance.onend=()=>{setIsSpeaking(false);resolve();};
-  utterance.onerror=()=>{setIsSpeaking(false);resolve();};
-  window.speechSynthesis.speak(utterance);
+  const emotionAction:MascotAction=delivery.emotion==="joyful"?"celebrating"
+   :delivery.emotion==="empathetic"?"reviewing"
+   :delivery.emotion==="thinking"?"thinking"
+   :delivery.emotion==="encouraging"?"counting":"idle";
+  triggerMascotAction(emotionAction);
+
+  void (async()=>{
+   let voices=synthesis.getVoices();
+   if(!voices.length){
+    await new Promise<void>((done)=>{
+     let finished=false;
+     const finish=()=>{
+      if(finished)return;
+      finished=true;
+      synthesis.removeEventListener("voiceschanged",onVoicesChanged);
+      window.clearTimeout(timeout);
+      done();
+     };
+     const onVoicesChanged=()=>finish();
+     const timeout=window.setTimeout(finish,700);
+     synthesis.addEventListener("voiceschanged",onVoicesChanged,{once:true});
+    });
+    voices=synthesis.getVoices();
+   }
+   const languagePrefix=language==="hi"?"hi":"en";
+   const selected=voices.find((voice)=>voice.lang.toLowerCase()===locale.toLowerCase())
+    ??voices.find((voice)=>voice.lang.toLowerCase().startsWith(languagePrefix));
+   let completed=false;
+   const finish=()=>{
+    if(completed)return;
+    completed=true;
+    setIsSpeaking(false);
+    resolve();
+   };
+   chunks.forEach((chunk,index)=>{
+    const utterance=new SpeechSynthesisUtterance(chunk);
+    utterance.lang=locale;
+    utterance.pitch=delivery.pitch;
+    utterance.rate=delivery.rate;
+    utterance.volume=1;
+    if(selected)utterance.voice=selected;
+    utterance.onstart=()=>setIsSpeaking(true);
+    utterance.onend=()=>{if(index===chunks.length-1)finish();};
+    utterance.onerror=()=>{if(index===chunks.length-1)finish();};
+    synthesis.speak(utterance);
+   });
+  })().catch(()=>{
+   setIsSpeaking(false);
+   resolve();
+  });
  });
  const stopSpeaking=useCallback(()=>{
   if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();
