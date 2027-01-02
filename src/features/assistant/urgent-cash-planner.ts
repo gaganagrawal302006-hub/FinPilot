@@ -63,7 +63,7 @@ function amountFromNeedText(text: string): number | null {
   return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
 }
 
-function deadlineFromText(text: string): { days: number | null; label: string | null } {
+export function detectUrgentCashDeadline(text: string): { days: number | null; label: string | null } {
   if (/\b(?:today|right now|immediately|asap|abhi|aaj)\b|आज|अभी|तुरंत/i.test(text)) return { days: 0, label: "today" };
   if (/\b(?:tomorrow|by tomorrow|kal)\b|कल/i.test(text)) return { days: 1, label: "tomorrow" };
   const numeric = text.match(/\b(?:in|within|after)\s+(\d{1,2})\s+days?\b/i);
@@ -78,7 +78,7 @@ function deadlineFromText(text: string): { days: number | null; label: string | 
 
 export function detectUrgentCashNeed(text: string): UrgentCashNeedIntent | null {
   if (!URGENT_NEED.test(text) || SAVE_GOAL_REQUEST.test(text)) return null;
-  const deadline = deadlineFromText(text);
+  const deadline = detectUrgentCashDeadline(text);
   return {
     amountMinor: amountFromNeedText(text),
     deadlineDays: deadline.days,
