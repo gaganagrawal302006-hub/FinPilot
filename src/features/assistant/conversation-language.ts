@@ -33,6 +33,13 @@ export function isBareLoanTopic(input: string): boolean {
   return /^(?:loans?|udhar|udhaar|udhra|karz|karja|उधार|लोन|कर्ज|क़र्ज़)$/u.test(topic);
 }
 
+/** A bare loan topic is ambiguous; it must not trigger a generated monthly overview. */
+export function isBareLoanTopic(input: string): boolean {
+  const topic = input.normalize("NFKC").toLocaleLowerCase("en-IN")
+    .replace(/[.,!?;:।]+/gu, " ").replace(/\s+/g, " ").trim();
+  return /^(?:loans?|udhar|udhaar|udhra|karz|karja|उधार|लोन|कर्ज|क़र्ज़)$/u.test(topic);
+}
+
 export function getSpeechRecognitionLocale(language: PipVoiceLanguage): "en-IN" | "hi-IN" {
   return language === "hi" ? "hi-IN" : "en-IN";
 }
