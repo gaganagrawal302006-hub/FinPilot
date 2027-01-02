@@ -26,6 +26,11 @@ describe("Pip local model cache detection", () => {
     );
   });
 
+  it("treats an empty or cleared browser cache as not installed", () => {
+    assert.equal(getCachedLocalModelDtypeFromUrls([]), null);
+    assert.equal(getCachedLocalModelDtypeFromUrls([...sharedFiles]), null);
+  });
+
   it("recognizes a complete Q4 installation", () => {
     assert.equal(
       getCachedLocalModelDtypeFromUrls([...sharedFiles, modelUrl("onnx/model_q4.onnx")]),
