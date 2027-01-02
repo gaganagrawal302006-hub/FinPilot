@@ -20,7 +20,7 @@ Use one optional language model, a deterministic finance engine and a validated 
 ### Hosted inference and privacy
 
 - The primary model is Alibaba Cloud Model Studio `qwen3.8-flash` in the Singapore / International service scope.
-- The browser calls the authenticated `money-coach` Supabase Edge Function. `QWEN_API_KEY` is stored only as an Edge Function secret; it must never appear in React code, Vite environment variables or Git.
+- The browser calls the authenticated `money-coach` Supabase Edge Function. `QWEN_API_KEY` is stored only as an Edge Function secret; it must never appear in React code, Vite environment variables or Git. Optional `PIP_AI_API_KEY`, `PIP_AI_BASE_URL` and `PIP_AI_MODEL` secrets can override the provider for OpenAI-compatible alternatives such as Groq without changing browser code.
 - The function accepts only `answer` and `interpret` modes, authenticates the Supabase user, applies a per-instance request limit, caps prompt/output size and uses a timeout.
 - The model receives the user's message and the minimum verified finance summary required to answer. Use synthetic records in public demos and do not send credentials, card numbers, bank login information or other highly sensitive details.
 - Qwen output is explanatory/classificatory only. It cannot access Supabase or execute a write. The typed local validators and existing authenticated app actions remain authoritative.
