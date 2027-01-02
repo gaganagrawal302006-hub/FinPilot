@@ -11,7 +11,7 @@ export function PipMascot({variant="hero",action="idle",motionKey=0,expression="
  const faceExpression=action==="thinking"?"curious":action==="reviewing"?(expression==="concerned"?"concerned":"curious"):action==="celebrating"?"delighted":action==="coin-toss"||action==="counting"?"happy":expression;
  const expressionLabel=faceExpression==="concerned"?"careful":faceExpression==="delighted"?"delighted":faceExpression==="happy"?"happy":"curious";
  return <div key={motionKey} className={compact?"fp-pip-mascot-stage fp-pip-mascot-stage--avatar":"fp-pip-mascot-stage fp-pip-mascot-stage--hero"} data-action={action} data-expression={faceExpression} data-outfit={outfit}>
-  <svg viewBox={compact?"38 16 294 286":"0 0 360 390"} role="img" aria-label={"Pip looks "+expressionLabel+". FinPilot's friendly pig money guide."} className="fp-pip-mascot-svg" xmlns="http://www.w3.org/2000/svg">
+  <svg viewBox={compact?"38 16 294 286":"0 0 360 390"} role="img" aria-label={"Piggy looks "+expressionLabel+". FinPilot's friendly pig money guide."} className="fp-pip-mascot-svg" xmlns="http://www.w3.org/2000/svg">
    <defs>
     <linearGradient id={skinId} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#FFD1C1"/><stop offset="1" stopColor="#E98E85"/></linearGradient>
     <linearGradient id={jacketId} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#243D69"/><stop offset="1" stopColor="#101D3A"/></linearGradient>

@@ -33,7 +33,7 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
   const [confirmationPending, setConfirmationPending] = useState(false);
   const supportsGoogle = mode === "login" || mode === "signup";
 
-  if (user && mode !== "reset") return <Navigate to="/app/overview" replace />;
+  if (user && mode !== "reset") return <Navigate to="/" replace />;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -52,11 +52,11 @@ function AuthLayout({ mode, title, subtitle }: { mode: AuthMode; title: string; 
     try {
       if (mode === "login") {
         await signIn(email.trim(), password);
-        navigate("/app/overview", { replace: true });
+        navigate("/", { replace: true });
       } else if (mode === "signup") {
         const hasSession = await signUp(email.trim(), password);
         if (hasSession) {
-          navigate("/app/overview", { replace: true });
+          navigate("/", { replace: true });
         } else {
           setConfirmationPending(true);
           setMessage("Your account was created. Open the confirmation email we sent, including any message in Spam, then return here to sign in.");
@@ -211,6 +211,6 @@ export function OAuthCallbackScreen() {
   if (!authReady || (user && !dataReady)) {
     return <div className="grid min-h-screen place-items-center bg-[var(--bg)] px-4 text-sm text-[var(--text-secondary)]"><div className="text-center"><div className="fp-auth-spinner mx-auto mb-4"/><p className="font-medium">Finishing your secure sign-in…</p></div></div>;
   }
-  if (user) return <Navigate to="/app/overview" replace/>;
+  if (user) return <Navigate to="/" replace/>;
   return <div className="grid min-h-screen place-items-center bg-[var(--bg)] px-4 text-center text-[var(--text-primary)]"><div className="max-w-sm"><BrandMark size={42}/><h1 className="mt-5 text-xl font-semibold">We couldn’t finish sign-in</h1><p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">The sign-in link may have expired, or the Google provider may not be enabled in Supabase yet. Go back and try again.</p><Link to="/login" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-[var(--primary-contrast)]">Back to sign in <ArrowRight size={15}/></Link></div></div>;
 }

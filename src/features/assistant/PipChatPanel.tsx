@@ -21,7 +21,7 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
 
   const scanDocument = async (file?: File) => {
     if (!file) return;
-    if (!isPersonal) { setDocumentError("Sign in to attach private financial documents to Pip."); return; }
+    if (!isPersonal) { setDocumentError("Sign in to attach private financial documents to Piggy."); return; }
     setDocumentBusy(true);
     setDocumentError("");
     setDocumentScan(null);
@@ -48,7 +48,7 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
         date: documentScan.details.date ?? getTodayIsoDate(), paymentMethod: documentScan.details.paymentMethod,
         source: "receipt", verificationStatus: "receipt_supported", hasReceipt: true,
         receiptFileName: documentScan.file.name, receiptPath,
-        note: "Extracted locally and confirmed by the user in Pip.",
+        note: "Extracted locally and confirmed by the user in Piggy.",
       });
       setActiveMonth(saved.date.slice(0, 7));
       setDocumentScan(null);
@@ -79,10 +79,10 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
       <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div className="flex min-w-0 items-center gap-3">
           <PipMascot variant="avatar" action={mascotAction} motionKey={motionKey} expression={financialState.expression} outfit={financialState.outfit}/>
-          <div className="min-w-0"><h3 className="truncate text-base font-bold text-[var(--text-primary)]">Ask Pip</h3><p className="truncate text-xs text-[var(--text-secondary)]">{modeLabel}</p></div>
+          <div className="min-w-0"><h3 className="truncate text-base font-bold text-[var(--text-primary)]">Ask Piggy</h3><p className="truncate text-xs text-[var(--text-secondary)]">{modeLabel}</p></div>
         </div>
         <div className="flex items-center gap-2">
-          {onClose ? <button type="button" onClick={onClose} aria-label="Close Pip assistant" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"><X size={17}/></button> : null}
+          {onClose ? <button type="button" onClick={onClose} aria-label="Close Piggy assistant" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"><X size={17}/></button> : null}
         </div>
       </header>
       <div ref={scrollRef} className="fp-pip-messages mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 p-3 sm:p-4" aria-live="polite">
@@ -93,8 +93,8 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
             </div>
           </div>
         ))}
-        {isTranscribing ? <div className="flex items-center gap-2 px-2 py-1 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/> Pip is transcribing your voice…</div> : null}
-        {loading ? <div className="flex items-center gap-2 px-2 py-1 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/> Pip is checking the numbers…</div> : null}
+        {isTranscribing ? <div className="flex items-center gap-2 px-2 py-1 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/> Piggy is transcribing your voice…</div> : null}
+        {loading ? <div className="flex items-center gap-2 px-2 py-1 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/> Piggy is checking the numbers…</div> : null}
         {!snapshotReady ? <p className="text-xs text-[var(--text-muted)]">Your records are being prepared. You can ask as soon as they are ready.</p> : null}
       </div>
       {isPersonal ? <div className="mt-3 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-soft)] p-3">
@@ -118,19 +118,19 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
           <details className="text-xs"><summary className="cursor-pointer text-[var(--primary)]">View extracted text</summary><pre className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap text-[10px]">{documentScan.text}</pre></details>
           {documentScan.details.documentKind === "purchase_receipt" && documentScan.details.direction === "debit" && documentScan.details.amountMinor !== null
             ? <button type="button" disabled={documentSaving} onClick={() => void saveScannedReceipt()} className="rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-contrast)] disabled:opacity-50">{documentSaving ? "Saving…" : "Confirm and save purchase"}</button>
-            : <button type="button" onClick={discussScannedPayment} className="rounded-lg border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">Discuss this payment with Pip</button>}
+            : <button type="button" onClick={discussScannedPayment} className="rounded-lg border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">Discuss this payment with Piggy</button>}
           <p className="text-[10px] text-[var(--text-muted)]">UPI transfers are not automatically counted as expenses or income. Original files are uploaded privately only after you confirm a purchase.</p>
         </div> : null}
       </div> : null}
       <div className="mt-3">
-        <p className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Try asking Pip</p>
+        <p className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Try asking Piggy</p>
         <div className="flex flex-wrap gap-2">
           {suggestions.map((item) => <button key={item.tool} type="button" onClick={() => void ask(item.text,"text")} disabled={!snapshotReady || loading || isListening} className="rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--primary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50">{item.text}</button>)}
         </div>
       </div>
       <form onSubmit={(event) => { event.preventDefault(); void ask(question,questionInputMode); }} className="mt-3 flex items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-2 shadow-sm focus-within:border-[var(--primary)]">
-        <input value={question} onChange={(event) => {setQuestion(event.target.value);setQuestionInputMode("text");}} disabled={!snapshotReady || loading || isListening} maxLength={500} aria-label="Ask Pip a money question" placeholder={snapshotReady ? "Try: chai par 50rs kharch kiye · PS5 lene ka soch raha hu…" : "Loading your records…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"/>
-        <button type="submit" aria-label="Send question to Pip" disabled={!snapshotReady || loading || isListening || !question.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-contrast)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"><Send size={16}/></button>
+        <input value={question} onChange={(event) => {setQuestion(event.target.value);setQuestionInputMode("text");}} disabled={!snapshotReady || loading || isListening} maxLength={500} aria-label="Ask Piggy a money question" placeholder={snapshotReady ? "Try: chai par 50rs kharch kiye · PS5 lene ka soch raha hu…" : "Loading your records…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"/>
+        <button type="submit" aria-label="Send question to Piggy" disabled={!snapshotReady || loading || isListening || !question.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-contrast)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"><Send size={16}/></button>
       </form>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         <button type="button" onClick={isListening ? stopVoiceInput : startVoiceInput} disabled={!snapshotReady || (!isListening && (loading || isTranscribing))} aria-pressed={isListening} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
@@ -142,13 +142,13 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
         {isSpeaking ? <button type="button" onClick={stopSpeaking} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">Stop voice</button> : null}
       </div>
       {isListening ? <div className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-xs text-[var(--text-secondary)]" role="status">
-        <p className="font-semibold text-[var(--text-primary)]">{isTranscribing ? "Sending your spoken message to Pip…" : loading || isSpeaking ? "Pip is replying. Listening will resume automatically." : "Listening. Pause for about 2 seconds to send automatically."}</p>
+        <p className="font-semibold text-[var(--text-primary)]">{isTranscribing ? "Sending your spoken message to Piggy…" : loading || isSpeaking ? "Piggy is replying. Listening will resume automatically." : "Listening. Pause for about 2 seconds to send automatically."}</p>
         {voiceTranscript ? <p className="mt-1 line-clamp-2">Last sent: “{voiceTranscript}”</p> : <p className="mt-1">Your transcribed words will appear as chat messages here.</p>}
       </div> : null}
       {voiceError ? <p role="status" className="mt-2 text-xs text-[var(--warning)]">{voiceError}</p> : null}
       {questionInputMode === "voice" || isListening || isTranscribing || voiceError ? <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">{voiceDisclosure}</p> : null}
       <div className="mt-3 border-t border-[var(--border)] pt-3">
-        <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">{isPersonal ? "Pip uses your saved records and hosted AI through a protected Supabase function. Voice recordings are sent to Groq Whisper for transcription; FinPilot does not save audio files." : "Try Pip with sample data. Sign in to use hosted AI and voice transcription with your own account."}</p>
+        <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">{isPersonal ? "Piggy uses your saved records and hosted AI through a protected Supabase function. Voice recordings are sent to Groq Whisper for transcription; FinPilot does not save audio files." : "Try Piggy with sample data. Sign in to use hosted AI and voice transcription with your own account."}</p>
       </div>
     </div>
   );
