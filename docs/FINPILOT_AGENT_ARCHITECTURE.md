@@ -8,9 +8,9 @@ FinPilot is a decision-support product, not an investment, credit, tax or legal 
 
 ## Architecture decision
 
-Use one optional language model, a deterministic finance engine and a validated action layer. Do not chain multiple LLMs for every message.
+Use task-routed hosted models, a deterministic finance engine and a validated action layer. Do not call every model for every message.
 
-- **Conversation and intent layer:** Pip understands English, Hindi and Hinglish. Hosted Qwen 3.8 Flash is the primary language-model adapter for signed-in conversations. It can classify transaction intent and phrase explanations from the verified context assembled by FinPilot.
+- **Conversation and intent layer:** Pip understands English, Hindi and Hinglish. Groq-hosted Qwen 3.8 27B is the primary language model for signed-in conversations, Hindi/Hinglish/English intent understanding and safe typo normalization. GPT-OSS 120B is reserved for complex planning explanations; GPT-OSS 20B is the lightweight model fallback. Groq Whisper Large V3 Turbo transcribes voice input.
 - **Deterministic fallback:** When the hosted API is unconfigured, offline, rate-limited or out of free quota, Pip continues with its local transaction parser and verified finance answers. No Qwen download is required.
 - **Deterministic finance engine:** TypeScript owns money arithmetic, categorisation rules, comparisons, recurring-payment signals, budget headroom, forecasts and goal calculations.
 - **Tool/action layer:** A typed router maps a request to a small read or write operation. Every write is validated against an explicit schema and the current user's permissions.
@@ -20,8 +20,8 @@ Use one optional language model, a deterministic finance engine and a validated 
 ### Hosted inference and privacy
 
 - The primary model is Alibaba Cloud Model Studio `qwen3.8-flash` in the Singapore / International service scope.
-- The browser calls the authenticated `money-coach` Supabase Edge Function. `QWEN_API_KEY` is stored only as an Edge Function secret; it must never appear in React code, Vite environment variables or Git. Optional `PIP_AI_API_KEY`, `PIP_AI_BASE_URL` and `PIP_AI_MODEL` secrets can override the provider for OpenAI-compatible alternatives such as Groq without changing browser code.
-- The function accepts only `answer` and `interpret` modes, authenticates the Supabase user, applies a per-instance request limit, caps prompt/output size and uses a timeout.
+- The browser calls the authenticated `money-coach` Supabase Edge Function. `PIP_AI_API_KEY` is stored only as an Edge Function secret; it must never appear in React code, Vite environment variables or Git. Configure `PIP_AI_MODEL`, `PIP_AI_PLANNING_MODEL`, `PIP_AI_FALLBACK_MODEL` and `PIP_TRANSCRIPTION_MODEL` as model selectors.
+- The function accepts `answer`, `interpret` and multipart `transcribe` modes, authenticates the Supabase user, applies a per-instance request limit, caps prompt/audio size and uses provider timeouts.
 - The model receives the user's message and the minimum verified finance summary required to answer. Use synthetic records in public demos and do not send credentials, card numbers, bank login information or other highly sensitive details.
 - Qwen output is explanatory/classificatory only. It cannot access Supabase or execute a write. The typed local validators and existing authenticated app actions remain authoritative.
 - The Singapore free quota is time- and token-limited. Configure Alibaba's **Free Quota Only** switch before use; the Edge Function also falls back when the provider returns an error or quota response.
@@ -29,7 +29,7 @@ Use one optional language model, a deterministic finance engine and a validated 
 
 ## Request lifecycle
 
-1. **Capture:** Accept text or a browser-transcribed voice message.
+1. **Capture:** Accept text or a short voice recording transcribed by Groq Whisper through the authenticated Edge Function. FinPilot does not persist the audio file.
 2. **Resolve context:** Load the signed-in user's permitted records and recent conversation state. Sample data is clearly labelled and must never be written into a personal account.
 3. **Understand:** Detect language, intent, transaction candidates, references to earlier entries, dates, amounts and missing details. Use the optional model only as an assistive classifier/explainer; deterministic validation remains authoritative.
 4. **Plan:** Build a typed operation proposal such as `transaction.create`, `transaction.update`, `budget.read`, `budget.upsert`, `goal.read` or `goal.create`.
@@ -161,3 +161,21 @@ The Bills screen can now match a user-selected existing expense to a commitment.
 ## Implemented history-based budget suggestions
 
 Pip and the Budgets screen can suggest starting category limits when the three immediately preceding complete calendar months each contain recorded activity for that category. The suggested amount is the average recorded category spend rounded up to the next ₹100. Categories with an existing budget for the selected month are not repeated. The user must review the suggestion and explicitly save it. The suggestion is not an assessment of affordability because it does not replace a full review of income, fixed obligations, reserves and savings goals.
+
+
+## Groq multi-model configuration
+
+After merging the feature branch into `main`, add these Supabase Edge Function Secrets:
+
+| Secret | Value |
+|---|---|
+| `PIP_AI_API_KEY` | Groq API key |
+| `PIP_AI_BASE_URL` | `https://api.groq.com/openai/v1/chat/completions` |
+| `PIP_AI_MODEL` | `qwen/qwen3.8-27b` |
+| `PIP_AI_PLANNING_MODEL` | `openai/gpt-oss-120b` |
+| `PIP_AI_FALLBACK_MODEL` | `openai/gpt-oss-20b` |
+| `PIP_TRANSCRIPTION_MODEL` | `whisper-large-v3-turbo` |
+
+Qwen handles everyday multilingual intent and transaction normalization. GPT-OSS 120B is called only for complex budget, forecast and scenario explanations. GPT-OSS 20B is tried after eligible primary-model quota, model-availability or server failures. Whisper is used only when the signed-in user records a voice message. All models use the same Groq API key but their quotas are model-specific and organization-scoped. If all chat models fail, Pip returns deterministic finance answers. If Whisper fails, typed input remains available.
+
+Voice audio leaves the browser and is sent to Groq for transcription. FinPilot does not save the recording, but provider data-use/retention terms apply. Use synthetic data in public demos where possible.

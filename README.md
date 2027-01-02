@@ -80,3 +80,7 @@ npm run build
 - `gagan/frontend`: current frontend and backend integration work.
 
 Do not merge or deploy without an explicit review and approval.
+
+## Hosted Pip AI (after the feature branch is merged)
+
+Pip uses Groq-hosted Qwen 3.8 27B for multilingual conversation and safe transaction-text normalization, GPT-OSS 120B for complex planning explanations, GPT-OSS 20B for chat fallback, and Whisper Large V3 Turbo for voice transcription. Configure the provider/model secrets in Supabase Edge Functions → Secrets; never add them to Vercel or frontend variables. See [Supabase setup](docs/SUPABASE_SETUP.md) for exact values and deployment steps. Transaction parsing, calculations, validation and writes remain deterministic and application-controlled.
