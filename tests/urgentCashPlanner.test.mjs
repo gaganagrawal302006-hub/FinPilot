@@ -114,7 +114,7 @@ describe("Pip urgent cash planning", () => {
 });
 
 
-test("keeps urgent cash guidance short and leaves savings goals to one follow-up", () => {
+it("keeps urgent cash guidance short and leaves savings goals to one follow-up", () => {
   const plan = calculateUrgentCashPlan(
     500000,
     [],
