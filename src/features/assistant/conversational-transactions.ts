@@ -66,9 +66,9 @@ function normaliseText(value: string): string {
 
 export function isReferencedTransactionRequest(input: string): boolean {
   const text = normaliseText(input);
-  const asksToAdd = /\\b(?:add|save|record|enter|include|log)\\b/i.test(text);
-  const namesAnEntry = /\\b(?:entry|transaction|expense|payment|record)\\b/i.test(text);
-  const refersBack = /\\b(?:provided|mentioned|shared|said|told|earlier|above|previous|specified|same)\\b|\\b(?:pehle|pichhli|pichhle)\\b|पहले|पिछली|पिछले|ऊपर/i.test(text);
+  const asksToAdd = /\b(?:add|save|record|enter|include|log)\b/i.test(text);
+  const namesAnEntry = /\b(?:entry|transaction|expense|payment|record)\b/i.test(text);
+  const refersBack = /\b(?:provided|mentioned|shared|said|told|earlier|above|previous|specified|same)\b|\b(?:pehle|pichhli|pichhle)\b|पहले|पिछली|पिछले|ऊपर/i.test(text);
   return asksToAdd && namesAnEntry && refersBack;
 }
 
