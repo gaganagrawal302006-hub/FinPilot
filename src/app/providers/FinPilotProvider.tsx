@@ -284,6 +284,50 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }, []);
 
+  const updateProfile = useCallback(async (fullName: string) => {
+    if (!user) throw new Error("Sign in to update your profile.");
+    const cleanName = fullName.trim().replace(/\\s+/g, " ");
+    if (!cleanName || cleanName.length > 60) throw new Error("Enter a name between 1 and 60 characters.");
+    const { error } = await supabase.auth.updateUser({ data: { full_name: cleanName } });
+    if (error) throw error;
+    const { data, error: refreshError } = await supabase.auth.getUser();
+    if (refreshError) throw refreshError;
+    if (data.user) setUser(data.user);
+  }, [user]);
+
+  const uploadAvatar = useCallback(async (file: File) => {
+    if (!user) throw new Error("Sign in to upload a profile photo.");
+    if (!file.type.startsWith("image/") || !["image/jpeg","image/png","image/webp"].includes(file.type)) {
+      throw new Error("Choose a JPG, PNG or WEBP profile photo.");
+    }
+    if (file.size > 2 * 1024 * 1024) throw new Error("Profile photos must be 2 MB or smaller.");
+    const oldPath = typeof user.user_metadata?.avatar_path === "string" ? user.user_metadata.avatar_path : null;
+    const path = await uploadReceipt(file);
+    const { error } = await supabase.auth.updateUser({ data: { avatar_path: path } });
+    if (error) {
+      await supabase.storage.from("finpilot-receipts").remove([path]);
+      throw error;
+    }
+    const { data, error: refreshError } = await supabase.auth.getUser();
+    if (refreshError) throw refreshError;
+    if (data.user) setUser(data.user);
+    if (oldPath && oldPath !== path && oldPath.startsWith(user.id + "/")) {
+      await supabase.storage.from("finpilot-receipts").remove([oldPath]);
+    }
+    return path;
+  }, [user, uploadReceipt]);
+
+  const deleteAccount = useCallback(async () => {
+    if (!user) throw new Error("Sign in before deleting your account.");
+    const { data, error } = await supabase.functions.invoke("delete-account", {
+      body: { confirmation: "DELETE" },
+    });
+    if (error) throw error;
+    if (!data?.ok || !data?.deleted) throw new Error(data?.error || "The server did not confirm account deletion.");
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+    if (signOutError) throw signOutError;
+  }, [user]);
+
   const updatePreferences = useCallback((patch: Partial<AppPreferences>) => setPreferences((prev) => ({ ...prev, ...patch })), []);
   const toggleTheme = useCallback(() => setPreferences((prev) => ({ ...prev, theme: prev.theme === "dark" ? "light" : "dark" })), []);
   const openQuickAdd = useCallback((tab: TransactionType = "expense", presetCategory?: string) => setQuickAdd({ open: true, defaultTab: tab, presetCategory }), []);
@@ -584,7 +628,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
 
   return (
     <FinPilotContext.Provider value={{
-      user, authReady, dataReady, dataError, signIn, signUp, signOut,
+      user, authReady, dataReady, dataError, signIn, signUp, signOut, updateProfile, uploadAvatar, deleteAccount,
       transactions, commitments, reconciliationItems, budgets, goals, documents, notifications, isEmptyFreshMode,
       activeMonth, setActiveMonth, availableMonths, globalSearch, setGlobalSearch,
       quickAdd, openQuickAdd, closeQuickAdd, onboardingOpen, setOnboardingOpen,
