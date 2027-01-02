@@ -8,9 +8,11 @@ import { PipMascot } from "../assistant/PipMascot";
 import { usePipAssistant } from "../assistant/PipAssistantContext";
 import { Card } from "../../components/ui/Card";
 import { supabase } from "../../lib/supabase";
+import { parseRupeesToPaise } from "../../lib/formatters";
+import { getTodayIsoDate } from "../../lib/dates";
 
 export function SettingsPage() {
-  const { user, preferences, updatePreferences, clearForFreshStart, updateProfile, uploadAvatar, deleteAccount, signOut } = useFinPilot();
+  const { user, preferences, updatePreferences, clearForFreshStart, updateProfile, uploadAvatar, deleteAccount, signOut, financialProfile, updateFinancialProfile } = useFinPilot();
   const { pushToast } = useToast();
   const { financialState } = usePipAssistant();
   const navigate = useNavigate();
@@ -21,6 +23,62 @@ export function SettingsPage() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [balanceInput, setBalanceInput] = useState(financialProfile.availableBalanceMinor === null ? "" : String(financialProfile.availableBalanceMinor / 100));
+  const [balanceDateInput, setBalanceDateInput] = useState(financialProfile.balanceAsOfDate ?? getTodayIsoDate());
+  const [reserveInput, setReserveInput] = useState(String(financialProfile.minimumReserveMinor / 100));
+  const [salaryDayInput, setSalaryDayInput] = useState(financialProfile.salaryPaydayDay === null ? "" : String(financialProfile.salaryPaydayDay));
+  const [salaryInput, setSalaryInput] = useState(financialProfile.expectedSalaryMinor === null ? "" : String(financialProfile.expectedSalaryMinor / 100));
+  const [isSavingMoneyPlan, setIsSavingMoneyPlan] = useState(false);
+
+  useEffect(() => {
+    setBalanceInput(financialProfile.availableBalanceMinor === null ? "" : String(financialProfile.availableBalanceMinor / 100));
+    setBalanceDateInput(financialProfile.balanceAsOfDate ?? getTodayIsoDate());
+    setReserveInput(String(financialProfile.minimumReserveMinor / 100));
+    setSalaryDayInput(financialProfile.salaryPaydayDay === null ? "" : String(financialProfile.salaryPaydayDay));
+    setSalaryInput(financialProfile.expectedSalaryMinor === null ? "" : String(financialProfile.expectedSalaryMinor / 100));
+  }, [financialProfile]);
+
+  const saveMoneyPlan = async () => {
+    const availableBalanceMinor = balanceInput.trim() ? parseRupeesToPaise(balanceInput) : null;
+    const minimumReserveMinor = parseRupeesToPaise(reserveInput || "0");
+    const expectedSalaryMinor = salaryInput.trim() ? parseRupeesToPaise(salaryInput) : null;
+    const salaryPaydayDay = salaryDayInput.trim() ? Number(salaryDayInput) : null;
+    if (balanceInput.trim() && availableBalanceMinor === null) {
+      pushToast({ tone: "error", title: "Check available balance", description: "Enter a valid amount in rupees." });
+      return;
+    }
+    if (minimumReserveMinor === null) {
+      pushToast({ tone: "error", title: "Check minimum reserve", description: "Enter zero or a valid amount." });
+      return;
+    }
+    if (salaryDayInput.trim() && (!Number.isInteger(salaryPaydayDay) || salaryPaydayDay! < 1 || salaryPaydayDay! > 31)) {
+      pushToast({ tone: "error", title: "Check salary date", description: "Enter the day of the month from 1 to 31." });
+      return;
+    }
+    if (salaryInput.trim() && expectedSalaryMinor === null) {
+      pushToast({ tone: "error", title: "Check expected salary", description: "Enter a valid expected monthly amount." });
+      return;
+    }
+    if (availableBalanceMinor !== null && !balanceDateInput) {
+      pushToast({ tone: "error", title: "Choose balance date", description: "Select the date when this available-balance figure was correct." });
+      return;
+    }
+    setIsSavingMoneyPlan(true);
+    try {
+      await updateFinancialProfile({
+        availableBalanceMinor,
+        balanceAsOfDate: availableBalanceMinor === null ? null : balanceDateInput,
+        minimumReserveMinor,
+        salaryPaydayDay,
+        expectedSalaryMinor,
+      });
+      pushToast({ tone: "success", title: "Money-planning details saved", description: "Pip can now compare purchases with your available funds, bills and expected payday." });
+    } catch (cause) {
+      pushToast({ tone: "error", title: "Money-planning details not saved", description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setIsSavingMoneyPlan(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -127,6 +185,18 @@ export function SettingsPage() {
       <h3 className="font-semibold">Account access</h3>
       <p className="text-xs text-[var(--text-muted)]">Signed in as {user?.email}</p>
       <Button variant="secondary" size="sm" loading={isSigningOut} loadingLabel="Signing out…" onClick={() => void handleSignOut()}><LogOut size={15}/> Sign out</Button>
+    </Card>
+    <Card className="space-y-4 border-[var(--primary)]/20">
+      <div><h3 className="font-semibold">Money planning</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Give Pip a recent available-funds figure and your payday details. These are user-entered planning inputs, not a live bank connection.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1.5"><span className="text-xs font-semibold text-[var(--text-secondary)]">Available funds today (₹)</span><input type="number" min="0" step="0.01" value={balanceInput} onChange={(event) => setBalanceInput(event.target.value)} placeholder="e.g. 15100" className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"/></label>
+        <label className="space-y-1.5"><span className="text-xs font-semibold text-[var(--text-secondary)]">Balance is accurate as of</span><input type="date" max={getTodayIsoDate()} value={balanceDateInput} onChange={(event) => setBalanceDateInput(event.target.value)} disabled={!balanceInput.trim()} className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)] disabled:opacity-50"/></label>
+        <label className="space-y-1.5"><span className="text-xs font-semibold text-[var(--text-secondary)]">Minimum reserve to keep (₹)</span><input type="number" min="0" step="0.01" value={reserveInput} onChange={(event) => setReserveInput(event.target.value)} placeholder="e.g. 5000" className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"/></label>
+        <label className="space-y-1.5"><span className="text-xs font-semibold text-[var(--text-secondary)]">Usual salary day (1–31)</span><input type="number" min="1" max="31" step="1" value={salaryDayInput} onChange={(event) => setSalaryDayInput(event.target.value)} placeholder="e.g. 5" className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"/></label>
+        <label className="space-y-1.5 sm:col-span-2"><span className="text-xs font-semibold text-[var(--text-secondary)]">Expected monthly salary (₹, optional)</span><input type="number" min="0" step="0.01" value={salaryInput} onChange={(event) => setSalaryInput(event.target.value)} placeholder="Leave blank to infer from recorded salary entries" className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"/></label>
+      </div>
+      <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">Pip uses confirmed salary transactions to infer a payday when there is enough history. Entering a day and amount here overrides that estimate. Update available funds whenever your real balance changes; this field does not sync with your bank.</p>
+      <div><Button size="sm" loading={isSavingMoneyPlan} loadingLabel="Saving money plan…" onClick={() => void saveMoneyPlan()}>Save money-planning details</Button></div>
     </Card>
     <Card className="space-y-4">
       <div><h3 className="font-semibold">Appearance</h3><p className="mt-1 text-xs text-[var(--text-muted)]">Choose the look that feels comfortable.</p></div>
