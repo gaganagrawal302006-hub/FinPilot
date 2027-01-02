@@ -213,7 +213,7 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const vagueGenericDescription = /^(?:some money|money|some amount|amount|somewhere|some place|a place|place|jagah|kuch|something|anything|stuff|things|expense|income|payment|purchase|transaction|item|cheez|kuch paisa|kuch paise)$/i;
   const genericItem = vagueGenericDescription.test(genericItemCandidate) ? "" : genericItemCandidate;
   const cleanedAfterPreposition = afterPreposition ? cleanDescription(afterPreposition) : "";
-  const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? cleanedAfterPreposition ?? genericItem ?? "";
+  const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? (cleanedAfterPreposition || genericItem) ?? "";
   const description = cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),
