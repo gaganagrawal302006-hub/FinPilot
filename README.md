@@ -2,85 +2,93 @@
 
 **Understand your money. Plan it better. Save smarter.**
 
-FinPilot is a personal finance companion for recording everyday spending and income, keeping track of bills, building savings goals, and getting clear answers from Pip without installing software or downloading a model.
+FinPilot is a personal-finance decision-support app for recording everyday money activity, understanding spending, tracking obligations and goals, and getting practical answers from Pip.
 
-## Current product
+## Product capabilities
 
-- Public landing page and a read-only /preview workspace with sample dashboard, activity, bills, spending limits, savings and AI guide; private finance routes remain protected.
-- Focused signed-in navigation: Home, Activity, Bills, Savings and AI money guide.
-- Supabase email/password and Google OAuth authentication with per-user PostgreSQL records. Google requires one-time provider setup in the Supabase Dashboard.
-- Quick expense and income entry. Cash purchases do not require a receipt, merchant name or note.
-- Private receipt storage; receipts are optional.
-- Bills, subscriptions, spending limits and savings goals.
-- CSV statement import, parsed in the browser.
-- FinPilot Money Agent: verified deterministic finance tools, with hosted Qwen 3.8 Flash for natural-language intent and explanations when configured.
-- Dark and light themes.
+- **Transactions:** record expenses and income manually, including small cash purchases. Receipts, merchant names and notes are optional.
+- **Loan tracking:** record money lent in the **Loans** expense category, identify the recipient, choose a repayment expectation (defaults to **Not sure**) and optionally enter an expected date. Pip can match partial repayments to an open loan, preserve the original loan entry and calculate the outstanding amount. Loan principal returned is shown separately from earned income.
+- **Budgets and savings:** create monthly category budgets, track savings goals and see progress against target dates.
+- **Bills and subscriptions:** manage recurring commitments, review detected recurring-payment candidates, and compare expected amounts with recorded payments. Payment matching is confirmed by the user; it does not silently mark a bill paid.
+- **Insights and planning:** monthly totals, category comparisons, historical spending estimates, unusual-spending signals, upcoming commitments and cash/purchase planning with stated assumptions.
+- **Statements and documents:** import CSV statements and text-based PDF statements through a local review flow. PDF text extraction occurs in the browser. Scanned statement PDFs without selectable text need manual entry or CSV instead.
+- **Pip assistant:** natural-language transaction capture, multi-entry parsing, follow-up questions, English/Hindi/Hinglish conversation, verified finance answers and voice conversation mode.
+- **Responsive interface:** public landing page, read-only sample preview, signed-in finance workspace, dark/light themes and reduced-motion support.
 
-## AI architecture: zero inference API cost
+## Pip and AI architecture
 
-- No OpenAI, Gemini, Groq or other hosted model API is called by the application.
-- FinPilot calculates all amounts, comparisons and budget states using local TypeScript functions.
-- Hosted Qwen 3.8 Flash runs through the authenticated Supabase `money-coach` Edge Function. The API key stays in Supabase secrets and is never shipped to the browser.
-- If the provider is unavailable or its free quota is exhausted, Pip uses its verified deterministic answer path; transaction parsing, calculations and writes do not depend on the model.
-- In the default mode, all finance logic runs in the browser. If the optional model is enabled, user questions and finance summaries are still processed locally and are not sent to an inference provider.
-- Devices without WebGPU still get deterministic local answers and verified figures.
-- Hinglish expense phrases, common Indian rupee formats such as 50rs or 50 rs, and everyday items such as chai and gajar are parsed locally, with clarification instead of guessing missing details.
-- Typed requests receive text replies; voice requests receive spoken replies, including an explicit restatement before a transaction is saved.
-- Pip can remember up to 24 confirmed item/category labels locally per signed-in account and browser. Full chats, amounts and audio are not stored as memory; this is phrase personalization, not model-weight training.
+FinPilot separates language assistance from financial truth:
+
+- Deterministic TypeScript code parses and validates transactions, performs money calculations in integer paise, updates records and derives balances/forecasts.
+- The authenticated Supabase `money-coach` Edge Function routes language tasks to Groq-hosted Qwen 3.8 27B, GPT-OSS 120B for selected complex planning explanations, and GPT-OSS 20B as an eligible fallback.
+- Groq Whisper Large V3 Turbo transcribes voice turns through the same authenticated Edge Function. The browser buffers each utterance locally and submits it after about 1.8 seconds of silence. Pip then speaks the response using browser speech synthesis and resumes listening while voice chat remains active.
+- Model responses cannot execute SQL, call Supabase directly or independently save transactions. Typed application actions, validation, authenticated Supabase operations and RLS remain authoritative.
+- When the provider is unavailable, unconfigured or rate-limited, Pip falls back to verified deterministic answers and transaction parsing. Paid inference fallback is not enabled by this application. Groq free-tier quotas and model limits apply and can change.
+- Voice audio is sent to Groq for transcription. FinPilot does not persist the audio recording; provider data-use and retention terms apply. Typed input remains available when voice or transcription is unavailable.
 
 ## Stack
 
-- React 19, TypeScript, Vite, React Router
+- React 19, TypeScript, Vite and React Router
 - Tailwind CSS 4 and Lucide icons
-- Supabase Auth, PostgreSQL, RLS and private Storage
-- Hosted Qwen inference through an authenticated Supabase Edge Function, with deterministic local finance fallbacks
-- Qwen 3.8 Flash (hosted through Alibaba Cloud Model Studio)
-- Zod validation
+- Supabase Auth, PostgreSQL, Row Level Security and private Storage
+- Groq-hosted Qwen / GPT-OSS / Whisper through an authenticated Supabase Edge Function
+- Zod validation and PDF.js for local PDF text extraction
 - Vercel for frontend hosting
 
-## Local setup
+## Run locally (Windows PowerShell)
 
-See [Supabase setup](docs/SUPABASE_SETUP.md), the [Money Agent workflow](docs/MONEY_AGENT_WORKFLOW.md), and the [FinPilot agent architecture](docs/FINPILOT_AGENT_ARCHITECTURE.md) for the request lifecycle, read/write tool catalogue, validation rules and hackathon demo flow.
+Use the repository on your D: drive:
 
 ```powershell
-if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
-npm install
+cd D:\GaganStuff\Projects\FinPilot
+
+# First check for local changes before switching branches.
+git status --short
+git fetch origin
+git switch main
+git pull --ff-only origin main
+
+if (!(Test-Path .env.local)) {
+  Copy-Item .env.example .env.local
+}
+
+npm ci
 npm run dev
 ```
 
-Quality checks:
+Open the local URL printed by Vite (normally `http://localhost:5173`). The `.env.example` contains only the browser-safe Supabase URL and publishable key. Restart Vite after editing `.env.local`. Never put a Supabase service-role key, Groq API key or OAuth client secret in frontend environment variables.
+
+Supabase Auth must allow the local callback URL `http://localhost:5173/auth/callback`. See [Supabase setup](docs/SUPABASE_SETUP.md) for local redirects, provider setup and hosted function configuration.
+
+## Quality checks
 
 ```powershell
+# Run the same test suite used by GitHub Actions.
+$tests = Get-ChildItem .\tests\*.test.mjs | ForEach-Object { $_.FullName }
+npx --yes tsx@4.20.6 --test $tests
+
 npm run typecheck
 npm run lint
 npm run build
 ```
 
-## Data and security
+The current merged release passed GitHub Actions with 207 tests, TypeScript, ESLint and a Vite production build.
 
-- The Supabase publishable key is intended for browser use; finance tables enforce per-user RLS.
-- Never expose the Supabase service-role key in frontend code.
-- Optional AI inference runs on the user's device; no financial prompts are sent to OpenAI, Gemini or Groq.
-- Signed-in Pip conversations send the question and the relevant verified financial summary to Alibaba Cloud Model Studio. Use synthetic data in public demos. Voice recognition remains browser-managed and Pip discloses when it cannot run on-device.
-- FinPilot does not connect to banks or request bank passwords, OTPs, UPI PINs or card CVVs.
+## Data protection and limitations
 
-## Current limitations
+- Finance tables are protected by per-user Row Level Security. Receipt files are stored in a private bucket with per-user folder policies.
+- The browser uses only the Supabase publishable key. Never expose a Supabase service-role/secret key or a Groq API key in client code.
+- FinPilot does not connect to bank accounts or request bank passwords, OTPs, UPI PINs or card CVVs. It does not know a live bank balance unless the user enters a dated balance.
+- Forecasts and recurring-payment/anomaly signals are estimates or candidates, not guarantees or fraud determinations.
+- FinPilot is a decision-support product, not an investment, credit, tax or legal adviser.
+- Use synthetic records for public demonstrations. Do not show real personal financial information on a hackathon projector or public recording.
 
-- Hosted Qwen requires an internet connection and a configured provider key. Free quota, request limits and expiry apply; enable Alibaba's Free Quota Only mode to prevent paid fallback.
-- If hosted AI is unavailable or out of quota, verified deterministic answers remain available.
-- No automatic bank connection or live bank sync.
-- CSV import is supported; PDF text extraction is not yet implemented.
-- Payment reconciliation is not yet a persistent end-to-end workflow.
-- Remaining money is an estimate from recorded income minus recorded expenses, not a bank balance.
+## Deployment status
 
-## Branch workflow
+The release is merged into `main`. Automatic Vercel Git deployments are intentionally paused in `vercel.json` while the production deployment quota resets. Re-enable deployments for `main` only when the single final production deployment is approved. Feature branches should remain non-deploying.
 
-- `main`: stable branch.
-- `development`: shared integration branch.
-- `gagan/frontend`: current frontend and backend integration work.
+## Project documentation
 
-Do not merge or deploy without an explicit review and approval.
-
-## Hosted Pip AI (after the feature branch is merged)
-
-Pip uses Groq-hosted Qwen 3.8 27B for multilingual conversation and safe transaction-text normalization, GPT-OSS 120B for complex planning explanations, GPT-OSS 20B for chat fallback, and Whisper Large V3 Turbo for voice transcription. Configure the provider/model secrets in Supabase Edge Functions → Secrets; never add them to Vercel or frontend variables. See [Supabase setup](docs/SUPABASE_SETUP.md) for exact values and deployment steps. Transaction parsing, calculations, validation and writes remain deterministic and application-controlled.
+- [Supabase setup and backend configuration](docs/SUPABASE_SETUP.md)
+- [Pip / finance agent architecture](docs/FINPILOT_AGENT_ARCHITECTURE.md)
+- [Current release handoff and remaining manual checks](docs/HANDOFF.md)
