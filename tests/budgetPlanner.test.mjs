@@ -72,7 +72,7 @@ test("excludes possible duplicates, income and categories already budgeted for t
     { ...expense("income", "2026-12-22", 800000, "Transport"), type: "income" },
     expense("t1", "2026-12-23", 10000, "Transport"),
     expense("t2", "2026-12-29", 10000, "Transport"),
-  ], [{ id: "b1", category: "Groceries", limitMinor: 100000, monthKey: "2027-01" }], "2027-01");
+  ], [{ id: "b1", category: "Transport", limitMinor: 100000, monthKey: "2027-01" }], "2027-01");
   assert.deepEqual(result.map((item) => item.category), ["Groceries"]);
 });
 
