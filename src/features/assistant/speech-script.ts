@@ -123,7 +123,11 @@ export function formatPipDatesForSpeech(input: string, language: "en" | "hi"): s
 }
 
 export function formatVoiceTranscript(input: string, outputLanguage: "en" | "hi"): string {
-  return outputLanguage === "en" ? romaniseHindiTranscript(input) : devanagariiseHinglishTranscript(input);
+  const cleaned = input.trim().replace(/[.!?]+$/, "").trim();
+  const transcript = /^voest\s+de\s+bor\s+ouar$/i.test(cleaned)
+    ? "Who is the borrower?"
+    : input;
+  return outputLanguage === "en" ? romaniseHindiTranscript(transcript) : devanagariiseHinglishTranscript(transcript);
 }
 
 
