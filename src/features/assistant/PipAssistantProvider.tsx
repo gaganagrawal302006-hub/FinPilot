@@ -128,6 +128,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const pendingUrgentCashNeedRef=useRef<PendingUrgentCashNeed|null>(null);
  const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
+ const speechResolveRef=useRef<(()=>void)|null>(null);
  const [voiceLanguage,setVoiceLanguageState]=useState<PipLanguage>("en");
  const setVoiceLanguage=(language:PipLanguage)=>{
   setVoiceLanguageState(language);
@@ -149,9 +150,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[]);
 
  useEffect(()=>{
-  const onVisibilityChange=()=>{if(document.hidden){recognitionRef.current?.abort();recognitionRef.current=null;setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();setIsSpeaking(false);}};
+  const onVisibilityChange=()=>{if(document.hidden){recognitionRef.current?.abort();recognitionRef.current=null;setIsListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();setIsSpeaking(false);}};
   document.addEventListener("visibilitychange",onVisibilityChange);
-  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);recognitionRef.current?.abort();recognitionRef.current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();workerRef.current?.terminate();workerRef.current=null;pendingAnswerRef.current?.reject(new Error("The on-device model was closed."));pendingAnswerRef.current=null;if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
+  return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);recognitionRef.current?.abort();recognitionRef.current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();workerRef.current?.terminate();workerRef.current=null;pendingAnswerRef.current?.reject(new Error("The on-device model was closed."));pendingAnswerRef.current=null;if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
  },[]);
 
  useEffect(()=>{
@@ -840,6 +841,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const speakReply=(text:string,language:PipLanguage)=>new Promise<void>((resolve)=>{
   if(typeof window==="undefined"||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){resolve();return;}
   const synthesis=window.speechSynthesis;
+  const previousFinish=speechResolveRef.current;
+  speechResolveRef.current=null;
+  previousFinish?.();
   synthesis.cancel();
   setIsSpeaking(false);
   const chunks=splitPipSpeechText(text);
@@ -852,53 +856,59 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    :delivery.emotion==="encouraging"?"counting":"idle";
   triggerMascotAction(emotionAction);
 
+  let completed=false;
+  const finish=()=>{
+   if(completed)return;
+   completed=true;
+   if(speechResolveRef.current===finish)speechResolveRef.current=null;
+   setIsSpeaking(false);
+   resolve();
+  };
+  speechResolveRef.current=finish;
+
   void (async()=>{
    let voices=synthesis.getVoices();
    if(!voices.length){
     await new Promise<void>((done)=>{
      let finished=false;
-     const finish=()=>{
+     const complete=()=>{
       if(finished)return;
       finished=true;
       synthesis.removeEventListener("voiceschanged",onVoicesChanged);
       window.clearTimeout(timeout);
       done();
      };
-     const onVoicesChanged=()=>finish();
-     const timeout=window.setTimeout(finish,700);
+     const onVoicesChanged=()=>complete();
+     const timeout=window.setTimeout(complete,700);
      synthesis.addEventListener("voiceschanged",onVoicesChanged,{once:true});
     });
     voices=synthesis.getVoices();
    }
+   if(completed)return;
    const languagePrefix=language==="hi"?"hi":"en";
    const selected=voices.find((voice)=>voice.lang.toLowerCase()===locale.toLowerCase())
     ??voices.find((voice)=>voice.lang.toLowerCase().startsWith(languagePrefix));
-   let completed=false;
-   const finish=()=>{
+
+   const speakNext=(index:number)=>{
     if(completed)return;
-    completed=true;
-    setIsSpeaking(false);
-    resolve();
-   };
-   chunks.forEach((chunk,index)=>{
-    const utterance=new SpeechSynthesisUtterance(chunk);
+    if(index>=chunks.length){finish();return;}
+    const utterance=new SpeechSynthesisUtterance(chunks[index]??"");
     utterance.lang=locale;
     utterance.pitch=delivery.pitch;
     utterance.rate=delivery.rate;
     utterance.volume=1;
     if(selected)utterance.voice=selected;
-    utterance.onstart=()=>setIsSpeaking(true);
-    utterance.onend=()=>{if(index===chunks.length-1)finish();};
-    utterance.onerror=()=>{if(index===chunks.length-1)finish();};
+    utterance.onstart=()=>{if(!completed)setIsSpeaking(true);};
+    utterance.onend=()=>speakNext(index+1);
+    utterance.onerror=()=>speakNext(index+1);
     synthesis.speak(utterance);
-   });
-  })().catch(()=>{
-   setIsSpeaking(false);
-   resolve();
-  });
+   };
+   speakNext(0);
+  })().catch(finish);
  });
  const stopSpeaking=useCallback(()=>{
   if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();
+  speechResolveRef.current?.();
   setIsSpeaking(false);
  },[]);
  const stopVoiceInput=useCallback(()=>{
