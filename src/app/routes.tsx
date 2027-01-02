@@ -29,7 +29,37 @@ function Protected({ children }: { children: ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }
 
-function LandingEntry() {\n  const { user } = useFinPilot();\n  const [welcomeComplete, setWelcomeComplete] = useState(() => {\n    try { return window.sessionStorage.getItem("finpilot_cinematic_welcome_seen") === "1"; }\n    catch { return false; }\n  });\n  if (!welcomeComplete) {\n    return <CinematicWelcome onStart={() => {\n      try { window.sessionStorage.setItem("finpilot_cinematic_welcome_seen", "1"); } catch { /* Storage may be unavailable. */ }\n      setWelcomeComplete(true);\n    }} />;\n  }\n  return <LandingPage />;\n}\n\nexport function AppRoutes() {
+function LandingEntry() {
+  const { user } = useFinPilot();
+  const navigate = useNavigate();
+  const [welcomeComplete, setWelcomeComplete] = useState(() => {
+    try {
+      return window.sessionStorage.getItem("finpilot_cinematic_welcome_seen") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  if (!welcomeComplete) {
+    return (
+      <CinematicWelcome
+        onStart={() => {
+          try {
+            window.sessionStorage.setItem("finpilot_cinematic_welcome_seen", "1");
+          } catch {
+            // Continue normally when browser storage is unavailable.
+          }
+          setWelcomeComplete(true);
+          navigate(user ? "/" : "/login", { replace: true });
+        }}
+      />
+    );
+  }
+
+  return <LandingPage />;
+}
+
+export function AppRoutes() {
   const location = useLocation();
   const { user, preferences } = useFinPilot();
   const showPipCompanion = shouldShowPipCompanion(location.pathname, Boolean(user), preferences.showPipOnAppPages);
