@@ -176,3 +176,12 @@ For local development, copy `.env.example` to `.env.local`; keep `.env.local` ou
 5. Test email sign-up, email confirmation, Google sign-in, password reset and sign-out on the hosted site and local `http://localhost:5173`.
 6. After changing Vercel variables, create a new deployment for the affected environment; existing deployments keep their old build-time values.
 7. Keep the personal-data RLS policies and private receipt Storage policies enabled. Do not disable RLS to troubleshoot login or deployment.
+
+
+### Important: hosted email delivery limits
+
+Google OAuth does not depend on Supabase sending confirmation emails. Email/password sign-up confirmation and password-reset links do.
+
+Supabase's built-in email sender is for testing: it only sends to addresses belonging to the Supabase project's organization team and is limited to 2 emails per hour across the project. It is not suitable for public sign-ups. For public email/password accounts, configure a custom SMTP provider or an Auth Send Email hook. A provider's free tier and quotas can change; do not assume a third-party email service will remain free forever. Do not disable email confirmation merely to bypass delivery limits without deliberately accepting the account-verification trade-off.
+
+Official limits and setup: https://supabase.com/docs/guides/auth/auth-smtp
