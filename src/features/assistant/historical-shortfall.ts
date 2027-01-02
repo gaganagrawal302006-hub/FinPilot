@@ -6,14 +6,14 @@ export interface ShortfallMatch {
 }
 
 const SHORTFALL_INTENT = /\b(?:short|shortfall|missing|lagging|less by|kam pad|kam pad rahe|kam pad raha|kami|short ho|kam hain|kam hai)\b|(?:कम पड़|कम पड़ रहे|कम पड़ रहा|कम हैं|कम है|कमी|पैसे गायब)/i;
-const AMOUNT = /(?:₹\s*|rs\.?\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)/i;
+const AMOUNT = /(?:₹\s*|rs\.?\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)|\b([\d,]+(?:\.\d{1,2})?)\s*(?:rs\.?|rupees?)\b/i;
 
 function possibleCounterparty(transaction: Transaction): string | null {
   const description = transaction.description.trim();
   const combined = [description, transaction.merchant ?? "", transaction.note ?? ""].join(" ");
   const explicit = combined.match(/(?:to|sent to|paid to|transferred to|receiver|vishal)\s+([A-Za-z][A-Za-z .'-]{1,35})/i);
   if (explicit?.[1]) return explicit[1].trim().replace(/[.,;]+$/, "");
-  if (transaction.paymentMethod === "upi" && transaction.category === "Other"
+  if ((transaction.paymentMethod === "upi" || /person-to-person payment/i.test(transaction.note ?? "")) && transaction.category === "Other"
     && /^[\p{L}][\p{L} .'-]{1,35}$/u.test(description)
     && !/^(?:payment|upi|transfer|other|expense|transaction)$/i.test(description)) {
     return description;
