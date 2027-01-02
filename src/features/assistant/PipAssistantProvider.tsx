@@ -210,8 +210,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      source="Purchase planning";
     }else{
      const storedPrice=pendingPurchase && pendingPurchase.amountMinor !== null && pendingPurchase.amountMinor > 0 ? pendingPurchase.amountMinor : null;
-     const price=purchaseIdea?.amountMinor ?? (pendingPurchase?.awaiting==="balance" ? storedPrice : purchasePriceReply);
      const item=purchaseIdea?.item && purchaseIdea.item!=="this purchase" ? purchaseIdea.item : pendingPurchase?.item ?? "this purchase";
+     const genericPurchaseIdea=!purchaseIdea || purchaseIdea.item==="this purchase";
+     const samePendingItem=Boolean(pendingPurchase && item.toLocaleLowerCase("en-IN")===pendingPurchase.item.toLocaleLowerCase("en-IN"));
+     const canReusePendingPrice=genericPurchaseIdea || samePendingItem;
+     const price=purchaseIdea?.amountMinor ?? (canReusePendingPrice && pendingPurchase?.awaiting==="balance" ? storedPrice : purchasePriceReply);
      if(price===null){
       pendingPurchaseRef.current={item,amountMinor:null,awaiting:"price"};
       answer=language==="hi"?item+" की अनुमानित कीमत कितनी है? ₹ में बताएं, जैसे 50,000 या 50k।":"What price are you expecting for "+item+"? Tell me the amount in rupees, for example ₹50,000 or 50k.";
