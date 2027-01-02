@@ -189,11 +189,21 @@ const KNOWN_PURPOSES: Array<{ description: string; patterns: RegExp }> = [
 function extractPurpose(text: string, type: TransactionType, learnedAliases: readonly PipLearnedAlias[] = []): { description?: string; category?: string; merchant?: string; note?: string } {
   const note = text.match(/\b(?:note|optional note)\s*:\s*(.+)$/i)?.[1]?.trim();
   const atMerchant = text.match(/\b(?:at|from)\s+([a-z0-9 .&'-]{2,60})$/i)?.[1]?.trim();
-  const learned = learnedAliases.find((item) => text.toLocaleLowerCase("en-IN").includes(item.phrase.toLocaleLowerCase("en-IN")));
+  const learned = learnedAliases.find((item) => {
+    const phrase = item.phrase.toLocaleLowerCase("en-IN").replace(/[-/\\^$*+?.()|[\]{}]/g, "\\  const learned = learnedAliases.find((item) => text.toLocaleLowerCase("en-IN").includes(item.phrase.toLocaleLowerCase("en-IN")));
   const known = type === "expense" ? KNOWN_PURPOSES.find((item) => item.patterns.test(text)) : undefined;
   const trailingPurpose = text.match(/([\p{L}\p{M}][\p{L}\p{M}'-]*(?:\s+[\p{L}\p{M}][\p{L}\p{M}'-]*){0,3})\s+(?:par|pe|pr|mein|me)\b/iu)?.[1];
   const afterPreposition = text.match(/\b(?:on|for|ke liye)\s+(.+?)(?=\s+(?:via|using|by|at|from|note:)\b|$)/i)?.[1];
-  let purpose = learned?.description ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
+  let purpose = learned?.description ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";");
+    return new RegExp("(^|[^\\p{L}\\p{N}])" + phrase + "($|[^\\p{L}\\p{N}])", "iu").test(text);
+  });
+  const known = type === "expense" ? KNOWN_PURPOSES.find((item) => item.patterns.test(text)) : undefined;
+  const trailingPurpose = text.match(/([\p{L}\p{M}][\p{L}\p{M}'-]*(?:\s+[\p{L}\p{M}][\p{L}\p{M}'-]*){0,3})\s+(?:par|pe|pr|mein|me)\b/iu)?.[1];
+  const afterPreposition = text.match(/\b(?:on|for|ke liye)\s+(.+?)(?=\s+(?:via|using|by|at|from|note:)\b|$)/i)?.[1];
+  const customPhrase = [trailingPurpose, afterPreposition]
+    .map((value) => value ? cleanDescription(value) : "")
+    .find((value) => value.split(/\s+/).filter(Boolean).length > 1);
+  let purpose = learned?.description ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
   if (!purpose && atMerchant) purpose = atMerchant;
   const description = cleanDescription(purpose);
   return {
