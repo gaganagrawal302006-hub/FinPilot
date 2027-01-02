@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getCachedLocalModelDtypeFromUrls } from "../src/features/assistant/local-model-cache.ts";
+import {
+  getCachedLocalModelDtypeFromUrls,
+  selectLocalModelRuntime,
+} from "../src/features/assistant/local-model-cache.ts";
 
 const modelUrl = (file) =>
   `https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/${file}`;
@@ -53,6 +56,29 @@ describe("Pip local model cache detection", () => {
     assert.equal(
       getCachedLocalModelDtypeFromUrls([...unrelated, modelUrl("onnx/model_q4.onnx")]),
       null,
+    );
+  });
+});
+
+describe("Pip local model runtime selection", () => {
+  it("uses the CPU/WASM runtime when WebGPU has no adapter", () => {
+    assert.deepEqual(selectLocalModelRuntime(null), {
+      device: "wasm",
+      dtype: "q4",
+    });
+  });
+
+  it("uses Q4 WebGPU when an adapter does not support shader-f16", () => {
+    assert.deepEqual(
+      selectLocalModelRuntime({ features: { has: () => false } }),
+      { device: "webgpu", dtype: "q4" },
+    );
+  });
+
+  it("uses Q4F16 WebGPU only when the adapter supports shader-f16", () => {
+    assert.deepEqual(
+      selectLocalModelRuntime({ features: { has: (feature) => feature === "shader-f16" } }),
+      { device: "webgpu", dtype: "q4f16" },
     );
   });
 });
