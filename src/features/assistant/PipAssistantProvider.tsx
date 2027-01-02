@@ -198,7 +198,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     :purposeConfirmation?"purchase or payment":null;
    if(isPurchaseFlow){
     const cancelPurchase=/^(?:cancel|nevermind|never mind|stop|रद्द|रद्द करो)$/i.test(prompt.trim());
-    if(cancelPurchase){
+    if(!user || !isPersonal){
+     pendingPurchaseRef.current=null;
+     answer=language==="hi"?"अपनी निजी आय, बिल और बजट के आधार पर खरीद की सलाह पाने के लिए पहले साइन इन करें।":"Sign in first so I can check this purchase against your private income, bills and budgets.";
+     source="Sign-in required";
+    }else if(cancelPurchase){
      pendingPurchaseRef.current=null;
      answer=language==="hi"?"ठीक है, खरीद की जाँच रद्द कर दी। कोई खर्च सेव नहीं हुआ।":"Okay, I cancelled the purchase check. No expense was saved.";
      source="Purchase planning";
