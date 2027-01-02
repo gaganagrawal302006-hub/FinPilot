@@ -32,6 +32,7 @@ export interface TargetedSavingsPlan {
   possibleSubscriptions: SavingsSubscriptionOption[];
   billReviews: Array<{ name: string; amountMinor: number; nextDueDate: string }>;
   categoryCuts: SavingsCategoryCut[];
+  budgetWarnings: Array<{ category: string; overByMinor: number }>;
   confirmedSubscriptionMonthlyMinor: number;
   categoryMonthlySavingMinor: number;
   conservativeMonthlySavingMinor: number;
@@ -139,6 +140,7 @@ export function buildTargetedSavingsPlan(
       possibleMonthlySavingMinor: item.possibleMonthlySavingMinor,
     }))
     .sort((a, b) => b.possibleMonthlySavingMinor - a.possibleMonthlySavingMinor);
+  const budgetWarnings = savings.budgetWarnings.sort((a, b) => b.overByMinor - a.overByMinor);
 
   const billReviews = activeCommitments
     .filter((item) => item.kind === "bill"
@@ -173,6 +175,7 @@ export function buildTargetedSavingsPlan(
     possibleSubscriptions,
     billReviews,
     categoryCuts,
+    budgetWarnings,
     confirmedSubscriptionMonthlyMinor,
     categoryMonthlySavingMinor,
     conservativeMonthlySavingMinor,
@@ -236,6 +239,11 @@ export function buildTargetedSavingsPlanReply(
       lines.push("ये पिछले तीन पूरे महीनों के रिकॉर्ड पर आधारित अनुमान हैं, गारंटी नहीं। खाना, पढ़ाई, इलाज, जरूरी बिल या बीमा जैसी ज़रूरतें बिना सोचे न घटाएँ।");
     }
 
+    if (plan.budgetWarnings.length) {
+      lines.push("मौजूदा महीने की बजट सीमाएँ पार हुई हैं:");
+      for (const item of plan.budgetWarnings) lines.push("• " + item.category + " — तय सीमा से " + formatMoney(item.overByMinor) + " ऊपर। अगर यह खर्च वैकल्पिक है, तो इस महीने इस श्रेणी में नई खरीद रोकें/कम करें।");
+    }
+
     if (plan.billReviews.length) {
       lines.push("4. **बिल कम करने के विकल्प जाँचें, जरूरी सेवा बंद न करें:**");
       for (const item of plan.billReviews) {
@@ -295,6 +303,11 @@ export function buildTargetedSavingsPlanReply(
         lines.push("• " + item.category + " — average " + formatMoney(item.averageMonthlySpendMinor) + "/month; trimming about " + item.suggestedCutPercent + "% could free roughly " + formatMoney(item.possibleMonthlySavingMinor) + "/month.");
       }
       lines.push("These are estimates from the previous three complete months, not guarantees. Protect essentials such as food, education, healthcare, essential bills and insurance.");
+    }
+
+    if (plan.budgetWarnings.length) {
+      lines.push("Current-month budget limits already exceeded:");
+      for (const item of plan.budgetWarnings) lines.push("• " + item.category + " is " + formatMoney(item.overByMinor) + " above its recorded limit. If this is flexible spending, pause or reduce new purchases in that category for the rest of the month.");
     }
 
     if (plan.billReviews.length) {
