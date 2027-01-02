@@ -11,7 +11,7 @@ import { detectPipLanguage, getLocalSpeechRecognitionLocale, getSpeechRecognitio
 import { formatVoiceTranscript } from "./speech-script";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
-import { deleteCachedLocalModel, getCachedLocalModelDtype, getPreferredLocalModelDtype, prepareLocalModelStorage } from "./local-model-cache";
+import { deleteCachedLocalModel, getCachedLocalModelDtype, getPreferredLocalModelRuntime, prepareLocalModelStorage } from "./local-model-cache";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 import { getPipSpeechDelivery } from "./speech-emotion";
@@ -97,10 +97,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const [loading,setLoading]=useState(false);
  const [mascotAction,setMascotAction]=useState<MascotAction>("idle");
  const [motionKey,setMotionKey]=useState(0);
- const supportsWebGpu=typeof navigator!=="undefined"&&Boolean((navigator as Navigator&{gpu?:unknown}).gpu);
- const [modelStatus,setModelStatus]=useState<PipModelStatus>(supportsWebGpu?"available":"unsupported");
+ const supportsLocalModel=typeof Worker!=="undefined"&&typeof WebAssembly!=="undefined";
+ const [modelStatus,setModelStatus]=useState<PipModelStatus>(supportsLocalModel?"available":"unsupported");
  const [modelProgress,setModelProgress]=useState(0);
- const [modelStatusText,setModelStatusText]=useState(supportsWebGpu?"Optional: download the free model once for more natural answers. It runs on this device.":"WebGPU is not available here. Verified finance calculations still work privately in this browser.");
+ const [modelStatusText,setModelStatusText]=useState(supportsLocalModel?"Optional: download the free model once for more natural answers. It uses WebGPU when compatible and falls back to local CPU/WASM otherwise.":"This browser cannot run the optional local model. Verified finance calculations still work privately in this browser.");
  const [modelError,setModelError]=useState("");
  const [modelInstalled,setModelInstalled]=useState(false);
  const workerRef=useRef<Worker|null>(null);
@@ -170,15 +170,21 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    :Promise.resolve(null);
   void (async()=>{
    try{
-    const [cachedDtype,preferredDtype,storage]=await Promise.all([
+    const [cachedDtype,runtime,storage]=await Promise.all([
      getCachedLocalModelDtype(),
-     getPreferredLocalModelDtype(),
+     getPreferredLocalModelRuntime(),
      storagePromise
     ]);
-    const dtype=cachedDtype??preferredDtype;
+    // Q4F16 requires a compatible WebGPU adapter. CPU/WASM always uses Q4.
+    // Reuse a cached Q4 model when possible; never force an incompatible cache dtype.
+    const dtype=runtime.device==="wasm"||cachedDtype==="q4"||runtime.dtype==="q4"?"q4":"q4f16";
+    const hasMatchingCachedDtype=cachedDtype===dtype;
+    const runtimeMessage=runtime.device==="wasm"
+     ?" WebGPU is unavailable here, so the model will run locally through CPU/WASM; responses may be slower."
+     :"";
     if(requestId!==modelStartRequestRef.current)return;
 
-    if(!cachedDtype&&storage){
+    if(!hasMatchingCachedDtype&&storage){
      const storageMessages:string[]=[];
      if(storage.persistent===true)storageMessages.push("Persistent browser storage is enabled.");
      else if(storage.persistent===false)storageMessages.push("The browser did not grant persistent storage; downloaded files may be evicted automatically.");
@@ -189,9 +195,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       const estimatedRequiredBytes=dtype==="q4f16"?500*1024*1024:800*1024*1024;
       if(storage.availableBytes<estimatedRequiredBytes)storageMessages.push("Available space may be insufficient for this model download.");
      }
-     setModelStatusText("Preparing the "+dtype.toUpperCase()+" model… "+storageMessages.join(" "));
+     setModelStatusText("Preparing the "+dtype.toUpperCase()+" model… "+storageMessages.join(" ")+runtimeMessage);
     }else{
-     setModelStatusText(cachedDtype?"Loading your complete cached "+dtype.toUpperCase()+" model…":"Preparing the "+dtype.toUpperCase()+" model…");
+     setModelStatusText((hasMatchingCachedDtype?"Loading your complete cached "+dtype.toUpperCase()+" model…":"Preparing the "+dtype.toUpperCase()+" model…")+runtimeMessage);
     }
 
     if(requestId!==modelStartRequestRef.current)return;
@@ -201,13 +207,17 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      if(message.type==="progress"){setModelStatusText(message.status);if(typeof message.progress==="number")setModelProgress(Math.max(0,Math.min(100,message.progress)));}
      else if(message.type==="ready"){
       setModelStatus("ready");setModelInstalled(true);setModelProgress(100);
-      setModelStatusText(message.dtype==="q4f16"?"Ready. Using the smaller Q4F16 model on this device.":"Ready. Using the compatible Q4 model on this device.");
+      setModelStatusText(message.device==="wasm"
+       ?"Ready. Pip is running locally through CPU/WASM. Responses may be slower on this device."
+       :message.dtype==="q4f16"
+        ?"Ready. Using the smaller Q4F16 model with WebGPU."
+        :"Ready. Using the compatible Q4 model with WebGPU.");
      }
      else if(message.type==="answer"||message.type==="interpretation"){pendingAnswerRef.current?.resolve(message.text);pendingAnswerRef.current=null;}
      else{setModelError(message.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(new Error(message.message));pendingAnswerRef.current=null;}
     };
     worker.onerror=event=>{const error=new Error(event.message||"The on-device model failed to load.");setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(error);pendingAnswerRef.current=null;};
-    worker.postMessage({type:"initialize",dtype});
+    worker.postMessage({type:"initialize",dtype,device:runtime.device});
    }catch(cause){
     const error=cause instanceof Error?cause:new Error("The local model could not prepare.");
     setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not prepare. Verified answers are still available.");
@@ -223,7 +233,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   setModelProgress(0);
   setModelStatusText("Cancelling download and clearing incomplete model files…");
   void (modelInstalled ? Promise.resolve() : deleteCachedLocalModel()).catch(()=>{}).finally(()=>{
-   setModelStatus(supportsWebGpu?"available":"unsupported");
+   setModelStatus(supportsLocalModel?"available":"unsupported");
    setModelStatusText("Download cancelled. You can download the model again at any time.");
   });
  };
