@@ -72,7 +72,7 @@ export function calculateTransactionTotals(transactions: readonly Transaction[])
       } else {
         digitalSpentMinor += tx.amountMinor;
       }
-    } else if (tx.relatedLoanTransactionId) {
+    } else if (tx.relatedLoanTransactionId || tx.category === "Loan repayments") {
       loanRepaymentsMinor += tx.amountMinor;
     } else {
       receivedMinor += tx.amountMinor;
