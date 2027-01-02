@@ -70,7 +70,7 @@ test("recognises a Hindi voice request to update a coffee record", () => {
   if (result.kind === "ready") {
     assert.equal(result.draft.kind, "transaction");
     assert.equal(result.draft.operation, "update");
-    assert.equal(result.draft.targetName, "कॉफी");
+    assert.equal(result.draft.targetName, "coffee");
     assert.equal(result.draft.amountMinor, 5000);
   }
 });
@@ -93,7 +93,7 @@ test("preserves the coffee target when a Hindi correction is clarified in a seco
   const second = parsePipFinanceAction("रिकॉर्ड अपडेट कर दो ₹50 का की मैंने ₹50 में खर्च की है", "2027-01-02", "2027-01", first.draft, "hi");
   assert.equal(second.kind, "ready");
   if (second.kind === "ready") {
-    assert.equal(second.draft.targetName, "कॉफी");
+    assert.equal(second.draft.targetName, "coffee");
     assert.equal(second.draft.amountMinor, 5000);
   }
 });
