@@ -3,14 +3,16 @@ import type {
   CommitmentFrequency,
   CommitmentKind,
   ExpenseCategory,
+  PaymentMethod,
   SavingsGoal,
+  Transaction,
 } from "../../types/finance";
 import { parseRupeesToPaise } from "../../lib/formatters";
 import { shiftMonthKey } from "../../lib/dates";
 import { EXPENSE_CATEGORIES } from "../../lib/validation";
 
 export type PipFinanceActionDraft = {
-  kind: "budget" | "commitment" | "goal";
+  kind: "budget" | "commitment" | "goal" | "transaction";
   operation: "create" | "update" | "cancel" | "pause" | "resume" | "contribute";
   monthKey: string;
   category?: ExpenseCategory;
@@ -21,6 +23,10 @@ export type PipFinanceActionDraft = {
   commitmentKind?: CommitmentKind;
   dueDate?: string;
   targetDate?: string;
+  date?: string;
+  recordDate?: string;
+  description?: string;
+  paymentMethod?: PaymentMethod;
 };
 
 export type PipFinanceActionResult =
@@ -92,7 +98,7 @@ function extractFrequency(text: string): CommitmentFrequency | undefined {
 
 function cleanName(value: string | undefined): string | undefined {
   const clean = value
-    ?.replace(/\b(?:new|a|an|the|my|savings|recurring)\b/gi, " ")
+    ?.replace(/\b(?:new|a|an|the|my|savings|recurring|category|amount|transaction|expense|income|entry|payment|purchase|of|for)\b/gi, " ")
     .replace(/(?:₹|rs\.?|inr)\s*[\d,.]+(?:\s*(?:k|thousand|lakh|lac|lakhs|lacs))?/gi, " ")
     .replace(/\b(?:weekly|monthly|quarterly|yearly|annually|due|on|by|target|amount|of|to)\b.*$/i, " ")
     .replace(/\b20\d{2}-\d{2}-\d{2}\b.*$/g, " ")
@@ -140,6 +146,32 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       targetName: operation === "create" ? undefined : targetName ?? name,
       amountMinor: extractAmountMinor(q),
       targetDate: extractDate(q, today),
+    };
+  }
+
+  const transactionUpdate = /\b(update|edit|change|correct|fix)\b.*\b(transaction|expense|income|payment|purchase|entry)\b/i.test(q);
+  if (transactionUpdate && !/\?|\b(how much|what is|show|check|compare|should i)\b/i.test(q)) {
+    const rawTarget = q.match(/\b(?:update|edit|change|correct|fix)\s+(?:the\s+|my\s+)?(.+?)\s+(?:transaction|expense|income|payment|purchase|entry)\b/i)?.[1]
+      ?? q.match(/\b(?:for|of|about)\s+(.+?)(?=\s+(?:to|on|date|category|amount|payment method)\b|$)/i)?.[1];
+    const categoryText = q.match(/\bcategory\b.*?\b(?:to|as|into)\s+(.+?)(?=$|[,.])/i)?.[1];
+    const descriptionText = q.match(/\bdescription\b.*?\b(?:to|as)\s+(.+?)(?=$|[,.])/i)?.[1];
+    const methodText = q.match(/\bpayment method\b.*?\b(?:to|as)\s+(cash|upi|card|bank transfer|other)\b/i)?.[1]?.toLowerCase();
+    const methodMap: Record<string, PaymentMethod> = {
+      cash: "cash", upi: "upi", card: "card", "bank transfer": "bank_transfer", other: "other",
+    };
+    const newDateText = q.match(/\bdate\s+(?:to|as)\s+(20\d{2}-\d{2}-\d{2})\b/i)?.[1];
+    const recordDateText = q.match(/\b(?:on|dated)\s+(20\d{2}-\d{2}-\d{2})\b/i)?.[1]
+      ?? q.match(/\b(?:on|dated)\s+(\d{1,2}[/-]\d{1,2}[/-]20\d{2})\b/i)?.[1];
+    const amountAfterChange = q.match(/\b(?:to|now|amount to)\s*((?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?(?:\s*(?:k|thousand|lakh|lac|lakhs|lacs))?)/i)?.[1];
+    return {
+      kind: "transaction", operation: "update", monthKey: activeMonth,
+      targetName: cleanName(rawTarget),
+      amountMinor: amountAfterChange ? extractAmountMinor(amountAfterChange) : undefined,
+      category: categoryText ? extractCategory(categoryText) : undefined,
+      date: newDateText ? extractDate(newDateText, today) : undefined,
+      recordDate: recordDateText ? extractDate(recordDateText, today) : undefined,
+      description: descriptionText ? cleanName(descriptionText) : undefined,
+      paymentMethod: methodText ? methodMap[methodText] : undefined,
     };
   }
 
