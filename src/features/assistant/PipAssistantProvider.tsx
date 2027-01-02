@@ -90,7 +90,7 @@ async function callHostedMoneyCoach(mode:"interpret"|"answer",prompt:string):Pro
 function getFriendlyVoiceError(cause: unknown): string {
  const message=cause instanceof Error?cause.message:"";
  const normalized=message.toLowerCase();
- if(/edge function|supabase|groq|whisper|unauthori[sz]ed|\\b401\\b|failed to send|fetch failed|transcription service/.test(normalized)){
+ if(/edge function|supabase|groq|whisper|unauthori[sz]ed|\b401\b|failed to send|fetch failed|transcription service/.test(normalized)){
   return "Piggy couldn't process your voice message just now. Please try again or type your message instead.";
  }
  return message||"Piggy couldn't process your voice message. Please try again or type your message instead.";
