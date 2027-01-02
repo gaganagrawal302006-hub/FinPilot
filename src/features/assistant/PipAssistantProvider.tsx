@@ -295,7 +295,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\b/i.test(prompt.trim())
     || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
     || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
-    || pendingUrgent.stage==="amount" && parsePurchasePrice(prompt)!==null
+    || pendingUrgent.stage==="amount" && (parsePurchasePrice(prompt)!==null || detectUrgentCashDeadline(prompt).days!==null)
     || pendingUrgent.stage==="available_balance" && parsePurchasePrice(prompt)!==null
     || pendingUrgent.stage==="goal_review" && (/^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\b|\b(?:use|touch|protect|delay|reallocate)\b/i.test(prompt.trim()) || Boolean(pendingUrgent.goalOptions?.some((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")))))
     || /^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim())
@@ -353,7 +353,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     source="Urgent cash planning";
     if(plan.affordability.status==="needs_balance"||plan.affordability.status==="stale_balance"){
      pendingUrgentCashNeedRef.current={...need,stage:"available_balance",transfer:null};
-     answer+="\\n\\n"+(language==="hi"
+     answer+="\n\n"+(language==="hi"
       ?"अगला जरूरी सवाल: आज आपके बैंक और वॉलेट में कुल कितना पैसा वास्तव में उपलब्ध है? सिर्फ वही बताएं जिसे अभी इस्तेमाल कर सकते हैं। किसी को दिया हुआ उधार या सिर्फ लक्ष्य में दर्ज बचत इसमें न जोड़ें।"
       :"One important detail before I can judge affordability: how much money is actually available across your bank accounts and wallet today? Include only funds you can access now; don't include money lent to someone or amounts merely shown in a savings-goal tracker.");
      source="Urgent cash · available balance required";
@@ -391,7 +391,6 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       const need:PendingUrgentCashNeed={amountMinor:null,deadlineDays:urgentNeedIntent.deadlineDays,stage:"amount",transfer:null};
       pendingUrgentCashNeedRef.current=need;
       answer=language==="hi"?"कितनी रकम चाहिए? रुपये में बताएं, जैसे ₹5,000।":"How much do you need? Tell me the amount in rupees, for example ₹5,000.";
-      if(need.deadlineDays===null)answer+="\\n\\n"+(language==="hi"?"और यह रकम कब तक चाहिए — आज, कल या कुछ दिनों में?":"Also, when do you need it — today, tomorrow or within a few days?");
       source="Urgent cash · amount required";
      }else{
       const need:PendingUrgentCashNeed={
@@ -421,12 +420,19 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      }
     }else if(pendingUrgent?.stage==="amount"){
      const amountMinor=parsePurchasePrice(prompt);
+     const suppliedDeadline=detectUrgentCashDeadline(prompt);
      if(amountMinor===null){
-      answer=language==="hi"?"रुपये में सही रकम बताएं, जैसे ₹5,000।":"Please enter a valid amount in rupees, for example ₹5,000.";
+      if(suppliedDeadline.days!==null){
+       pendingUrgent.deadlineDays=suppliedDeadline.days;
+       answer=language==="hi"?"ठीक है, समय नोट कर लिया। अब कितनी रकम चाहिए? रुपये में बताएं, जैसे ₹5,000।":"Got it, I've noted the deadline. How much money do you need? Enter the amount in rupees.";
+      }else{
+       answer=language==="hi"?"रुपये में सही रकम बताएं, जैसे ₹5,000।":"Please enter a valid amount in rupees, for example ₹5,000.";
+      }
       pendingUrgentCashNeedRef.current=pendingUrgent;
       source="Urgent cash · amount required";
      }else{
       pendingUrgent.amountMinor=amountMinor;
+      if(pendingUrgent.deadlineDays===null&&suppliedDeadline.days!==null)pendingUrgent.deadlineDays=suppliedDeadline.days;
       if(pendingUrgent.deadlineDays===null){
        pendingUrgent.stage="deadline";
        pendingUrgentCashNeedRef.current=pendingUrgent;
