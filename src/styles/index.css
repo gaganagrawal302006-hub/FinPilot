@@ -683,7 +683,7 @@
 .fp-pip-mascot-stage[data-action="celebrating"] .fp-pip-gold-coin { animation: fp-pip-coin-toss .9s ease-in-out 1; }
 
 .fp-pip-chat-panel { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
-.fp-pip-chat-panel--home { min-height: 540px; }
+.fp-pip-chat-panel--home { height: min(78vh, 760px); min-height: 520px; max-height: 760px; }
 .fp-pip-chat-panel--drawer { height: min(70vh, 680px); }
 .fp-pip-messages { overscroll-behavior: contain; scrollbar-width: thin; }
 
@@ -722,7 +722,7 @@
   .fp-pip-companion-trigger { min-height: 56px; padding-right: 10px; }
   .fp-pip-companion-avatar { width: 42px; height: 42px; }
   .fp-pip-companion-drawer { width: calc(100vw - 24px); height: min(69vh, 650px); padding: 12px; border-radius: 20px; }
-  .fp-pip-chat-panel--home { min-height: 500px; }
+  .fp-pip-chat-panel--home { height: min(82svh, 700px); min-height: 440px; max-height: 700px; }
   .fp-pip-chat-panel--drawer { height: min(66vh, 610px); }
 }
 @media (prefers-reduced-motion: reduce) {
