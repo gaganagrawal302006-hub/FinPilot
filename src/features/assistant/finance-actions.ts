@@ -27,6 +27,7 @@ export type PipFinanceActionDraft = {
   recordDate?: string;
   description?: string;
   paymentMethod?: PaymentMethod;
+  relativeAmountChange?: boolean;
 };
 
 export type PipFinanceActionResult =
@@ -128,7 +129,8 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       operation: /\b(create|add|set)\b|बनाओ|रखो/i.test(q) ? "create" : "update",
       monthKey: nextMonth ? shiftMonthKey(activeMonth, 1) : activeMonth,
       category: extractCategory(q),
-      amountMinor: extractAmountMinor(q),
+      amountMinor: relativeAmountChange ? undefined : extractAmountMinor(q),
+      relativeAmountChange,
     };
   }
 
@@ -146,13 +148,15 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       ?? q.match(/\b(?:update|change|contribute|add)\b\s+(?:my\s+)?(.+?)\s+(?:savings\s+)?goal\b/i)?.[1]
       ?? q.match(/\b(?:update|change|contribute|add)\b.*?\b(?:goal|fund)\s+(?:for|named|called)\s+(.+?)(?=\s+(?:by|to|with|target|₹|rs\b)|$)/i)?.[1],
     );
+    const relativeAmountChange = operation === "update" && /\b(increase|raise|reduce|lower)\b.*\bby\b/i.test(q);
     return {
       kind: "goal",
       operation,
       monthKey: activeMonth,
       name: operation === "create" ? name : undefined,
       targetName: operation === "create" ? undefined : targetName ?? name,
-      amountMinor: extractAmountMinor(q),
+      amountMinor: relativeAmountChange ? undefined : extractAmountMinor(q),
+      relativeAmountChange,
       targetDate: extractDate(q, today),
     };
   }
@@ -206,7 +210,8 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       monthKey: activeMonth,
       name: operation === "create" ? name : undefined,
       targetName: operation === "create" ? undefined : targetName,
-      amountMinor: extractAmountMinor(q),
+      amountMinor: operation === "update" && /\b(increase|raise|reduce|lower)\b.*\bby\b/i.test(q) ? undefined : extractAmountMinor(q),
+      relativeAmountChange: operation === "update" && /\b(increase|raise|reduce|lower)\b.*\bby\b/i.test(q),
       commitmentKind: kind,
       category: extractCategory(q),
       frequency: extractFrequency(q),
@@ -244,7 +249,7 @@ function mergeDraft(base: PipFinanceActionDraft, input: string, today: string): 
   };
 }
 
-type MissingField = "category" | "amount" | "name" | "frequency" | "dueDate" | "targetDate" | "targetName" | "amountOrTarget";
+type MissingField = "category" | "amount" | "newTotal" | "name" | "frequency" | "dueDate" | "targetDate" | "targetName" | "amountOrTarget";
 
 function missingField(draft: PipFinanceActionDraft): MissingField | null {
   if (draft.kind === "transaction") {
@@ -252,16 +257,18 @@ function missingField(draft: PipFinanceActionDraft): MissingField | null {
     return draft.amountMinor === undefined && !draft.category && !draft.date && !draft.description && !draft.paymentMethod
       ? "amountOrTarget" : null;
   }
-  if (draft.kind === "budget") return !draft.category ? "category" : draft.amountMinor === undefined ? "amount" : null;
+  if (draft.kind === "budget") return !draft.category ? "category" : draft.amountMinor === undefined ? draft.relativeAmountChange ? "newTotal" : "amount" : null;
   if (draft.kind === "commitment") {
     if (draft.operation === "create") return !draft.name ? "name" : draft.amountMinor === undefined ? "amount" : !draft.frequency ? "frequency" : !draft.dueDate ? "dueDate" : null;
     if (!draft.targetName) return "targetName";
+    if (draft.operation === "update" && draft.amountMinor === undefined && draft.relativeAmountChange) return "newTotal";
     if (draft.operation === "update" && draft.amountMinor === undefined && !draft.dueDate && !draft.frequency) return "amountOrTarget";
     return null;
   }
   if (draft.operation === "create") return !draft.name ? "name" : draft.amountMinor === undefined ? "amountOrTarget" : !draft.targetDate ? "targetDate" : null;
   if (!draft.targetName) return "targetName";
   if (draft.operation === "contribute" && draft.amountMinor === undefined) return "amount";
+  if (draft.operation === "update" && draft.amountMinor === undefined && draft.relativeAmountChange) return "newTotal";
   if (draft.operation === "update" && draft.amountMinor === undefined && !draft.targetDate) return "amountOrTarget";
   return null;
 }
@@ -271,6 +278,7 @@ function questionFor(field: MissingField, language: "en" | "hi", kind: PipFinanc
     const questions: Record<MissingField, string> = {
       category: "किस खर्च की श्रेणी के लिए बजट बनाना है? जैसे Groceries या Transport.",
       amount: "कितनी राशि रखनी है? ₹ में बताएं।",
+      newTotal: "नई कुल मासिक सीमा या नया लक्ष्य कितना होना चाहिए? कृपया पूरी राशि ₹ में बताएं, केवल बढ़ोतरी या कमी नहीं।",
       name: kind === "commitment" ? "इस बिल या सब्सक्रिप्शन का नाम क्या है?" : kind === "transaction" ? "किस लेन-देन को बदलना है? उसका विवरण या व्यापारी का नाम बताएं।" : "इस बचत लक्ष्य का नाम क्या रखें?",
       frequency: "यह भुगतान कितनी बार होता है: weekly, monthly, quarterly या yearly?",
       dueDate: "इसकी अगली देय तारीख क्या है? कृपया YYYY-MM-DD में बताएं।",
@@ -283,6 +291,7 @@ function questionFor(field: MissingField, language: "en" | "hi", kind: PipFinanc
   const questions: Record<MissingField, string> = {
     category: "Which spending category should this budget cover? For example, Groceries or Transport.",
     amount: "What amount should I use? Please give the amount in rupees.",
+    newTotal: "What should the new total limit or target be? Give the full amount in rupees, not just the increase or decrease.",
     name: kind === "commitment" ? "What should I call this bill or subscription?" : kind === "transaction" ? "Which transaction should I update? Give its description or merchant name." : "What should I call this savings goal?",
     frequency: "How often is this payment due: weekly, monthly, quarterly or yearly?",
     dueDate: "What is its next due date? Please use YYYY-MM-DD.",
