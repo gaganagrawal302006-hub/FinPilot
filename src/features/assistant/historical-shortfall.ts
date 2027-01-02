@@ -33,7 +33,7 @@ export function findShortfallMatch(
   const todayMs = Date.parse(today + "T12:00:00Z");
   const candidates = transactions
     .filter((transaction) => {
-      if (transaction.type !== "expense" || transaction.paymentMethod !== "upi") return false;
+      if (transaction.type !== "expense" || (transaction.paymentMethod !== "upi" && !/person-to-person payment/i.test(transaction.note ?? ""))) return false;
       const dateMs = Date.parse(transaction.date + "T12:00:00Z");
       const ageDays = (todayMs - dateMs) / 86_400_000;
       if (!Number.isFinite(dateMs) || ageDays < 0 || ageDays > 365) return false;
