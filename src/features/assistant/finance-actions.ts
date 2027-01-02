@@ -122,8 +122,9 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
   if (/^(cancel|stop|never mind|nevermind|रद्द|रहने दो)$/i.test(q)) return null;
 
   const budgetAction = /\b(set|create|add|update|change|increase|reduce|raise|lower)\b.*\b(budget|spending limit|limit)\b|\b(budget|spending limit)\b.*\b(set|to|of|increase|reduce|raise|lower|change)\b|बजट.*(?:बनाओ|रखो|बढ़ाओ|घटाओ|बदलो)/i.test(q);
-  if (budgetAction && !/\?|\b(how much|what is|show|check|compare)\b/i.test(q)) {
+  if (budgetAction && !/\?|\b(how much|what is|show|check|compare|how to)\b/i.test(q)) {
     const nextMonth = /\bnext month\b|अगले महीने/i.test(q);
+    const relativeAmountChange = /\b(increase|raise|reduce|lower)\b.*\bby\b/i.test(q);
     return {
       kind: "budget",
       operation: /\b(create|add|set)\b|बनाओ|रखो/i.test(q) ? "create" : "update",
