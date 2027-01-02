@@ -222,9 +222,14 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      const amountLabel=formatMoney(parsed.transaction.amountMinor);
      const purposeLabel=getPipPurposeLabel(parsed.transaction.description,language);
      const isExpense=parsed.transaction.type==="expense";
-     const progressText=language==="hi"
-      ? "मैं समझ गया: "+amountLabel+" "+purposeLabel+(isExpense?" पर खर्च हुए।":" से आय हुई।")+" अभी एंट्री सेव कर रहा हूँ।"
-      : "Got it: "+amountLabel+(isExpense?" spent on ":" received from ")+purposeLabel+". I'm adding it to your FinPilot records now.";
+     const isPersonTransfer=/person-to-person payment/i.test(parsed.transaction.note ?? "");
+     const progressText=isPersonTransfer
+      ? (language==="hi"
+         ? "मैं समझ गया: "+amountLabel+" "+purposeLabel+" को भेजे गए। इसे अभी बिना खरीदारी माने outgoing payment के रूप में सेव कर रहा हूँ।"
+         : "Got it: "+amountLabel+" sent to "+purposeLabel+". I'm recording it as an unclassified outflow, not a purchase.")
+      : language==="hi"
+         ? "मैं समझ गया: "+amountLabel+" "+purposeLabel+(isExpense?" पर खर्च हुए।":" से आय हुई।")+" अभी एंट्री सेव कर रहा हूँ।"
+         : "Got it: "+amountLabel+(isExpense?" spent on ":" received from ")+purposeLabel+". I'm adding it to your FinPilot records now.";
      const progressMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:progressText,source:"Saving transaction",tool:"Pip · Transaction assistant"};
      setMessages(previous=>[...previous,progressMessage].slice(-7));
      try{
