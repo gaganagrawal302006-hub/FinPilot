@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseConversationalTransaction, parseConversationalTransactionBatch } from "../src/features/assistant/conversational-transactions.ts";
+import { parseConversationalTransaction, parseConversationalTransactionBatch, parseSavedTransactionMerchantDetail } from "../src/features/assistant/conversational-transactions.ts";
 
 test("captures a natural-language cashless expense and its category", () => {
   const result = parseConversationalTransaction("I spent ₹45 on tea via UPI", null, "2027-01-01");
@@ -390,4 +390,29 @@ test("records a TV purchase when a Hinglish amount uses hazaar",()=>{
  if(result.kind!=="ready")return;
  assert.equal(result.transaction.description.toLowerCase(),"tv");
  assert.equal(result.transaction.amountMinor,1000000);
+});
+
+
+test("parses a car purchase with an Indian lakh amount as a car expense", () => {
+  const result = parseConversationalTransaction("I have bought a car worth rupees 2 lakhs", null, "2027-01-02");
+  assert.equal(result.kind, "ready");
+  if (result.kind !== "ready") return;
+  assert.equal(result.transaction.description, "car");
+  assert.equal(result.transaction.amountMinor, 20_000_000);
+  assert.equal(result.transaction.category, "Transport");
+});
+
+test("corrects a noisy Maruti showroom voice transcript as the seller for a saved car purchase", () => {
+  const result = parseSavedTransactionMerchantDetail(
+    "He has bought it from the marutis soroon",
+    { type: "expense", description: "car" },
+  );
+  assert.deepEqual(result, { merchant: "Maruti showroom" });
+});
+
+test("does not attach a seller follow-up to a non-vehicle transaction", () => {
+  assert.equal(
+    parseSavedTransactionMerchantDetail("I bought it from the Maruti showroom", { type: "expense", description: "tea" }),
+    null,
+  );
 });
