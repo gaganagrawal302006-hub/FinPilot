@@ -495,12 +495,12 @@ export function CommitmentsPage() {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title={editingItem ? "Edit commitment" : "Add recurring commitment"}
-        subtitle="Track expected bills or subscriptions without marking them paid prematurely."
+        subtitle="Add the basics now. You can leave the extra details for later."
       >
         <form onSubmit={handleSave} className="space-y-4">
           {errors.form && <p role="alert" className="rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]">{errors.form}</p>}
           <Field
-            label="Commitment name"
+            label="Name"
             placeholder="e.g., Home broadband internet, Rent, Mobile recharge"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -511,27 +511,17 @@ export function CommitmentsPage() {
             <SelectField
               label="Type"
               value={kind}
-              onChange={(e) => setKind(e.target.value as CommitmentKind)}
+              onChange={(e) => {
+                const nextKind = e.target.value as CommitmentKind;
+                setKind(nextKind);
+                setCategory(nextKind === "subscription" ? "Subscriptions" : nextKind === "other" ? "Other" : "Bills and utilities");
+              }}
             >
               <option value="bill">Bill</option>
               <option value="subscription">Subscription</option>
               <option value="other">Other recurring payment</option>
             </SelectField>
 
-            <SelectField
-              label="Category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-            >
-              {EXPENSE_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
             <Field
               label="Expected amount (₹)"
               inputMode="decimal"
@@ -540,24 +530,13 @@ export function CommitmentsPage() {
               onChange={(e) => setAmountText(e.target.value)}
               error={errors.amountText}
             />
-
-            <SelectField
-              label="Amount pattern"
-              value={amountMode}
-              onChange={(e) => setAmountMode(e.target.value as AmountMode)}
-            >
-              <option value="fixed">Fixed (usually same)</option>
-              <option value="variable">Variable (estimate)</option>
-            </SelectField>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField
               label="Frequency"
               value={frequency}
-              onChange={(e) =>
-                setFrequency(e.target.value as CommitmentFrequency)
-              }
+              onChange={(e) => setFrequency(e.target.value as CommitmentFrequency)}
             >
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
@@ -577,34 +556,58 @@ export function CommitmentsPage() {
 
           {frequency === "custom" && (
             <Field
-              label="Custom schedule label"
+              label="Custom schedule"
               placeholder="e.g., Every 28 days"
               value={customFreq}
               onChange={(e) => setCustomFreq(e.target.value)}
             />
           )}
 
-          <Field
-            label="Merchant or provider"
-            optional
-            placeholder="e.g., ACT Fibernet"
-            value={merchant}
-            onChange={(e) => setMerchant(e.target.value)}
-          />
+          <details className="group rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-3">
+            <summary className="cursor-pointer list-none text-sm font-semibold text-[var(--text-secondary)]">
+              Optional details <span className="ml-1 text-xs font-normal text-[var(--text-muted)]">(you can skip these)</span>
+            </summary>
+            <div className="mt-3 space-y-3 border-t border-[var(--border)] pt-3">
+              <SelectField
+                label="Category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+              >
+                {EXPENSE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </SelectField>
 
-          <TextareaField
-            label="Note"
-            optional
-            placeholder="Optional reminder"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
+              <SelectField
+                label="Amount pattern"
+                value={amountMode}
+                onChange={(e) => setAmountMode(e.target.value as AmountMode)}
+              >
+                <option value="fixed">Usually the same</option>
+                <option value="variable">Changes each time</option>
+              </SelectField>
+
+              <Field
+                label="Provider (optional)"
+                placeholder="e.g., ACT Fibernet"
+                value={merchant}
+                onChange={(e) => setMerchant(e.target.value)}
+              />
+
+              <TextareaField
+                label="Note (optional)"
+                placeholder="Anything you want to remember"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+          </details>
 
           <div className="flex justify-end gap-2.5 pt-2">
             <Button variant="ghost" disabled={isSaving} onClick={() => setFormOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={isSaving} loadingLabel="Saving bill…">
+            <Button type="submit" variant="primary" loading={isSaving} loadingLabel="Saving…">
               {editingItem ? "Save changes" : "Add commitment"}
             </Button>
           </div>
