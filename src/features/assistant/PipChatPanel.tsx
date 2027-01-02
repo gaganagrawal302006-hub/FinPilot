@@ -133,7 +133,7 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
         <button type="submit" aria-label="Send question to Pip" disabled={!snapshotReady || loading || !question.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-contrast)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"><Send size={16}/></button>
       </form>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-        <button type="button" onClick={isListening ? stopVoiceInput : startVoiceInput} disabled={!snapshotReady} aria-pressed={isListening} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+        <button type="button" onClick={isListening ? stopVoiceInput : startVoiceInput} disabled={!snapshotReady || (!isListening && (loading || isTranscribing))} aria-pressed={isListening} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
           {isListening ? <MicOff size={14}/> : <Mic size={14}/>} {isListening ? "Stop voice chat" : "Start voice chat"}
         </button>
         <select aria-label="Voice language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value as "en" | "hi")} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-xs text-[var(--text-primary)]">
