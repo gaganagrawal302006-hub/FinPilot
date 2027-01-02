@@ -51,7 +51,7 @@ export function DashboardPage() {
 
       <section className="grid gap-4 lg:grid-cols-2">
         <Card className="space-y-4">
-          <div className="flex items-center justify-between"><div><h3 className="font-semibold">Where your money goes</h3><p className="text-xs text-[var(--text-muted)]">Your biggest spending areas</p></div><Link to="/app/transactions" className="text-xs font-semibold text-[var(--primary)] hover:underline">View activity</Link></div>
+          <div className="flex items-center justify-between"><div><h3 className="font-semibold">Where your money goes</h3><p className="text-xs text-[var(--text-muted)]">Your biggest spending areas</p></div><div className="flex items-center gap-3"><Link to="/app/budgets" className="text-xs font-semibold text-[var(--primary)] hover:underline">Manage budget limits</Link><Link to="/app/transactions" className="text-xs font-semibold text-[var(--primary)] hover:underline">View activity</Link></div></div>
           {categories.length ? <div className="space-y-4">{categories.map((item) => <div key={item.category} className="space-y-1.5"><div className="flex justify-between gap-3 text-sm"><span>{item.category}</span><span className="font-semibold tabular-nums">{formatMoney(item.amountMinor)}</span></div><ProgressBar value={item.sharePercent} label={item.category}/></div>)}</div> : <p className="rounded-xl bg-[var(--surface-soft)] p-4 text-sm text-[var(--text-secondary)]">Your spending categories will appear here after you add an expense.</p>}
         </Card>
         <Card className="space-y-4">
