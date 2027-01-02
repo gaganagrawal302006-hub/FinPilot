@@ -16,7 +16,7 @@ import { deleteCachedLocalModel, getCachedLocalModelDtype, getPreferredLocalMode
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 import { getPipSpeechDelivery, splitPipSpeechText } from "./speech-emotion";
-import { buildUrgentCashPlanReply, calculateUrgentCashPlan, classifyPersonTransferPurpose, detectUrgentCashDeadline, detectUrgentCashNeed } from "./urgent-cash-planner";
+import { buildUrgentCashPlanReply, calculateUrgentCashPlan, classifyPersonTransferPurpose, detectUrgentCashDeadline, detectUrgentCashNeed, type UrgentCashGoalOption } from "./urgent-cash-planner";
 import { findPendingPersonOutflow, findShortfallMatch, getSavingsTargetMinor, isSavingsPlanningRequest, isShortfallQuestion } from "./historical-shortfall";
 import { buildPurchasePlanReply, calculatePurchaseAffordability, detectFuturePurchaseIdea, parsePurchasePrice } from "./purchase-planner";
 
@@ -37,8 +37,7 @@ type PendingUrgentCashNeed = {
  deadlineDays: number | null;
  stage: "classify_transfer" | "loan_direction" | "verify_direction" | "repayment" | "deadline" | "goal_review";
  transfer: Transaction | null;
- goalName?: string;
- goalSavedMinor?: number;
+ goalOptions?: UrgentCashGoalOption[];
  monthlyPotentialMinor?: number;
  monthsAtSuggestedSavingsRate?: number | null;
 };
@@ -296,7 +295,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     || pendingUrgent.stage==="verify_direction" && /^(?:yes|no|haan|nahi|हाँ|नहीं|it left|it came|sent|received|debit|credit|money came|money left|mere account mein aaye|mere account se gaye)\b/i.test(prompt.trim())
     || pendingUrgent.stage==="repayment" && /\b(?:yes|no|maybe|promised|will return|won't return|not sure|don't know|not confirmed|before|after|tomorrow|today|next week)\b|हाँ|नहीं|पता नहीं|वापस|लौटा/i.test(prompt)
     || pendingUrgent.stage==="deadline" && detectUrgentCashDeadline(prompt).days!==null
-    || pendingUrgent.stage==="goal_review" && /^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\b|\b(?:use|touch|protect|delay|reallocate)\b/i.test(prompt.trim())
+    || pendingUrgent.stage==="goal_review" && (/^(?:yes|no|haan|nahi|हाँ|नहीं|use it|use the goal|don't touch|do not touch|protect it|delay it|reallocate)\\b|\\b(?:use|touch|protect|delay|reallocate)\\b/i.test(prompt.trim()) || Boolean(pendingUrgent.goalOptions?.some((goal)=>prompt.toLocaleLowerCase("en-IN").includes(goal.name.toLocaleLowerCase("en-IN")))))
     || /^(?:cancel|stop|never mind|nevermind|रद्द|रद्द करो)$/i.test(prompt.trim())
    ));
    if(pendingUrgent && !urgentStageReply && !urgentNeedIntent){
@@ -350,16 +349,17 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     );
     answer=buildUrgentCashPlanReply(plan,language);
     source="Urgent cash planning";
-    const goal=plan.goalOptions[0];
-    if(goal){
+    const goalOptions=plan.goalOptions.slice(0,4);
+    if(goalOptions.length){
      pendingUrgentCashNeedRef.current={
-      ...need,stage:"goal_review",transfer:null,goalName:goal.name,goalSavedMinor:goal.savedMinor,
+      ...need,stage:"goal_review",transfer:null,goalOptions,
       monthlyPotentialMinor:plan.monthlySavingsPotentialMinor,
       monthsAtSuggestedSavingsRate:plan.monthsAtSuggestedSavingsRate,
      };
-     answer+="\n\n"+(language==="hi"
-      ?"आपके "+goal.name+" लक्ष्य में "+formatMoney(goal.savedMinor)+" सेव दर्ज हैं। क्या आप इस लक्ष्य को कुछ समय के लिए पीछे करके इसमें से कुछ रकम उपयोग करने का विकल्प देखना चाहेंगे, या इसे सुरक्षित रखना है? यह रकम आपके बैंक बैलेंस में उपलब्ध होने की पुष्टि नहीं है।"
-      :"Your "+goal.name+" goal has "+formatMoney(goal.savedMinor)+" marked as saved. Should we explore temporarily reallocating some of it and delaying that goal, or protect it? This tracker amount does not prove the money is currently accessible in your bank account.");
+     const goalSummary=goalOptions.map((goal)=>goal.name+" ("+formatMoney(goal.savedMinor)+" marked saved)").join("; ");
+     answer+="\\n\\n"+(language==="hi"
+      ?"आपके सक्रिय लक्ष्य: "+goalSummary+"। क्या किसी एक लक्ष्य में दर्ज बचत को अस्थायी रूप से इस्तेमाल करने का विकल्प देखना चाहेंगे, या सभी लक्ष्यों को सुरक्षित रखना है? बताएं कौन-सा लक्ष्य। यह ट्रैकर की रकम है, बैंक में उपलब्ध बैलेंस की पुष्टि नहीं।"
+      :"Your active savings goals are: "+goalSummary+". Would you like to explore temporarily reallocating from one goal, or protect all of them? Tell me which goal. These tracker amounts do not confirm that the money is available in your bank account.");
     }else{
      pendingUrgentCashNeedRef.current=null;
     }
