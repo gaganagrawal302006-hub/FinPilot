@@ -468,7 +468,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      source="Sign-in required";
     }else{
      const plan=buildTargetedSavingsPlan(
-      targetedSavingsTargetMinor!,transactions,commitments,budgets,activeMonth,getTodayIsoDate(),
+      targetedSavingsTargetMinor!,transactions,commitments,budgets,getTodayIsoDate().slice(0,7),getTodayIsoDate(),
      );
      answer=buildTargetedSavingsPlanReply(plan,language,getTodayIsoDate());
      source="Targeted savings plan";
