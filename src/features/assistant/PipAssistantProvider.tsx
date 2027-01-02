@@ -32,7 +32,7 @@ type BrowserSpeechRecognitionConstructor = {
 type PipSpeechWindow = Window & {SpeechRecognition?:BrowserSpeechRecognitionConstructor;webkitSpeechRecognition?:BrowserSpeechRecognitionConstructor};
 type WorkerResponse =
  | {type:"progress";status:string;progress?:number;file?:string}
- | {type:"ready";dtype:"q4"|"q4f16"} | {type:"answer";text:string} | {type:"interpretation";text:string} | {type:"error";message:string};
+ | {type:"ready";dtype:"q4"|"q4f16";device:"webgpu"|"wasm"} | {type:"answer";text:string} | {type:"interpretation";text:string} | {type:"error";message:string};
 const RECENT_TOPICS_KEY="finpilot_ask_ai_recent_topics_v1";
 function loadRecentPipTopics(): MoneyAgentTool[] {
  try {
@@ -245,7 +245,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   await deleteCachedLocalModel();
   setModelInstalled(false);
   setModelProgress(0);
-  setModelStatus(supportsWebGpu?"available":"unsupported");
+  setModelStatus(supportsLocalModel?"available":"unsupported");
   setModelStatusText("The optional AI model was removed from this browser.");
  };
  const askLocalModel=(prompt:string,mode:"generate"|"interpret"="generate")=>new Promise<string>((resolve,reject)=>{
