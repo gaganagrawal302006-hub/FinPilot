@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, FileUp, PiggyBank, Plus, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, PiggyBank, Sparkles } from "lucide-react";
 import { useFinPilot } from "../../app/providers/FinPilotContext";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -11,7 +11,6 @@ import { formatMoney } from "../../lib/formatters";
 
 export function DashboardPage() {
   const { user, transactions, commitments, goals, budgets, activeMonth, openQuickAdd, preferences } = useFinPilot();
-  const navigate = useNavigate();
   const summary = useMemo(() => calculateMonthlySummary(transactions, budgets, commitments, activeMonth), [transactions, budgets, commitments, activeMonth]);
   const categories = useMemo(() => calculateCategoryBreakdown(transactions, activeMonth).slice(0, 3), [transactions, activeMonth]);
   const recent = useMemo(() => transactions.filter((tx) => tx.date.startsWith(activeMonth)).slice(0, 5), [transactions, activeMonth]);
@@ -25,8 +24,8 @@ export function DashboardPage() {
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-sm font-medium text-[var(--text-muted)]">Good to see you, {preferences.profileName || user?.email?.split("@")[0] || "there"}</p><h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Your money at a glance</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{formatMonthLabel(activeMonth)} · Everything you’ve recorded in one place.</p></div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => openQuickAdd("expense")}><Plus size={16}/> Add expense manually</Button>
-          <Button variant="danger" onClick={() => navigate("/app/documents")}><FileUp size={16}/> Add debit / expense details</Button>
+          <Button variant="primary" onClick={() => openQuickAdd("income")}><ArrowDownLeft size={16}/> Add money received</Button>
+          <Button variant="danger" onClick={() => openQuickAdd("expense")}><ArrowUpRight size={16}/> Add expense</Button>
         </div>
       </section>
 
