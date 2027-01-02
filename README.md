@@ -33,7 +33,7 @@ FinPilot is a personal finance companion for recording everyday spending and inc
 - React 19, TypeScript, Vite, React Router
 - Tailwind CSS 4 and Lucide icons
 - Supabase Auth, PostgreSQL, RLS and private Storage
-- Transformers.js, ONNX Runtime and WebGPU for optional browser-local inference
+- Hosted Qwen inference through an authenticated Supabase Edge Function, with deterministic local finance fallbacks
 - Qwen 3.8 Flash (hosted through Alibaba Cloud Model Studio)
 - Zod validation
 - Vercel for frontend hosting
