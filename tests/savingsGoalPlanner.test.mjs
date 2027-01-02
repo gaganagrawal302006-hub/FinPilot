@@ -114,5 +114,5 @@ test("does not invent loan collections or monthly savings when records are empty
   assert.equal(plan.conservativeMonthlySavingMinor, 0);
   assert.equal(plan.monthsWithoutLoanCollection, null);
   assert.match(buildTargetedSavingsPlanReply(plan, "en"), /No outstanding loans/);
-  assert.match(buildTargetedSavingsPlanReply(plan, "hi"), /कोई बकाया दिए हुए उधार/);
+  assert.match(buildTargetedSavingsPlanReply(plan, "hi"), /किसी बकाया दिए हुए उधार का रिकॉर्ड नहीं मिला/);
 });
