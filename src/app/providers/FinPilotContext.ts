@@ -7,6 +7,7 @@ import type {
   Commitment,
   CommitmentStatus,
   DocumentAttachment,
+  FinancialPlanningProfile,
   ReconciliationItem,
   ReconciliationStatus,
   SavingsGoal,
@@ -28,6 +29,8 @@ export interface FinPilotContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
+  financialProfile: FinancialPlanningProfile;
+  updateFinancialProfile: (profile: FinancialPlanningProfile) => Promise<void>;
   updateProfile: (fullName: string) => Promise<void>;
   uploadAvatar: (file: File) => Promise<string>;
   deleteAccount: () => Promise<void>;
