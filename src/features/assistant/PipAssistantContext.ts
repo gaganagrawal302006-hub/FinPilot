@@ -5,7 +5,7 @@ import type { PipFinancialState } from "./financial-mascot-state";
 import type { PipLanguage } from "./conversation-language";
 import type { PipLearnedAlias } from "./pip-personal-memory";
 export type PipInputMode = "text" | "voice";
-export interface PipMessage { id: string; role: "user" | "assistant"; text: string; source?: string; tool?: string; }
+export interface PipMessage { id: string; role: "user" | "assistant"; text: string; createdAt: number; source?: string; tool?: string; }
 export interface PipSuggestion { tool: MoneyAgentTool; text: string; }
 export interface PipAssistantContextValue {
   messages: PipMessage[]; question: string; setQuestion: (value: string) => void;

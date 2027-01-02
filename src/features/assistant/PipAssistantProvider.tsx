@@ -36,6 +36,38 @@ function requireUrgentAmount(need: PendingUrgentCashNeed): number {
  return need.amountMinor;
 }
 
+type PendingOptionalEntryDetail = {
+ id: string;
+ description: string;
+ amountMinor: number;
+ createdAt: number;
+ note?: string;
+ merchant?: string;
+};
+type OptionalEntryDetailUpdate = { patch: Partial<Transaction>; label: string };
+
+function parseOptionalEntryDetail(input: string): OptionalEntryDetailUpdate | null {
+ const value=input.trim().replace(/[.!?]+$/,"").trim();
+ const payment=value.match(/^(?:(?:paid|payment was|used|via|with|in)\s+)?(cash|upi|gpay|google pay|phonepe|paytm|card|debit card|credit card|bank transfer|neft|imps|rtgs)(?:\s+(?:payment|mode))?$/i);
+ if(payment){
+  const method=payment[1]!.toLowerCase();
+  const paymentMethod=/(?:upi|gpay|google pay|phonepe|paytm)/i.test(method)?"upi"
+   :/^cash$/i.test(method)?"cash"
+   :/card/i.test(method)?"card"
+   :/bank transfer|neft|imps|rtgs/i.test(method)?"bank_transfer":"other";
+  const label=paymentMethod==="bank_transfer"?"bank transfer":paymentMethod.toUpperCase()==="UPI"?"UPI":paymentMethod[0]!.toUpperCase()+paymentMethod.slice(1);
+  return {patch:{paymentMethod},label:"payment method: "+label};
+ }
+ const merchant=value.match(/^(?:at|from|merchant(?: is)?|store(?: is)?)\s+([\p{L}\p{N}][\p{L}\p{N}&'’ .-]{1,78})$/iu);
+ if(merchant?.[1]){
+  const name=merchant[1].trim().replace(/[,.!?]+$/,"");
+  if(name.length>=2)return {patch:{merchant:name},label:"merchant: "+name};
+ }
+ const note=value.match(/^(?:note|purpose|detail|details)\s*[:=-]\s*(.{2,160})$/i);
+ if(note?.[1])return {patch:{note:note[1].trim()},label:"additional note"};
+ return null;
+}
+
 const RECENT_TOPICS_KEY="finpilot_ask_ai_recent_topics_v1";
 function loadRecentPipTopics(): MoneyAgentTool[] {
  try {
@@ -64,7 +96,7 @@ const FOLLOW_UPS:Partial<Record<MoneyAgentTool,MoneyAgentTool[]>>={
  spending_forecast:["bill_tracker","budget_monitor","savings_planner"]
 };
 const PROMPT_BY_TOOL=new Map(SUGGESTIONS.map(item=>[item.tool,item.text]));
-const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Piggy! Ask in English, हिन्दी or Hinglish. You can say “Maine chai par 50 rs kharch kiye”, “46 rs gajar li”, or simply “20 rs diye” — I’ll ask what’s missing before saving. Typed messages get text replies; voice messages get spoken replies."};
+const WELCOME:PipMessage={id:"welcome",role:"assistant",text:"Hi, I'm Piggy! Ask in English, हिन्दी or Hinglish. You can say “Maine chai par 50 rs kharch kiye”, “46 rs gajar li”, or simply “20 rs diye” — I’ll ask what’s missing before saving. Typed messages get text replies; voice messages get spoken replies.",createdAt:Date.now()};
 const HINDI_PURPOSE_LABELS:Record<string,string>={
  "tea":"चाय","coffee":"कॉफी","carrots":"गाजर","vegetables":"सब्ज़ी","fruit":"फल","car purchase":"कार की खरीद",
  "milk":"दूध","auto":"ऑटो","groceries":"किराना","samosa":"समोसा","snacks":"नाश्ता"
@@ -122,6 +154,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const [motionKey,setMotionKey]=useState(0);
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
+ const pendingOptionalEntryDetailRef=useRef<PendingOptionalEntryDetail|null>(null);
   const pendingSavedVehicleRef=useRef<{id:string;description:string;note?:string}|null>(null);
  const pendingFinanceActionRef=useRef<PipFinanceActionDraft|null>(null);
  const pendingTransactionQueueRef=useRef<ConversationalTransactionDraft[]>([]);
@@ -178,6 +211,21 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   return ()=>{document.removeEventListener("visibilitychange",onVisibilityChange);stopRecorder();if("speechSynthesis" in window)window.speechSynthesis.cancel();speechResolveRef.current?.();if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);};
  },[]);
 
+ useEffect(()=>{
+  const expireOldMessages=()=>{
+   const cutoff=Date.now()-5*60*1000;
+   setMessages(current=>{
+    const next=current.filter(message=>message.id==="welcome"||message.createdAt>cutoff);
+    return next.length===current.length?current:next;
+   });
+   if(pendingOptionalEntryDetailRef.current&&pendingOptionalEntryDetailRef.current.createdAt<=cutoff){
+    pendingOptionalEntryDetailRef.current=null;
+   }
+  };
+  const timer=window.setInterval(expireOldMessages,10_000);
+  return ()=>window.clearInterval(timer);
+ },[]);
+
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
  const ask=async(value:string,inputMode:PipInputMode="text")=>{
   const prompt=value.trim();if(!prompt||!snapshot||loading)return;
@@ -185,12 +233,21 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   const version=++requestVersionRef.current;
   let language=detectPipLanguage(prompt);
   if(inputMode==="voice"&&language==="en"&&voiceLanguage==="hi")language="hi";
-  const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
+  const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt,createdAt:Date.now()};
   setMessages(previous=>[...previous,userMessage].slice(-7));
   setQuestion("");setVoiceError("");setLoading(true);
   let answer = "I could not complete that request. Please try again.";
   let source="Verified local calculation";
   let tool=selectMoneyAgentTool(prompt);
+  const pendingOptionalCandidate=pendingOptionalEntryDetailRef.current;
+  const pendingOptionalDetail=pendingOptionalCandidate&&Date.now()-pendingOptionalCandidate.createdAt<5*60*1000?pendingOptionalCandidate:null;
+  if(!pendingOptionalDetail)pendingOptionalEntryDetailRef.current=null;
+  const isOptionalDetailDecline=Boolean(pendingOptionalDetail&&/^(?:no|nope|nah|nothing|no thanks|not now|skip|n|नहीं|ना)$/i.test(prompt));
+  const isOptionalDetailAffirmation=Boolean(pendingOptionalDetail&&/^(?:yes|yeah|yep|sure|okay|ok|हाँ|हां)$/i.test(prompt));
+  const optionalDetailUpdate=pendingOptionalDetail&&!isOptionalDetailDecline&&!isOptionalDetailAffirmation?parseOptionalEntryDetail(prompt):null;
+  if(pendingOptionalDetail&&!isOptionalDetailDecline&&!isOptionalDetailAffirmation&&!optionalDetailUpdate){
+   pendingOptionalEntryDetailRef.current=null;
+  }
   try{
    const savedVehicleContext=pendingSavedVehicleRef.current;
    const merchantFollowUp=savedVehicleContext?parsePipMerchantFollowUp(prompt):null;
@@ -302,7 +359,32 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     triggerMascotAction("reviewing");
    };
 
-   if(isLoanRepayment && loanRepaymentIntent){
+   if(isOptionalDetailDecline&&pendingOptionalDetail){
+    pendingOptionalEntryDetailRef.current=null;
+    answer=language==="hi"
+     ?"ठीक है, आपकी "+getPipPurposeLabel(pendingOptionalDetail.description,language)+" वाली एंट्री सेव है।"
+     :"Okay, your "+pendingOptionalDetail.description+" entry is saved.";
+    source="Transaction detail declined";
+   }else if(isOptionalDetailAffirmation&&pendingOptionalDetail){
+    answer=language==="hi"?"ज़रूर। कौन-सी जानकारी जोड़नी है?":"Sure. What detail would you like me to add?";
+    source="Transaction details";
+   }else if(pendingOptionalDetail&&optionalDetailUpdate){
+    try{
+     const patch={...optionalDetailUpdate.patch};
+     if(typeof patch.note==="string"){
+      patch.note=[pendingOptionalDetail.note,patch.note].filter(Boolean).join("\\n");
+     }
+     await updateTransaction(pendingOptionalDetail.id,patch);
+     pendingOptionalEntryDetailRef.current=null;
+     answer=language==="hi"
+      ?"आपकी "+getPipPurposeLabel(pendingOptionalDetail.description,language)+" वाली एंट्री अपडेट हो गई है। "+(optionalDetailUpdate.label==="additional note"?"नोट जोड़ दिया है।":optionalDetailUpdate.label+" जोड़ दिया है।")
+      :"Updated your "+pendingOptionalDetail.description+" entry. Added "+optionalDetailUpdate.label+".";
+     source="Transaction detail updated";
+    }catch{
+     answer=language==="hi"?"एंट्री पहले की तरह सेव है, लेकिन नई जानकारी अपडेट नहीं हो पाई। कृपया दोबारा कोशिश करें।":"Your entry is still saved as before, but I couldn't update the new detail. Please try again.";
+     source="Transaction detail update failed";
+    }
+   }else if(isLoanRepayment && loanRepaymentIntent){
     if(!user||!isPersonal){
      answer="Sign in to match this repayment to your private loan records.";source="Sign-in required";
     }else if(matchedRepaymentLoans.length===0){
@@ -793,6 +875,14 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      const isPersonTransfer=/person-to-person payment/i.test(parsed.transaction.note ?? "");
      try{
       const savedTransaction=await addTransaction(parsed.transaction);
+      pendingOptionalEntryDetailRef.current=/person-to-person payment/i.test(parsed.transaction.note ?? "")?null:{
+       id:savedTransaction.id,
+       description:savedTransaction.description,
+       amountMinor:savedTransaction.amountMinor,
+       createdAt:Date.now(),
+       ...(savedTransaction.note?{note:savedTransaction.note}:{}),
+       ...(savedTransaction.merchant?{merchant:savedTransaction.merchant}:{})
+      };
       if(/person-to-person payment/i.test(parsed.transaction.note ?? ""))pendingShortfallRef.current=savedTransaction;
       const isVehiclePurchase=parsed.transaction.type==="expense"&&/\b(?:car|vehicle|automobile)\b/i.test(prompt+" "+parsed.transaction.description);
       pendingSavedVehicleRef.current=isVehiclePurchase?{id:savedTransaction.id,description:savedTransaction.description,...(savedTransaction.note?{note:savedTransaction.note}:{})}:null;
@@ -818,6 +908,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       const nextDraft=pendingTransactionQueueRef.current.shift()??null;
       pendingTransactionRef.current=nextDraft;
       if(nextDraft){
+       pendingOptionalEntryDetailRef.current=null;
        answer+="\n\n"+getConversationalTransactionFollowUp(nextDraft,language);
        source="Transaction details";
       }else{
@@ -869,7 +960,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":moneyAgentToolLabel(tool)};
+   const assistantMessage:PipMessage={id:crypto.randomUUID(),role:"assistant",text:answer,createdAt:Date.now(),source,tool:source.startsWith("Urgent cash")?"Piggy · Urgent cash planner":source==="Purchase details"||source==="Purchase planning"||source==="Purchase affordability plan"?"Piggy · Purchase planner":source==="Transaction details"||source==="Transaction entry"||source==="Transaction detail updated"||source==="Saved to your private account"||source==="Save failed"?"Piggy · Transaction assistant":source==="Finance action saved"||source==="Finance action details"||source==="Finance action failed"||source==="Finance action cancelled"?"Piggy · Finance assistant":source==="Sign-in required"?"Piggy · Account required":moneyAgentToolLabel(tool)};
    setMessages(previous=>[...previous,assistantMessage].slice(-7));
    const finalMascotAction=source.startsWith("Urgent cash") ? "reviewing" : source==="Purchase affordability plan"||source==="Purchase details" ? "reviewing" : source==="Saved to your private account" ? "counting" : source==="Finance action saved"
     ? "celebrating"

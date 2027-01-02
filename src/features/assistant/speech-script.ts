@@ -102,6 +102,17 @@ export function formatPipDatesForSpeech(input: string, language: "en" | "hi"): s
     return dateLabel(day, month, year);
   });
 
+  text = text.replace(/\b(20\d{2})-(0[1-9]|1[0-2])\b/g, (_whole, yearText: string, monthText: string) => {
+    const month = Number(monthText), year = Number(yearText);
+    return dateLabel(1, month, year);
+  });
+
+  text = text.replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/gi, (_whole, monthName: string, yearText: string, offset: number, fullText: string) => {
+    if (/\d\s$/.test(fullText.slice(0, offset))) return _whole;
+    const month = new Date(Date.parse(monthName + " 1, 2000")).getMonth() + 1;
+    return dateLabel(1, month, Number(yearText));
+  });
+
   return text.replace(/\b(0?[1-9]|1[0-2])[-/](20\d{2})\b/g, (whole, monthText: string, yearText: string) => {
     const month = Number(monthText), year = Number(yearText);
     return language === "hi"

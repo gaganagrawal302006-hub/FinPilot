@@ -17,6 +17,8 @@ test("speaks numeric dates naturally instead of reading the digits",()=>{
  assert.equal(formatPipDatesForSpeech("Payment date 2027-01-01","hi"),"Payment date एक जनवरी दो हज़ार सत्ताईस को");
  assert.equal(formatPipDatesForSpeech("Month 1-2027","hi"),"Month जनवरी दो हज़ार सत्ताईस");
  assert.equal(formatPipDatesForSpeech("Payment date 2027-01-01","en"),"Payment date 1 January 2027");
+ assert.equal(formatPipDatesForSpeech("For 2027-01","en"),"For 1 January 2027");
+ assert.equal(formatPipDatesForSpeech("For January 2027","en"),"For 1 January 2027");
 });
 
 
