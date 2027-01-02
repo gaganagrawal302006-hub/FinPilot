@@ -44,7 +44,7 @@ export interface UrgentCashPlan {
   notes: string[];
 }
 
-const URGENT_NEED = /\b(?:need|require|arrange|manage|raise|short of|urgently|urgent|emergency|asap|right now|immediately|cash needed|money needed|need money|need cash)\b|(?:पैसे चाहिए|पैसा चाहिए|रुपये चाहिए|रुपए चाहिए|जरूरत है|ज़रूरत है|तुरंत|जल्दी|इमरजेंसी|कमी पड़ रही)/i;
+const URGENT_NEED = /\b(?:need|require|arrange|manage|raise|short of|urgently|urgent|emergency|asap|right now|immediately|cash needed|money needed|need money|need cash|chahiye|zaroorat|jarurat|bahut zaroori)\b|(?:पैसे चाहिए|पैसा चाहिए|रुपये चाहिए|रुपए चाहिए|जरूरत है|ज़रूरत है|तुरंत|जल्दी|इमरजेंसी|कमी पड़ रही)/i;
 const SAVE_GOAL_REQUEST = /\b(?:save up|saving goal|savings goal|need to save|want to save|save for)\b|(?:बचत लक्ष्य|के लिए बचाना)/i;
 
 function amountFromNeedText(text: string): number | null {
@@ -89,8 +89,8 @@ export function detectUrgentCashNeed(text: string): UrgentCashNeedIntent | null 
 /** Classifies what a user means without assuming the direction of an ambiguous loan. */
 export function classifyPersonTransferPurpose(text: string): PersonTransferPurpose {
   const value = text.toLowerCase();
-  const loanGiven = /\b(?:i lent|lent to|loaned to|i gave .* as a loan|gave .* udhaar|maine udhaar? diya|udhaar? diya|वापस मिलने हैं|उसने मुझसे उधार लिया)\b|(?:उधार दिया|उधार दे दिया)/i.test(value);
-  const loanReceived = /\b(?:i borrowed|borrowed from|took a loan|loan from|udhaar? liya|udhaar? lii|udhaar? le liya)\b|(?:उधार लिया|उधार ली)/i.test(value);
+  const loanGiven = /\b(?:i lent|lent to|loaned to|i gave .* as a loan|gave .* udhaar|maine udhaar? (?:diya|di|diya tha)|udhaar? (?:diya|di|de diya)|वापस मिलने हैं|उसने मुझसे उधार लिया)\b|(?:उधार दिया|उधार दे दिया)/i.test(value);
+  const loanReceived = /\b(?:i borrowed|borrowed from|took a loan|loan from|udhaar? (?:liya|lia|liye|lii|li|le liya)|maine udhaar? (?:liya|lia|liye|lii|li))\b|(?:उधार लिया|उधार ली)/i.test(value);
   const purchase = /\b(?:bought|buy|purchase|purchased|kharida|kharidi|khareeda|khareedi|kuch kharid|payment|paid for)\b|(?:खरीदा|खरीदी|खरीदारी|पेमेंट|भुगतान)/i.test(value);
   const gift = /\b(?:gift|gave as a gift|present)\b|(?:गिफ्ट|उपहार)/i.test(value);
   const ownTransfer = /\b(?:own account|between my accounts|self transfer|own transfer)\b|(?:अपने खाते|खुद के अकाउंट|अपने अकाउंट)/i.test(value);
