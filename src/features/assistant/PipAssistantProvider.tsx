@@ -8,7 +8,8 @@ import { parseRecentPipTopics } from "./recent-topics";
 import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
-import { parseConversationalTransaction, type ConversationalTransactionDraft } from "./conversational-transactions";
+import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, type ConversationalTransactionDraft } from "./conversational-transactions";
+import { deleteCachedLocalModel, hasCachedLocalModel } from "./local-model-cache";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 import { getPipSpeechDelivery } from "./speech-emotion";
@@ -97,10 +98,14 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const [modelProgress,setModelProgress]=useState(0);
  const [modelStatusText,setModelStatusText]=useState(supportsWebGpu?"Optional: download the free model once for more natural answers. It runs on this device.":"WebGPU is not available here. Verified finance calculations still work privately in this browser.");
  const [modelError,setModelError]=useState("");
+ const [modelInstalled,setModelInstalled]=useState(false);
  const workerRef=useRef<Worker|null>(null);
  const pendingAnswerRef=useRef<{resolve:(value:string)=>void;reject:(reason:Error)=>void}|null>(null);
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
+ const pendingTransactionQueueRef=useRef<ConversationalTransactionDraft[]>([]);
+ const pendingBatchActiveRef=useRef(false);
+ const pendingBatchSavedCountRef=useRef(0);
  const pendingShortfallRef=useRef<import("../../types/finance").Transaction|null>(null);
  const pendingPurchaseRef=useRef<{item:string;amountMinor:number|null;awaiting:"price"|"balance"}|null>(null);
  const recognitionRef=useRef<BrowserSpeechRecognition|null>(null);
@@ -127,6 +132,12 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[]);
 
  useEffect(()=>{
+  let active=true;
+  void hasCachedLocalModel().then((installed)=>{if(active)setModelInstalled(installed);});
+  return ()=>{active=false;};
+ },[]);
+
+ useEffect(()=>{
   const voiceWindow=window as PipSpeechWindow;
   const Recognition=voiceWindow.SpeechRecognition??voiceWindow.webkitSpeechRecognition;
   if(!Recognition||typeof Recognition.available!=="function"){
@@ -147,12 +158,34 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   worker.onmessage=(event:MessageEvent<WorkerResponse>)=>{
    const message=event.data;
    if(message.type==="progress"){setModelStatusText(message.status);if(typeof message.progress==="number")setModelProgress(Math.max(0,Math.min(100,message.progress)));}
-   else if(message.type==="ready"){setModelStatus("ready");setModelProgress(100);setModelStatusText("Ready. Your questions and finance summary stay on this device.");}
+   else if(message.type==="ready"){setModelStatus("ready");setModelInstalled(true);setModelProgress(100);setModelStatusText("Ready. Your questions and finance summary stay on this device.");}
    else if(message.type==="answer"||message.type==="interpretation"){pendingAnswerRef.current?.resolve(message.text);pendingAnswerRef.current=null;}
    else{setModelError(message.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(new Error(message.message));pendingAnswerRef.current=null;}
   };
   worker.onerror=event=>{const error=new Error(event.message||"The on-device model failed to load.");setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(error);pendingAnswerRef.current=null;};
   worker.postMessage({type:"initialize"});
+ };
+ const cancelLocalModel=()=>{
+  if(modelStatus!=="loading")return;
+  workerRef.current?.terminate();workerRef.current=null;
+  pendingAnswerRef.current?.reject(new Error("The model download was cancelled."));
+  pendingAnswerRef.current=null;
+  setModelProgress(0);
+  setModelStatusText("Cancelling download and clearing incomplete model files…");
+  void (modelInstalled ? Promise.resolve() : deleteCachedLocalModel()).catch(()=>{}).finally(()=>{
+   setModelStatus(supportsWebGpu?"available":"unsupported");
+   setModelStatusText("Download cancelled. You can download the model again at any time.");
+  });
+ };
+ const deleteLocalModel=async()=>{
+  workerRef.current?.terminate();workerRef.current=null;
+  pendingAnswerRef.current?.reject(new Error("The downloaded model was deleted."));
+  pendingAnswerRef.current=null;
+  await deleteCachedLocalModel();
+  setModelInstalled(false);
+  setModelProgress(0);
+  setModelStatus(supportsWebGpu?"available":"unsupported");
+  setModelStatusText("The optional AI model was removed from this browser.");
  };
  const askLocalModel=(prompt:string,mode:"generate"|"interpret"="generate")=>new Promise<string>((resolve,reject)=>{
   if(!workerRef.current){reject(new Error("The on-device model is not ready."));return;}
@@ -162,6 +195,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const ask=async(value:string,inputMode:PipInputMode="text")=>{
   const prompt=value.trim();if(!prompt||!snapshot||loading)return;
   setQuestionInputMode(inputMode);
+  if(modelInstalled && modelStatus==="available")startLocalModel();
   const version=++requestVersionRef.current;
   const language=detectPipLanguage(prompt);
   const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
@@ -192,7 +226,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     }
    }
    if(version!==requestVersionRef.current)return;
-   const parsed=isShortfall || isPurchaseFlow ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const batch=!isShortfall && !isPurchaseFlow && !pendingTransactionRef.current
+    ? parseConversationalTransactionBatch(prompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
+    : null;
+   const parsed=isShortfall || isPurchaseFlow || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|udhaar|udhar|purchase|bought|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\b|(?:उधार|उधार दिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
    const purposeLabel=/\b(?:loan|lent|udhaar|udhar)\b|उधार/i.test(prompt)?"loan given"
     :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
@@ -234,6 +271,50 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       pendingPurchaseRef.current=plan.status==="needs_balance" || plan.status==="stale_balance" ? {item,amountMinor:price,awaiting:"balance"} : null;
      }
     }
+   }else if(batch){
+    pendingTransactionRef.current=null;
+    pendingTransactionQueueRef.current=[...batch.pendingDrafts];
+    if(!user||!isPersonal){
+     pendingTransactionQueueRef.current=[];
+     pendingBatchActiveRef.current=false;
+     pendingBatchSavedCountRef.current=0;
+     answer=language==="hi"
+      ?"मैंने कई अलग-अलग एंट्री पहचानी हैं। उन्हें सेव करने के लिए पहले साइन इन करें।"
+      :"I recognised multiple separate entries. Please sign in before I save them.";
+     source="Sign-in required";
+    }else{
+     triggerMascotAction("counting");
+     const savedDescriptions:string[]=[];
+     const failedDescriptions:string[]=[];
+     for(const transaction of batch.transactions){
+      try{
+       await addTransaction(transaction);
+       savedDescriptions.push(transaction.description);
+       setActiveMonth(transaction.date.slice(0,7));
+       rememberPipAlias(user.id,transaction.description,transaction.description,transaction.category);
+      }catch{
+       failedDescriptions.push(transaction.description+" ("+formatMoney(transaction.amountMinor)+")");
+      }
+     }
+     if(savedDescriptions.length)setMemoryRevision((revision)=>revision+1);
+     const nextDraft=pendingTransactionQueueRef.current.shift()??null;
+     pendingTransactionRef.current=nextDraft;
+     pendingBatchActiveRef.current=Boolean(nextDraft);
+     pendingBatchSavedCountRef.current=nextDraft?savedDescriptions.length:0;
+     const savedSummary=savedDescriptions.length
+      ? language==="hi"
+       ?savedDescriptions.length+" अलग-अलग एंट्री अलग-अलग सेव हो गई हैं: "+savedDescriptions.join(", ")+"."
+       :"Saved "+savedDescriptions.length+" separate entries: "+savedDescriptions.join(", ")+"."
+      :"";
+     const failedSummary=failedDescriptions.length
+      ? language==="hi"
+       ?"इन एंट्री को सेव नहीं किया जा सका: "+failedDescriptions.join(", ")+"."
+       :"I couldn't save these entries: "+failedDescriptions.join(", ")+"."
+      :"";
+     const followUp=nextDraft?getConversationalTransactionFollowUp(nextDraft,language):"";
+     answer=[savedSummary,failedSummary,followUp].filter(Boolean).join("\n\n");
+     source=nextDraft?"Transaction details":failedDescriptions.length&&!savedDescriptions.length?"Save failed":"Saved to your private account";
+    }
    }else if(pendingShortfallRef.current && purposeConfirmation && purposeLabel){
     const matched=pendingShortfallRef.current;
     const recipient=matched.description || matched.merchant || "the recipient";
@@ -248,8 +329,14 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     answer=language==="hi"?"कृपया बताएं: उधार, खरीदारी/पेमेंट, गिफ्ट या अपने खाते में ट्रांसफर?":"Please specify whether it was a loan, purchase/payment, gift, or transfer between your own accounts.";
     source="Transaction details";
    }else if(parsed.kind==="cancelled"){
+    const previouslySaved=pendingBatchSavedCountRef.current;
     pendingTransactionRef.current=null;
-    answer=language==="hi"?"ठीक है, यह एंट्री रद्द कर दी गई है। कुछ भी सेव नहीं हुआ।":"Okay, I cancelled that entry. Nothing was saved.";
+    pendingTransactionQueueRef.current=[];
+    pendingBatchActiveRef.current=false;
+    pendingBatchSavedCountRef.current=0;
+    answer=previouslySaved>0
+     ?language==="hi"?"ठीक है, बाकी एंट्री रद्द कर दी गईं। पहले से सेव "+previouslySaved+" एंट्री आपके रिकॉर्ड में रहेंगी।":"Okay, I cancelled the remaining entries. The "+previouslySaved+" entries already saved will stay in your records."
+     :language==="hi"?"ठीक है, यह एंट्री रद्द कर दी गई है। कुछ भी सेव नहीं हुआ।":"Okay, I cancelled that entry. Nothing was saved.";
     source="Transaction entry";
    }else if(parsed.kind==="needs-clarification"){
     answer=parsed.question;
@@ -300,6 +387,29 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       const detail=cause instanceof Error?cause.message:"The database did not confirm the save.";
       answer=language==="hi"?"एंट्री सेव नहीं हो पाई, इसलिए इसे रिकॉर्ड नहीं किया गया। कृपया दोबारा कोशिश करें। विवरण: "+detail:"The entry could not be saved, so it has not been recorded. Please try again. Details: "+detail;
       source="Save failed";
+     }
+     if(source==="Saved to your private account"){
+      if(pendingBatchActiveRef.current)pendingBatchSavedCountRef.current+=1;
+      const nextDraft=pendingTransactionQueueRef.current.shift()??null;
+      pendingTransactionRef.current=nextDraft;
+      if(nextDraft){
+       answer+="\n\n"+getConversationalTransactionFollowUp(nextDraft,language);
+       source="Transaction details";
+      }else{
+       pendingBatchActiveRef.current=false;
+       pendingBatchSavedCountRef.current=0;
+      }
+     }else if(source==="Save failed"){
+      pendingTransactionRef.current={
+       type:parsed.transaction.type,
+       amountMinor:parsed.transaction.amountMinor,
+       description:parsed.transaction.description,
+       category:parsed.transaction.category,
+       date:parsed.transaction.date,
+       paymentMethod:parsed.transaction.paymentMethod,
+       ...(parsed.transaction.merchant?{merchant:parsed.transaction.merchant}:{}),
+       ...(parsed.transaction.note?{note:parsed.transaction.note}:{})
+      };
      }
     }
    }else if(isShortfall){
@@ -425,5 +535,5 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
 
  const personalLink=isPersonal?"/app/insights":"/login";
  const modeLabel=!authReady?"Getting Pip ready…":user&&!dataReady?"Loading your records…":isPersonal?"Your records":"Sample data";
- return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,startLocalModel,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
+ return <PipAssistantContext.Provider value={{messages,question,setQuestion,questionInputMode,setQuestionInputMode,ask,suggestions,loading,snapshotReady:Boolean(snapshot),isPersonal,modeLabel,personalLink,modelStatus,modelProgress,modelStatusText,modelError,modelInstalled,startLocalModel,cancelLocalModel,deleteLocalModel,mascotAction,motionKey,financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking}}>{children}</PipAssistantContext.Provider>;
 }

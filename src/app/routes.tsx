@@ -12,11 +12,9 @@ import { DocumentsPage } from "../features/documents/DocumentsPage";
 import { GoalsPage } from "../features/goals/GoalsPage";
 import { InsightsPage } from "../features/insights/InsightsPage";
 import { LandingPage } from "../features/landing/LandingPage";
-import { CinematicWelcome } from "../features/landing/CinematicWelcome";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
-import { ReconciliationPage } from "../features/reconciliation/ReconciliationPage";
 import { HelpPage } from "../features/help/HelpPage";
 import { PipAssistantProvider } from "../features/assistant/PipAssistantProvider";
 import { PipCompanion } from "../features/assistant/PipCompanion";
@@ -32,14 +30,12 @@ function Protected({ children }: { children: ReactNode }) {
 
 export function AppRoutes() {
   const location = useLocation();
-  const showWelcome = location.pathname === "/" || location.pathname === "/preview";
   const { user, preferences } = useFinPilot();
   const showPipCompanion = shouldShowPipCompanion(location.pathname, Boolean(user), preferences.showPipOnAppPages);
 
   return (
     <PipAssistantProvider key={user?.id ?? "guest"}>
       <>
-      {showWelcome ? <CinematicWelcome /> : null}
       <Routes>
       <Route path="/" element={<LandingPage/>}/>
       <Route path="/preview" element={<PreviewPage/>}/>
@@ -59,7 +55,6 @@ export function AppRoutes() {
       <Route path="/app/budgets" element={<Protected><BudgetsPage/></Protected>}/>
       <Route path="/app/documents" element={<Protected><DocumentsPage/></Protected>}/>
       <Route path="/app/reports" element={<Protected><ReportsPage/></Protected>}/>
-      <Route path="/app/reconciliation" element={<Protected><ReconciliationPage/></Protected>}/>
       <Route path="/app/help" element={<Protected><HelpPage/></Protected>}/>
       <Route path="*" element={<NotFoundScreen/>}/>
       </Routes>

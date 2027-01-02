@@ -14,7 +14,8 @@ export interface PipAssistantContextValue {
   ask: (value: string, inputMode?: PipInputMode) => Promise<void>; suggestions: PipSuggestion[]; loading: boolean;
   snapshotReady: boolean; isPersonal: boolean; modeLabel: string; personalLink: string;
   modelStatus: PipModelStatus; modelProgress: number; modelStatusText: string; modelError: string;
-  startLocalModel: () => void; mascotAction: MascotAction; motionKey: number;
+  modelInstalled: boolean; startLocalModel: () => void; cancelLocalModel: () => void; deleteLocalModel: () => Promise<void>;
+  mascotAction: MascotAction; motionKey: number;
   financialState: PipFinancialState;
   voiceLanguage: PipLanguage; setVoiceLanguage: (value:PipLanguage)=>void;
   learnedAliases: PipLearnedAlias[]; clearLearnedAliases: () => void;

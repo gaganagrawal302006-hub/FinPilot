@@ -814,7 +814,7 @@
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -.04em;
-  opacity: .16;
+  opacity: .23;
   transform-style: preserve-3d;
   animation: fp-landing-note-drift 18s ease-in-out infinite;
 }
@@ -871,7 +871,7 @@
   position: absolute;
   width: 106px;
   height: 91px;
-  opacity: .72;
+  opacity: .86;
   filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .13));
   transform: rotate(-7deg);
 }
@@ -936,7 +936,7 @@
   50% { transform: translate3d(8px, -15px, 10px) rotateX(2deg); }
 }
 @media (max-width: 640px) {
-  .fp-landing-money-note { opacity: .09; }
+  .fp-landing-money-note { opacity: .14; }
   .fp-landing-money-note--one { top: 620px; right: -28px; }
   .fp-landing-money-note--two,
   .fp-landing-money-note--three,
@@ -1009,8 +1009,8 @@
   .fp-intro-note-100,
   .fp-intro-note-200 { animation: fp-intro-fast-note 420ms ease-out both; }
   .fp-intro-core { box-shadow: 0 0 28px rgba(83, 205, 145, .12); }
-  .fp-landing-money-note { animation: none; opacity: .09; }
-  .fp-landing-coin-pile { opacity: .52; }
+  .fp-landing-money-note { animation: none; opacity: .14; }
+  .fp-landing-coin-pile { opacity: .72; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fp-cinematic-intro,

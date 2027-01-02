@@ -206,7 +206,8 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const customPhrase = [trailingPurpose, afterPreposition]
     .map((value) => value ? cleanDescription(value) : "")
     .find((value) => value.split(/\s+/).filter(Boolean).length > 1 && !/[\d₹]/.test(value) && !/\b(?:rs\.?|inr|rupees?|rup(?:ay|aye))\b/i.test(value));
-  const purpose = learned?.description ?? personTransfer ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
+  const incomeSource = type === "income" ? text.match(/\bfrom\s+([\p{L}][\p{L} .'-]{1,35})$/iu)?.[1] : undefined;
+  const purpose = learned?.description ?? personTransfer ?? incomeSource ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
   const description = cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),
@@ -348,4 +349,95 @@ export function parseConversationalTransaction(
     };
   }
   return needsDetails(draft, language);
+}
+
+
+export interface ConversationalTransactionBatch {
+  transactions: Array<Extract<ConversationalTransactionResult, { kind: "ready" }>["transaction"]>;
+  pendingDrafts: ConversationalTransactionDraft[];
+}
+
+function startsTransactionClause(value: string): boolean {
+  const text = value.trim();
+  return /^(?:(?:(?:i|we|maine|humne)\s+)?(?:spent|spend|paid|pay|bought|purchased|debited|sent|transferred|gave|given|lent|loaned|kharch(?:a)?|kharch kiya|kharch kiye|diye|de diya|received|receive|got|earned|salary|stipend|allowance|credited|refund|gift|kamaya|kamaye|mila|mili|aaye|aayi|खर्च|खर्चा|खर्च किए|खर्च किये|दिए|दिया|भेजे|भेजा|मिला|मिली|आया|आई)\b|(?:₹|rs\.?|inr)\s*[\d,]+|[\d,]+(?:\.\d{1,2})?\s*(?:(?:k|thousand|lakh|lac|lakhs|lacs|rs\.?|inr|rupees?|rupaye|रुपये|रुपए)\s*)?(?:on|for|at|from|to|par|pe|pr|ko|mein|me)\b)/iu.test(text)
+    || /^[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rupaye|रुपये|रुपए)\b/iu.test(text)
+    || /^[\p{L}\p{M}][\p{L}\p{M}\s'-]{0,28}\s+(?:₹\s*[\d,]+|[\d,]+(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|rupaye|रुपये|रुपए)\b).*(?:spent|paid|kharch|diye|diya|खर्च|दिए|दिया)/iu.test(text);
+}
+
+function hasDatePhrase(value: string): boolean {
+  return /\b(?:today|yesterday|day before yesterday|aaj|kal|parso|parson|20\d{2}-\d{2}-\d{2})\b|आज|कल|परसों/i.test(value);
+}
+
+/**
+ * Splits a clearly itemised message into separate entries. Each clause is still passed
+ * through the single-entry parser, so uncertain or incomplete details are not guessed.
+ * Returns null when the message is not confidently a multi-entry transaction report.
+ */
+export function parseConversationalTransactionBatch(
+  input: string,
+  today: string,
+  intentHint?: PipConversationIntent,
+  learnedAliases: readonly PipLearnedAlias[] = [],
+): ConversationalTransactionBatch | null {
+  const text = normaliseText(input);
+  if (!text || QUESTION_OR_INTENTION.test(text) || /[?؟]\s*$/.test(text)) return null;
+
+  const separator = /,\s*(?:and\s+)?|;\s*|\s+(?:and|plus|aur|और|तथा)\s+/giu;
+  const clauses: string[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(separator)) {
+    const index = match.index ?? 0;
+    const nextStart = index + match[0].length;
+    if (!startsTransactionClause(text.slice(nextStart))) continue;
+    clauses.push(text.slice(cursor, index).trim());
+    cursor = nextStart;
+  }
+  clauses.push(text.slice(cursor).trim());
+  const usableClauses = clauses.filter(Boolean);
+  if (usableClauses.length < 2) return null;
+
+  const firstExpense = EXPENSE_INTENT.test(usableClauses[0] ?? "");
+  const firstIncome = INCOME_INTENT.test(usableClauses[0] ?? "");
+  let inheritedType: TransactionType | undefined = firstExpense !== firstIncome
+    ? firstIncome ? "income" : "expense"
+    : intentHint === "record_income" ? "income"
+    : intentHint === "record_expense" ? "expense"
+    : undefined;
+  if (!inheritedType) return null;
+
+  const sharedDate = text.match(/\b(?:day before yesterday|yesterday|today|parso|parson|aaj|kal|20\d{2}-\d{2}-\d{2})\b|आज|कल|परसों/i)?.[0];
+  const sharedPaymentMethod = extractPaymentMethod(text);
+  const hasSharedPaymentMethod = sharedPaymentMethod !== "other";
+  const transactions: ConversationalTransactionBatch["transactions"] = [];
+  const pendingDrafts: ConversationalTransactionDraft[] = [];
+
+  for (const clause of usableClauses) {
+    const clauseExpense = EXPENSE_INTENT.test(clause);
+    const clauseIncome = INCOME_INTENT.test(clause);
+    if (clauseExpense !== clauseIncome) inheritedType = clauseIncome ? "income" : "expense";
+
+    const hasExplicitType = clauseExpense !== clauseIncome;
+    const prefix = hasExplicitType ? "" : inheritedType === "income" ? "I received " : "I spent ";
+    const datePrefix = sharedDate && !hasDatePhrase(clause) ? sharedDate + " " : "";
+    const paymentSuffix = hasSharedPaymentMethod && extractPaymentMethod(clause) === "other"
+      ? " via " + (sharedPaymentMethod === "bank_transfer" ? "bank transfer" : sharedPaymentMethod)
+      : "";
+    const statement = (prefix + datePrefix + clause + paymentSuffix).trim();
+    const result = parseConversationalTransaction(statement, null, today, undefined, learnedAliases);
+
+    if (result.kind === "ready") transactions.push(result.transaction);
+    else if (result.kind === "needs-details") pendingDrafts.push(result.draft);
+    else return null;
+  }
+
+  if (transactions.length + pendingDrafts.length < 2) return null;
+  return { transactions, pendingDrafts };
+}
+
+export function getConversationalTransactionFollowUp(
+  draft: ConversationalTransactionDraft,
+  language: "en" | "hi",
+): string {
+  const result = needsDetails(draft, language);
+  return result.kind === "needs-details" ? result.question : "What else should I know about this entry?";
 }
