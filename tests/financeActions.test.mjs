@@ -85,6 +85,19 @@ test("deduplicates repeated correction amounts but asks about conflicting amount
   if (conflicting.kind === "pending") assert.match(conflicting.question, /अलग-अलग नई राशियाँ/);
 });
 
+test("preserves the coffee target when a Hindi correction is clarified in a second message", () => {
+  const first = parsePipFinanceAction("₹50 की कॉफी एंटी अपडेट कर दो", "2027-01-02", "2027-01", null, "hi");
+  assert.equal(first.kind, "ready");
+  if (first.kind !== "ready") return;
+
+  const second = parsePipFinanceAction("रिकॉर्ड अपडेट कर दो ₹50 का की मैंने ₹50 में खर्च की है", "2027-01-02", "2027-01", first.draft, "hi");
+  assert.equal(second.kind, "ready");
+  if (second.kind === "ready") {
+    assert.equal(second.draft.targetName, "कॉफी");
+    assert.equal(second.draft.amountMinor, 5000);
+  }
+});
+
 test("updates a transaction category only when the user explicitly asks", () => {
   const result = parsePipFinanceAction("Change the category of my tea expense to Groceries", "2027-01-02", "2027-01");
   assert.equal(result.kind, "ready");
