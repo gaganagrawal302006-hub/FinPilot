@@ -291,13 +291,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
     ? parseConversationalTransactionBatch(prompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
     : null;
    const parsed=isShortfall || isPurchaseFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(prompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
-   const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते)/i.test(prompt);
-   const purposeLabel=/\b(?:borrowed|borrow|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
-    :/\b(?:loan|lent|loaned|money i lent|loan given|udhaar|udhar)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
+   const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
+   const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budhaar?\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
+    :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budhaar?\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
     :/\b(?:gift)\b|गिफ्ट/i.test(prompt)?"gift"
     :/\b(?:own account|apne account|khud ke account|transfer|transferred)\b|अपने खाते|खुद के खाते/i.test(prompt)?"own-account transfer"
     :/\b(?:purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid)\b|(?:खरीद|पेमेंट|भुगतान)/i.test(prompt)?"purchase or payment"
-    :purposeConfirmation?"amount still pending — direction needs confirmation":null;
+    :null;
    if(financeActionResult.kind==="cancelled"){
     pendingFinanceActionRef.current=null;
     answer=language==="hi"?"ठीक है, वित्तीय बदलाव रद्द कर दिया गया। कोई रिकॉर्ड नहीं बदला।":"Okay, I cancelled that finance change. No records were changed.";
@@ -482,6 +482,11 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      answer=[savedSummary,failedSummary,followUp].filter(Boolean).join("\n\n");
      source=nextDraft?"Transaction details":failedDescriptions.length&&!savedDescriptions.length?"Save failed":"Saved to your private account";
     }
+   }else if(pendingShortfallRef.current && purposeConfirmation && !purposeLabel){
+    answer=language==="hi"
+     ?"क्या आपने उन्हें उधार दिया था (पैसे वापस मिलने हैं), या उनसे उधार लिया था (पैसे आपको लौटाने हैं)?"
+     :"Was it money you lent them and expect back, or money you borrowed and still owe them?";
+    source="Transaction details";
    }else if(pendingShortfallRef.current && purposeConfirmation && purposeLabel){
     const matched=pendingShortfallRef.current;
     const recipient=matched.description || matched.merchant || "the recipient";
