@@ -24,6 +24,7 @@ test("speaks rupee amounts as natural Indian English words",()=>{
  assert.equal(formatPipMoneyForSpeech("₹200","en"),"two hundred rupees");
  assert.equal(formatPipMoneyForSpeech("₹2,00,000","en"),"two lakh rupees");
  assert.equal(formatPipMoneyForSpeech("Rs. 1.50","en"),"one rupee and fifty paise");
+ assert.equal(formatPipMoneyForSpeech("200 rs","en"),"two hundred rupees");
 });
 test("speaks rupee amounts as natural Hindi words",()=>{
  assert.equal(formatPipMoneyForSpeech("₹200","hi"),"दो सौ रुपये");
