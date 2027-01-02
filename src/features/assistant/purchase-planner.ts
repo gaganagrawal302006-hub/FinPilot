@@ -14,6 +14,7 @@ export interface SavingsOpportunity {
   averageMonthlySpendMinor: number;
   suggestedCutPercent: number;
   possibleMonthlySavingMinor: number;
+  recommendedMonthlyBudgetMinor: number;
 }
 export interface CashFlowEvent {
   date: string;
@@ -171,7 +172,8 @@ function savingsData(transactions: readonly Transaction[], budgets: readonly Bud
   const opportunities = FLEXIBLE.map((category) => {
     const average = Math.round(months.reduce((total, key) => total + transactions.filter((x) => x.type === "expense" && x.category === category && x.date.startsWith(key) && !x.possibleDuplicate).reduce((sum, x) => sum + x.amountMinor, 0), 0) / months.length);
     const percent = ["Shopping", "Entertainment", "Movies & events"].includes(category) ? 15 : 10;
-    return { category, averageMonthlySpendMinor: average, suggestedCutPercent: percent, possibleMonthlySavingMinor: Math.round(average * percent / 100) };
+    const possibleMonthlySavingMinor = Math.round(average * percent / 100);
+    return { category, averageMonthlySpendMinor: average, suggestedCutPercent: percent, possibleMonthlySavingMinor, recommendedMonthlyBudgetMinor: Math.max(0, average - possibleMonthlySavingMinor) };
   }).filter((x) => x.averageMonthlySpendMinor > 0).sort((a, b) => b.possibleMonthlySavingMinor - a.possibleMonthlySavingMinor).slice(0, 4);
   const budgetWarnings = budgets.filter((x) => x.monthKey === month).map((budget) => {
     const spent = transactions.filter((x) => x.type === "expense" && x.category === budget.category && x.date.startsWith(month) && !x.possibleDuplicate).reduce((sum, x) => sum + x.amountMinor, 0);
@@ -346,8 +348,8 @@ export function buildPurchasePlanReply(plan: PurchaseAffordabilityPlan, language
     : `Budget pressure to review: ${plan.budgetWarnings.slice(0, 2).map((x) => `${x.category} ${m(x.overByMinor)} over`).join(", ")}.`);
   if (plan.savingsOpportunities.length) {
     lines.push(language === "hi"
-      ? `संभावित बचत: ${plan.savingsOpportunities.slice(0, 3).map((x) => `${x.category} (औसत ${m(x.averageMonthlySpendMinor)}/माह) में ${x.suggestedCutPercent}% कम करने पर लगभग ${m(x.possibleMonthlySavingMinor)}/माह`).join("; ")}।`
-      : `Possible cuts: ${plan.savingsOpportunities.slice(0, 3).map((x) => `${x.category} (avg ${m(x.averageMonthlySpendMinor)}/month): cut ${x.suggestedCutPercent}% ≈ ${m(x.possibleMonthlySavingMinor)}/month`).join("; ")}.`);
+      ? `संभावित बचत: ${plan.savingsOpportunities.slice(0, 3).map((x) => `${x.category}: औसत ${m(x.averageMonthlySpendMinor)}/माह; लगभग ${m(x.recommendedMonthlyBudgetMinor)} का मासिक बजट रखने से ${m(x.possibleMonthlySavingMinor)}/माह बच सकते हैं`).join("; ")}।`
+      : `Possible cuts: ${plan.savingsOpportunities.slice(0, 3).map((x) => `${x.category}: average ${m(x.averageMonthlySpendMinor)}/month; try a monthly cap near ${m(x.recommendedMonthlyBudgetMinor)} and free about ${m(x.possibleMonthlySavingMinor)}/month`).join("; ")}.`);
     if (plan.monthsToSave !== null && plan.status !== "safe_now") lines.push(language === "hi"
       ? `इन कटौतियों से लगभग ${plan.monthsToSave} महीने में जरूरी राशि जमा हो सकती है।`
       : `At that pace, the current gap could take about ${plan.monthsToSave} months to cover.`);
