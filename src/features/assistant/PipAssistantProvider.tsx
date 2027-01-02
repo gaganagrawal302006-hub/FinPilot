@@ -10,7 +10,7 @@ import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
-import { deleteCachedLocalModel, hasCachedLocalModel } from "./local-model-cache";
+import { deleteCachedLocalModel, getCachedLocalModelDtype, getPreferredLocalModelDtype, prepareLocalModelStorage } from "./local-model-cache";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 import { getPipSpeechDelivery } from "./speech-emotion";
@@ -29,7 +29,7 @@ type BrowserSpeechRecognitionConstructor = {
 type PipSpeechWindow = Window & {SpeechRecognition?:BrowserSpeechRecognitionConstructor;webkitSpeechRecognition?:BrowserSpeechRecognitionConstructor};
 type WorkerResponse =
  | {type:"progress";status:string;progress?:number;file?:string}
- | {type:"ready"} | {type:"answer";text:string} | {type:"interpretation";text:string} | {type:"error";message:string};
+ | {type:"ready";dtype:"q4"|"q4f16"} | {type:"answer";text:string} | {type:"interpretation";text:string} | {type:"error";message:string};
 const RECENT_TOPICS_KEY="finpilot_ask_ai_recent_topics_v1";
 function loadRecentPipTopics(): MoneyAgentTool[] {
  try {
@@ -101,6 +101,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const [modelError,setModelError]=useState("");
  const [modelInstalled,setModelInstalled]=useState(false);
  const workerRef=useRef<Worker|null>(null);
+ const modelStartRequestRef=useRef(0);
  const pendingAnswerRef=useRef<{resolve:(value:string)=>void;reject:(reason:Error)=>void}|null>(null);
  const requestVersionRef=useRef(0);
  const pendingTransactionRef=useRef<ConversationalTransactionDraft|null>(null);
@@ -135,7 +136,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
 
  useEffect(()=>{
   let active=true;
-  void hasCachedLocalModel().then((installed)=>{if(active)setModelInstalled(installed);});
+  void getCachedLocalModelDtype().then((dtype)=>{if(active)setModelInstalled(dtype!==null);});
   return ()=>{active=false;};
  },[]);
 
@@ -153,22 +154,58 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  },[voiceLanguage]);
 
  const suggestions=useMemo(()=>getSuggestions(recentTopics),[recentTopics]);
- const startLocalModel=()=>{
+ const startLocalModel=(options:{requestPersistentStorage?:boolean}={})=>{
   if(modelStatus==="loading"||modelStatus==="ready"||modelStatus==="unsupported")return;
-  workerRef.current?.terminate();workerRef.current=null;setModelStatus("loading");setModelProgress(0);setModelError("");setModelStatusText("Starting the free on-device model download…");
-  const worker=new Worker(new URL("../../workers/money-agent.worker.ts",import.meta.url),{type:"module"});workerRef.current=worker;
-  worker.onmessage=(event:MessageEvent<WorkerResponse>)=>{
-   const message=event.data;
-   if(message.type==="progress"){setModelStatusText(message.status);if(typeof message.progress==="number")setModelProgress(Math.max(0,Math.min(100,message.progress)));}
-   else if(message.type==="ready"){setModelStatus("ready");setModelInstalled(true);setModelProgress(100);setModelStatusText("Ready. Your questions and finance summary stay on this device.");}
-   else if(message.type==="answer"||message.type==="interpretation"){pendingAnswerRef.current?.resolve(message.text);pendingAnswerRef.current=null;}
-   else{setModelError(message.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(new Error(message.message));pendingAnswerRef.current=null;}
-  };
-  worker.onerror=event=>{const error=new Error(event.message||"The on-device model failed to load.");setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(error);pendingAnswerRef.current=null;};
-  worker.postMessage({type:"initialize"});
+  const requestId=++modelStartRequestRef.current;
+  workerRef.current?.terminate();workerRef.current=null;setModelStatus("loading");setModelProgress(0);setModelError("");setModelStatusText("Checking your cached model and browser storage…");
+  void (async()=>{
+   try{
+    const cachedDtype=await getCachedLocalModelDtype();
+    const dtype=cachedDtype??await getPreferredLocalModelDtype();
+    if(requestId!==modelStartRequestRef.current)return;
+
+    if(!cachedDtype&&options.requestPersistentStorage!==false){
+     setModelStatusText("Requesting persistent browser storage and checking available space…");
+     const storage=await prepareLocalModelStorage();
+     if(requestId!==modelStartRequestRef.current)return;
+     const storageMessages:string[]=[];
+     if(storage.persistent===true)storageMessages.push("Persistent browser storage is enabled.");
+     else if(storage.persistent===false)storageMessages.push("The browser did not grant persistent storage; downloaded files may be evicted automatically.");
+     else storageMessages.push("Persistent storage protection is unavailable in this browser.");
+     if(storage.availableBytes!==null){
+      const availableMb=Math.round(storage.availableBytes/1024/1024);
+      storageMessages.push("Browser estimate: about "+availableMb+" MB of origin storage is free.");
+      const estimatedRequiredBytes=dtype==="q4f16"?500*1024*1024:800*1024*1024;
+      if(storage.availableBytes<estimatedRequiredBytes)storageMessages.push("Available space may be insufficient for this model download.");
+     }
+     setModelStatusText("Preparing the "+dtype.toUpperCase()+" model… "+storageMessages.join(" "));
+    }else{
+     setModelStatusText(cachedDtype?"Loading your complete cached "+dtype.toUpperCase()+" model…":"Preparing the "+dtype.toUpperCase()+" model…");
+    }
+
+    if(requestId!==modelStartRequestRef.current)return;
+    const worker=new Worker(new URL("../../workers/money-agent.worker.ts",import.meta.url),{type:"module"});workerRef.current=worker;
+    worker.onmessage=(event:MessageEvent<WorkerResponse>)=>{
+     const message=event.data;
+     if(message.type==="progress"){setModelStatusText(message.status);if(typeof message.progress==="number")setModelProgress(Math.max(0,Math.min(100,message.progress)));}
+     else if(message.type==="ready"){
+      setModelStatus("ready");setModelInstalled(true);setModelProgress(100);
+      setModelStatusText(message.dtype==="q4f16"?"Ready. Using the smaller Q4F16 model on this device.":"Ready. Using the compatible Q4 model on this device.");
+     }
+     else if(message.type==="answer"||message.type==="interpretation"){pendingAnswerRef.current?.resolve(message.text);pendingAnswerRef.current=null;}
+     else{setModelError(message.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(new Error(message.message));pendingAnswerRef.current=null;}
+    };
+    worker.onerror=event=>{const error=new Error(event.message||"The on-device model failed to load.");setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not start. Verified answers are still available.");pendingAnswerRef.current?.reject(error);pendingAnswerRef.current=null;};
+    worker.postMessage({type:"initialize",dtype});
+   }catch(cause){
+    const error=cause instanceof Error?cause:new Error("The local model could not prepare.");
+    setModelError(error.message);setModelStatus("error");setModelStatusText("The local model could not prepare. Verified answers are still available.");
+   }
+  })();
  };
  const cancelLocalModel=()=>{
   if(modelStatus!=="loading")return;
+  modelStartRequestRef.current+=1;
   workerRef.current?.terminate();workerRef.current=null;
   pendingAnswerRef.current?.reject(new Error("The model download was cancelled."));
   pendingAnswerRef.current=null;
@@ -180,6 +217,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   });
  };
  const deleteLocalModel=async()=>{
+  modelStartRequestRef.current+=1;
   workerRef.current?.terminate();workerRef.current=null;
   pendingAnswerRef.current?.reject(new Error("The downloaded model was deleted."));
   pendingAnswerRef.current=null;
@@ -197,7 +235,7 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const ask=async(value:string,inputMode:PipInputMode="text")=>{
   const prompt=value.trim();if(!prompt||!snapshot||loading)return;
   setQuestionInputMode(inputMode);
-  if(modelInstalled && modelStatus==="available")startLocalModel();
+  if(modelInstalled && modelStatus==="available")startLocalModel({requestPersistentStorage:false});
   const version=++requestVersionRef.current;
   const language=detectPipLanguage(prompt);
   const userMessage:PipMessage={id:crypto.randomUUID(),role:"user",text:prompt};
