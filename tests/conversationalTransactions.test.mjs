@@ -1,6 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp } from "../src/features/assistant/conversational-transactions.ts";
+import { isReferencedTransactionRequest, parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp } from "../src/features/assistant/conversational-transactions.ts";
+
+test("understands 'expended' as a completed expense and preserves a natural past date", () => {
+  const result = parseConversationalTransaction(
+    "On 29 December 2026, I have expended 40 rupees on buying vegetables.",
+    null,
+    "2027-01-02",
+  );
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(result.transaction.type, "expense");
+    assert.equal(result.transaction.amountMinor, 4000);
+    assert.equal(result.transaction.description, "vegetables");
+    assert.equal(result.transaction.category, "Groceries");
+    assert.equal(result.transaction.date, "2026-12-29");
+  }
+});
+
+test("recognises a request to add an entry mentioned earlier", () => {
+  assert.equal(isReferencedTransactionRequest("Add the entry I have provided you on the specified date."), true);
+  assert.equal(isReferencedTransactionRequest("Please save the transaction I mentioned earlier."), true);
+  assert.equal(isReferencedTransactionRequest("How much did I spend on groceries?"), false);
+});
 
 test("captures a natural-language cashless expense and its category", () => {
   const result = parseConversationalTransaction("I spent ₹45 on tea via UPI", null, "2027-01-01");

@@ -11,12 +11,12 @@ const snapshot = (overrides = {}) => ({
   ...overrides,
 });
 
-test("uses a curious classic Pip when there is insufficient financial evidence", () => {
+test("keeps classic Pip happy by default when there is insufficient financial evidence", () => {
   assert.deepEqual(getPipFinancialState(null), {
     mood: "unknown",
-    expression: "curious",
+    expression: "happy",
     outfit: "classic",
-    caption: "Pip is getting to know your money habits.",
+    caption: "Pip is ready to help you.",
   });
   assert.equal(getPipFinancialState(snapshot({ spentMinor: 2_000 })).mood, "unknown");
 });
@@ -78,5 +78,5 @@ test("does not keep Pip concerned when a budget is exactly at its limit",()=>{
   budgets:[{limitMinor:100_000,remainingAfterCommitmentsMinor:0}],
  }));
  assert.equal(result.mood,"unknown");
- assert.equal(result.expression,"curious");
+ assert.equal(result.expression,"happy");
 });

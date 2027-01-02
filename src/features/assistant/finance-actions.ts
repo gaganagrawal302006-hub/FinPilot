@@ -63,35 +63,42 @@ function extractAmountMinor(input: string): number | undefined {
 }
 
 function extractDate(text: string, today: string): string | undefined {
+  const offsetDate = (days: number): string | undefined => {
+    const [year, month, day] = today.split("-").map(Number);
+    if (year === undefined || month === undefined || day === undefined) return undefined;
+    const shifted = new Date(year, month - 1, day + days);
+    return shifted.getFullYear() + "-" + String(shifted.getMonth() + 1).padStart(2, "0") + "-" + String(shifted.getDate()).padStart(2, "0");
+  };
+  if (/\b(day before yesterday|two days ago|parso|parson)\b|परसों/i.test(text)) return offsetDate(-2);
+  if (/\b(yesterday|kal)\b|कल/i.test(text)) return offsetDate(-1);
+  if (/\b(today|aaj)\b|आज/i.test(text)) return today;
+  if (/\btomorrow\b|कल आने वाला/i.test(text)) return offsetDate(1);
+
   const iso = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1];
   const local = text.match(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/);
-  const localDay = local?.[1];
-  const localMonth = local?.[2];
-  const localYear = local?.[3];
-  const localDate = localDay && localMonth && localYear
-    ? localYear + "-" + localMonth.padStart(2, "0") + "-" + localDay.padStart(2, "0")
+  const localDate = local?.[1] && local[2] && local[3]
+    ? local[3] + "-" + local[2].padStart(2, "0") + "-" + local[1].padStart(2, "0")
     : undefined;
-  const date = iso ?? localDate;
-  if (date) {
-    const parts = date.split("-").map(Number);
-    const year = parts[0];
-    const month = parts[1];
-    const day = parts[2];
-    if (year === undefined || month === undefined || day === undefined) return undefined;
-    const parsed = new Date(year, month - 1, day);
-    return parsed.getFullYear() === year && parsed.getMonth() + 1 === month && parsed.getDate() === day ? date : undefined;
-  }
-  if (/\b(today|aaj)\b|आज/i.test(text)) return today;
-  if (/\b(tomorrow|kal)\b|कल/i.test(text)) {
-    const parts = today.split("-").map(Number);
-    const year = parts[0];
-    const month = parts[1];
-    const day = parts[2];
-    if (year === undefined || month === undefined || day === undefined) return undefined;
-    const next = new Date(year, month - 1, day + 1);
-    return next.getFullYear() + "-" + String(next.getMonth() + 1).padStart(2, "0") + "-" + String(next.getDate()).padStart(2, "0");
-  }
-  return undefined;
+  const monthNumbers: Record<string, string> = {
+    jan: "01", january: "01", feb: "02", february: "02", mar: "03", march: "03",
+    apr: "04", april: "04", may: "05", jun: "06", june: "06", jul: "07", july: "07",
+    aug: "08", august: "08", sep: "09", sept: "09", september: "09",
+    oct: "10", october: "10", nov: "11", november: "11", dec: "12", december: "12",
+  };
+  const named = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*,?\s+(20\d{2})\b/i);
+  const namedMonth = named ? monthNumbers[(named[2] ?? "").toLowerCase()] : undefined;
+  const namedDate = named && namedMonth
+    ? named[3] + "-" + namedMonth + "-" + String(Number(named[1])).padStart(2, "0")
+    : undefined;
+  const date = iso ?? localDate ?? namedDate;
+  if (!date) return undefined;
+  const parts = date.split("-").map(Number);
+  const year = parts[0];
+  const month = parts[1];
+  const day = parts[2];
+  if (year === undefined || month === undefined || day === undefined) return undefined;
+  const parsed = new Date(year, month - 1, day);
+  return parsed.getFullYear() === year && parsed.getMonth() + 1 === month && parsed.getDate() === day ? date : undefined;
 }
 
 function extractCategory(text: string): ExpenseCategory | undefined {
@@ -127,6 +134,8 @@ function extractFrequency(text: string): CommitmentFrequency | undefined {
 function cleanName(value: string | undefined): string | undefined {
   const clean = value
     ?.replace(/\b(?:new|a|an|the|my|savings|recurring|category|amount|transaction|expense|income|entry|payment|purchase|of|for)\b/gi, " ")
+    .replace(/\b(?:today|yesterday|tomorrow|day before yesterday|two days ago|previous day|last day|old|previous|earlier|last)(?:'s)?\b/gi, " ")
+    .replace(/\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*,?\s+20\d{2}\b/gi, " ")
     .replace(/(?:₹|rs\.?|inr)\s*[\d,.]+(?:\s*(?:k|thousand|lakh|lac|lakhs|lacs))?/gi, " ")
     .replace(/\b(?:weekly|monthly|quarterly|yearly|annually|due|on|by|target|amount|of|to)\b.*$/i, " ")
     .replace(/\b20\d{2}-\d{2}-\d{2}\b.*$/g, " ")
@@ -182,16 +191,16 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
   }
 
   const hindiRecordUpdate = /(?:रिकॉर्ड|एंट्री|एंटी|लेन.?देन).{0,40}(?:अपडेट|बदल|सुधार)|(?:अपडेट|बदल|सुधार).{0,40}(?:रिकॉर्ड|एंट्री|एंटी|लेन.?देन)/iu.test(q);
-  const transactionUpdate = /\b(update|edit|change|correct|fix)\b.*\b(transaction|expense|income|payment|purchase|entry|record)\b/i.test(q)
-    || /\b(transaction|expense|income|payment|purchase|entry|record)\b.*\b(update|edit|change|correct|fix)\b/i.test(q)
+  const transactionUpdate = /\b(update|edit|change|correct|fix|modify|amend|revise)\b.*\b(transaction|expense|income|payment|purchase|entry|record)\b/i.test(q)
+    || /\b(transaction|expense|income|payment|purchase|entry|record)\b.*\b(update|edit|change|correct|fix|modify|amend|revise)\b/i.test(q)
     || hindiRecordUpdate;
   if (transactionUpdate && !/\?|\b(how much|what is|show|check|compare|should i)\b/i.test(q)) {
     const hindiTargetRaw = q.match(/(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?\s*(?:की|का|के)\s*([\p{L}\p{M}]+)/iu)?.[1];
     const hindiTarget = hindiTargetRaw
       ? ({ "कॉफी": "coffee", "चाय": "tea", "गाजर": "carrots", "सब्ज़ी": "vegetables", "सब्जी": "vegetables", "दूध": "milk" }[hindiTargetRaw] ?? hindiTargetRaw)
       : undefined;
-    const itemBeforeRecord = q.match(/([\p{L}\p{M}][\p{L}\p{M} .'-]{1,35}?)\s+(?:की\s*)?(?:entry|record|एंट्री|एंटी|रिकॉर्ड)\s*(?:को\s*)?(?:update|edit|change|correct|fix|अपडेट|बदल)/iu)?.[1];
-    const rawTarget = q.match(/\b(?:update|edit|change|correct|fix)\s+(?:the\s+|my\s+)?(.+?)\s+(?:transaction|expense|income|payment|purchase|entry|record)\b/i)?.[1]
+    const itemBeforeRecord = q.match(/([\p{L}\p{M}][\p{L}\p{M} .'-]{1,35}?)\s+(?:की\s*)?(?:entry|record|एंट्री|एंटी|रिकॉर्ड)\s*(?:को\s*)?(?:update|edit|change|correct|fix|modify|amend|revise|अपडेट|बदल|सुधार)/iu)?.[1];
+    const rawTarget = q.match(/\b(?:update|edit|change|correct|fix|modify|amend|revise)\s+(?:the\s+|my\s+)?(.+?)\s+(?:transaction|expense|income|payment|purchase|entry|record)\b/i)?.[1]
       ?? hindiTarget
       ?? itemBeforeRecord
       ?? q.match(/\b(?:for|of|about)\s+(.+?)(?=\s+(?:to|on|date|category|amount|payment method)\b|$)/i)?.[1];
@@ -201,9 +210,12 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
     const methodMap: Record<string, PaymentMethod> = {
       cash: "cash", upi: "upi", card: "card", "bank transfer": "bank_transfer", other: "other",
     };
-    const newDateText = q.match(/\bdate\s+(?:to|as)\s+(20\d{2}-\d{2}-\d{2})\b/i)?.[1];
-    const recordDateText = q.match(/\b(?:on|dated)\s+(20\d{2}-\d{2}-\d{2})\b/i)?.[1]
-      ?? q.match(/\b(?:on|dated)\s+(\d{1,2}[/-]\d{1,2}[/-]20\d{2})\b/i)?.[1];
+    const dateAlternation = "(?:20\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\s*,?\\s+20\\d{2}|\\d{1,2}[/-]\\d{1,2}[/-]20\\d{2}|day before yesterday|two days ago|yesterday|tomorrow|today)";
+    const newDateText = q.match(new RegExp("\\bdate\\s+(?:to|as)\\s+(" + dateAlternation + ")\\b", "i"))?.[1]
+      ?? q.match(new RegExp("\\b(?:move|shift|change)\\b.*?\\bto\\s+(" + dateAlternation + ")\\b", "i"))?.[1];
+    const recordDateText = q.match(new RegExp("\\b(?:on|dated|from)\\s+(" + dateAlternation + ")\\b", "i"))?.[1]
+      ?? q.match(/\b(day before yesterday|two days ago|yesterday|tomorrow|today|kal|aaj|parso|parson)\b/i)?.[1]
+      ?? (!newDateText ? q.match(new RegExp("\\b(" + dateAlternation + ")\\b", "i"))?.[1] : undefined);
     const amountAfterChange = q.match(/\b(?:to|now|amount to)\s*((?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?(?:\s*(?:k|thousand|lakh|lac|lakhs|lacs))?)/i)?.[1];
     const amountValues = extractCurrencyAmountValues(q);
     const amountMinor = amountAfterChange
@@ -293,7 +305,7 @@ type MissingField = "category" | "amount" | "newTotal" | "name" | "frequency" | 
 
 function missingField(draft: PipFinanceActionDraft): MissingField | null {
   if (draft.kind === "transaction") {
-    if (!draft.targetName) return "targetName";
+    if (!draft.targetName && !draft.recordDate) return "targetName";
     return draft.amountMinor === undefined && !draft.category && !draft.date && !draft.description && !draft.paymentMethod
       ? "amountOrTarget" : null;
   }
@@ -407,9 +419,9 @@ export function findCommitmentTarget(draft: PipFinanceActionDraft, commitments: 
 
 export function findTransactionTarget(draft: PipFinanceActionDraft, transactions: readonly Transaction[]): Transaction | null {
   const target = (draft.targetName ?? "").toLowerCase().trim();
-  if (!target) return null;
-  const candidates = transactions.filter((item) => {
-    if (draft.recordDate && item.date !== draft.recordDate) return false;
+  const dateCandidates = transactions.filter((item) => !draft.recordDate || item.date === draft.recordDate);
+  if (!target) return draft.recordDate && dateCandidates.length === 1 ? dateCandidates[0] ?? null : null;
+  const candidates = dateCandidates.filter((item) => {
     const description = item.description.toLowerCase();
     const merchant = (item.merchant ?? "").toLowerCase();
     return description.includes(target) || merchant.includes(target)

@@ -12,7 +12,7 @@ import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { formatVoiceTranscript } from "./speech-script";
 import { getPipVoiceAudioLevel, PIP_VOICE_RMS_THRESHOLD, shouldAutoSendPipVoice } from "./voice-conversation";
-import { getConversationalTransactionFollowUp, parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp, type ConversationalTransactionDraft } from "./conversational-transactions";
+import { getConversationalTransactionFollowUp, isReferencedTransactionRequest, parseConversationalTransaction, parseConversationalTransactionBatch, parsePipMerchantFollowUp, type ConversationalTransactionDraft } from "./conversational-transactions";
 import { findCommitmentTarget, findGoalTarget, findTransactionTarget, parsePipFinanceAction, type PipFinanceActionDraft } from "./finance-actions";
 import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipSuggestion } from "./PipAssistantContext";
@@ -128,7 +128,7 @@ function getFriendlyVoiceError(cause: unknown): string {
  return message||"Piggy couldn't process your voice message. Please try again or type your message instead.";
 }
 function couldBeCompletedTransaction(message:string):boolean{
- return /\b(?:spent|paid|bought|purchased|received|earned|salary came|got paid|debit|credited|expense|kharch|kharcha|khareeda|kharida|kharidi|liya|diya|mila)\b|(?:₹|\brs\.?\s*\d+)/i.test(message);
+ return /\b(?:spent|spend|expended|expend|expenditure|paid|bought|purchased|received|earned|salary came|got paid|debit|credited|expense|kharch|kharcha|khareeda|kharida|kharidi|liya|diya|mila)\b|(?:₹|\brs\.?\s*\d+|\b\d[\d,]*(?:\.\d{1,2})?\s*(?:rupees?|inr)\b)/i.test(message);
 }
 
 export function PipAssistantProvider({children}:{children:ReactNode}) {
@@ -239,6 +239,13 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
   let answer = "I could not complete that request. Please try again.";
   let source="Verified local calculation";
   let tool=selectMoneyAgentTool(prompt);
+  const isReferencedEntryCommand=isReferencedTransactionRequest(prompt);
+  const previousEntryMessage=isReferencedEntryCommand
+   ? [...messages].reverse().find(message=>message.role==="user"&&Date.now()-message.createdAt<5*60*1000&&couldBeCompletedTransaction(message.text))
+   : undefined;
+  const referencedEntryResult=previousEntryMessage
+   ? parseConversationalTransaction(previousEntryMessage.text,null,getTodayIsoDate(),undefined,learnedAliases)
+   : null;
   const pendingOptionalCandidate=pendingOptionalEntryDetailRef.current;
   const pendingOptionalDetail=pendingOptionalCandidate&&Date.now()-pendingOptionalCandidate.createdAt<5*60*1000?pendingOptionalCandidate:null;
   if(!pendingOptionalDetail)pendingOptionalEntryDetailRef.current=null;
@@ -311,10 +318,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
    }
    if(version!==requestVersionRef.current)return;
    const transactionPrompt=modelIntent?.normalizedText??prompt;
-   const batch=!isLoanRepayment && !isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
-    ? parseConversationalTransactionBatch(transactionPrompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
-    : null;
-   const parsed=isLoanRepayment || isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
+   const batch=!isReferencedEntryCommand && !isLoanRepayment && !isMerchantFollowUp && !isShortfall && !isPurchaseFlow && !isUrgentCashFlow && financeActionResult.kind==="not-action" && !pendingTransactionRef.current
+     ? parseConversationalTransactionBatch(transactionPrompt,getTodayIsoDate(),modelIntent?.intent,learnedAliases)
+     : null;
+    const parsed=isReferencedEntryCommand || isLoanRepayment || isMerchantFollowUp || isShortfall || isPurchaseFlow || isUrgentCashFlow || financeActionResult.kind!=="not-action" || batch ? {kind:"not-transaction" as const}:parseConversationalTransaction(transactionPrompt,pendingTransactionRef.current,getTodayIsoDate(),modelIntent?.intent,learnedAliases);
    const purposeConfirmation=/\b(?:loan|lent|loaned|borrowed|borrow|owe|owing|udhaar|udhar|purchase|bought|kharida|kharidi|khareeda|khareedi|payment|paid|gift|transfer|transferred|own account|apne account|khud ke account|pending)\b|(?:उधार|उधार दिया|उधार लिया|खरीद|पेमेंट|भुगतान|गिफ्ट|अपने खाते|खुद के खाते|बाकी|लंबित)/i.test(prompt);
    const purposeLabel=/\b(?:i lent|lent to|i loaned|loaned to|money i lent|loan given)\b|\b(?:borrowed|borrows?)\b.*\bfrom me\b|\budh(?:a)?ar\s+(?:diya|diye|de diya|de di)\b|(?:उधार दिया|उधार दे दिया|उधार दे दी)/i.test(prompt)?"loan given"
     :/\b(?:i borrowed|borrowed from|i took a loan|loan from|i owe|owe him|owe her|owing|amount owed|still owe|pending to|pay .* back)\b|\budh(?:a)?ar\s+(?:liya|liye|li|lii)\b|(?:उधार लिया|उधार ली|देना बाकी|बाकी देना|मुझे .* देना है)/i.test(prompt)?"loan received / amount owed"
@@ -384,6 +391,61 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
      answer=language==="hi"?"एंट्री पहले की तरह सेव है, लेकिन नई जानकारी अपडेट नहीं हो पाई। कृपया दोबारा कोशिश करें।":"Your entry is still saved as before, but I couldn't update the new detail. Please try again.";
      source="Transaction detail update failed";
     }
+   }else if(isReferencedEntryCommand){
+     if(!previousEntryMessage||!referencedEntryResult||referencedEntryResult.kind==="not-transaction"||referencedEntryResult.kind==="cancelled"){
+      answer=language==="hi"
+       ?"मुझे इस बातचीत में जोड़ने के लिए कोई पिछली पूरी एंट्री नहीं मिली। कृपया राशि, विवरण और तारीख दोबारा बताएं।"
+       :"I couldn't identify a completed entry earlier in this conversation. Please repeat its amount, description and date so I can record the right one.";
+      source="Transaction details";
+     }else if(referencedEntryResult.kind==="needs-details"||referencedEntryResult.kind==="needs-clarification"){
+      if(referencedEntryResult.kind==="needs-details")pendingTransactionRef.current=referencedEntryResult.draft;
+      answer=referencedEntryResult.question;
+      source="Transaction details";
+     }else if(!user||!isPersonal){
+      answer=language==="hi"?"इस एंट्री को आपके निजी रिकॉर्ड में सेव करने के लिए पहले साइन इन करें।":"Sign in first so I can save that earlier entry to your private records.";
+      source="Sign-in required";
+     }else{
+      const entry=referencedEntryResult.transaction;
+      const normaliseLabel=(value:string)=>value.toLocaleLowerCase("en-IN").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+      const duplicate=transactions.find(item=>
+       item.type===entry.type
+       && item.amountMinor===entry.amountMinor
+       && item.date===entry.date
+       && normaliseLabel(item.description)===normaliseLabel(entry.description)
+      );
+      const dateLabel=new Date(entry.date+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"});
+      const amountLabel=formatMoney(entry.amountMinor);
+      const purposeLabel=getPipPurposeLabel(entry.description,language);
+      setActiveMonth(entry.date.slice(0,7));
+      if(duplicate){
+       answer=language==="hi"
+        ?dateLabel+" की "+purposeLabel+" वाली "+amountLabel+" की एंट्री पहले से सेव है। मैंने डुप्लिकेट नहीं बनाया।"
+        :"That "+amountLabel+" "+purposeLabel+" entry dated "+dateLabel+" is already saved. I haven't created a duplicate.";
+       source="Transaction entry";
+      }else{
+       try{
+        const savedTransaction=await addTransaction(entry);
+        const isPersonTransfer=/person-to-person payment/i.test(entry.note??"");
+        pendingOptionalEntryDetailRef.current=isPersonTransfer?null:{
+         id:savedTransaction.id,description:savedTransaction.description,amountMinor:savedTransaction.amountMinor,createdAt:Date.now(),
+         ...(savedTransaction.note?{note:savedTransaction.note}:{}),...(savedTransaction.merchant?{merchant:savedTransaction.merchant}:{})
+        };
+        if(isPersonTransfer)pendingShortfallRef.current=savedTransaction;
+        rememberPipAlias(user.id,entry.description,entry.description,entry.category);
+        setMemoryRevision(revision=>revision+1);
+        answer=isPersonTransfer
+         ?"I've recorded the "+amountLabel+" payment to "+purposeLabel+" as an unclassified person-to-person outflow. Was it a loan, a purchase/payment, a gift or a transfer between your own accounts?"
+         :language==="hi"
+          ?dateLabel+" की "+purposeLabel+" वाली "+amountLabel+" की एंट्री सेव हो गई है। कोई अतिरिक्त जानकारी जोड़नी है?"
+          :"Saved your "+purposeLabel+" entry — "+amountLabel+" — for "+dateLabel+". Want to add any extra detail?";
+        source="Saved to your private account";
+       }catch(cause){
+        const detail=cause instanceof Error?cause.message:"The database did not confirm the save.";
+        answer=language==="hi"?"पिछली एंट्री सेव नहीं हो पाई। कोई रिकॉर्ड नहीं जोड़ा गया। कृपया दोबारा कोशिश करें।":"I couldn't save that earlier entry, so no record was added. Please try again. "+detail;
+        source="Save failed";
+       }
+      }
+     }
    }else if(isLoanRepayment && loanRepaymentIntent){
     if(!user||!isPersonal){
      answer="Sign in to match this repayment to your private loan records.";source="Sign-in required";
