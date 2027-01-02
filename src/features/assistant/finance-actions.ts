@@ -128,7 +128,8 @@ function findActionStart(text: string, today: string, activeMonth: string): PipF
       ?? q.match(/\b(?:create|add|start|set)\s+(?:a|an|new)?\s*(.+?)\s+(?:savings\s+)?goal\b/i)?.[1],
     );
     const targetName = cleanName(
-      q.match(/\b(?:update|change|contribute|add)\b\s+(?:my\s+)?(.+?)\s+(?:savings\s+)?goal\b/i)?.[1]
+      q.match(/\b(?:contribute|add)\b.*?\b(?:to|towards|into)\s+(?:my\s+)?(.+?)\s+(?:savings\s+)?goal\b/i)?.[1]
+      ?? q.match(/\b(?:update|change|contribute|add)\b\s+(?:my\s+)?(.+?)\s+(?:savings\s+)?goal\b/i)?.[1]
       ?? q.match(/\b(?:update|change|contribute|add)\b.*?\b(?:goal|fund)\s+(?:for|named|called)\s+(.+?)(?=\s+(?:by|to|with|target|₹|rs\b)|$)/i)?.[1],
     );
     return {
@@ -263,7 +264,7 @@ export function findCommitmentTarget(draft: PipFinanceActionDraft, commitments: 
   const matches = commitments.filter((item) => item.status !== "cancelled"
     && [item.name, item.merchant ?? ""].some((label) => {
       const normalized = label.toLowerCase().trim();
-      return normalized === target || normalized.includes(target) || target.includes(normalized);
+      return normalized.length >= 2 && (normalized === target || normalized.includes(target) || target.includes(normalized));
     }));
   return matches.length === 1 ? matches[0] : null;
 }
