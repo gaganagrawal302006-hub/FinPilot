@@ -203,7 +203,7 @@ function extractPurpose(text: string, type: TransactionType, learnedAliases: rea
   const customPhrase = [trailingPurpose, afterPreposition]
     .map((value) => value ? cleanDescription(value) : "")
     .find((value) => value.split(/\s+/).filter(Boolean).length > 1 && !/[\d₹]/.test(value) && !/\b(?:rs\.?|inr|rupees?|rup(?:ay|aye))\b/i.test(value));
-  let purpose = learned?.description ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
+  const purpose = learned?.description ?? customPhrase ?? known?.description ?? trailingPurpose ?? afterPreposition ?? "";
   const description = cleanDescription(purpose);
   return {
     ...(description ? { description: description.slice(0, 120) } : {}),

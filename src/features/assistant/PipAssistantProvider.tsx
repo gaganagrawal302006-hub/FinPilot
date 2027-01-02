@@ -9,7 +9,7 @@ import { getMascotActionForTool,type MascotAction } from "./mascot-behavior";
 import { getPipFinancialState } from "./financial-mascot-state";
 import { detectPipLanguage, getSpeechRecognitionLocale, validateModelIntent, type PipLanguage } from "./conversation-language";
 import { parseConversationalTransaction, type ConversationalTransactionDraft } from "./conversational-transactions";
-import { clearPipMemory, loadPipMemory, rememberPipAlias, type PipLearnedAlias } from "./pip-personal-memory";
+import { clearPipMemory, loadPipMemory, rememberPipAlias } from "./pip-personal-memory";
 import { PipAssistantContext,type PipInputMode,type PipMessage,type PipModelStatus,type PipSuggestion } from "./PipAssistantContext";
 
 type BrowserSpeechRecognition = {
@@ -82,7 +82,9 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const [question,setQuestion]=useState("");
  const [questionInputMode,setQuestionInputMode]=useState<PipInputMode>("text");
  const [messages,setMessages]=useState<PipMessage[]>([WELCOME]);
- const [learnedAliases,setLearnedAliases]=useState<PipLearnedAlias[]>([]);
+ const [memoryRevision,setMemoryRevision]=useState(0);
+ const userId=user?.id;
+ const learnedAliases=useMemo(()=>userId?loadPipMemory(userId):[],[userId,memoryRevision]);
  const [recentTopics,setRecentTopics]=useState<MoneyAgentTool[]>(loadRecentPipTopics);
  const [loading,setLoading]=useState(false);
  const [mascotAction,setMascotAction]=useState<MascotAction>("idle");
@@ -103,13 +105,10 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
  const [isSpeaking,setIsSpeaking]=useState(false);
  const [voiceError,setVoiceError]=useState("");
  const [voiceDisclosure,setVoiceDisclosure]=useState("Your browser may use its speech service for recognition. FinPilot does not store microphone audio.");
- useEffect(()=>{
-  setLearnedAliases(user?.id ? loadPipMemory(user.id) : []);
- },[user?.id]);
- const clearLearnedAliases=useCallback(()=>{
-  if(user?.id)clearPipMemory(user.id);
-  setLearnedAliases([]);
- },[user?.id]);
+ const clearLearnedAliases=()=>{
+  if(userId)clearPipMemory(userId);
+  setMemoryRevision((revision)=>revision+1);
+ };
  const actionTimerRef=useRef<number|null>(null);
  const triggerMascotAction=useCallback((action:MascotAction)=>{
   if(actionTimerRef.current!==null)window.clearTimeout(actionTimerRef.current);
@@ -214,8 +213,8 @@ export function PipAssistantProvider({children}:{children:ReactNode}) {
       ]);
       if(saveAndSpeech[0]?.status==="rejected")throw saveAndSpeech[0].reason;
       setActiveMonth(parsed.transaction.date.slice(0,7));
-      const nextMemory=rememberPipAlias(user.id,parsed.transaction.description,parsed.transaction.description,parsed.transaction.category);
-      setLearnedAliases(nextMemory);
+      rememberPipAlias(user.id,parsed.transaction.description,parsed.transaction.description,parsed.transaction.category);
+      setMemoryRevision((revision)=>revision+1);
       const label=parsed.transaction.type==="income"?(language==="hi"?"आय":"income"):(language==="hi"?"खर्च":"expense");
       answer=language==="hi"
        ? "बस, काम पूरा! "+amountLabel+" की "+purposeLabel+" वाली "+label+" एंट्री "+parsed.transaction.date+" को सेव हो गई है। आपका डैशबोर्ड और गतिविधि अपडेट हो गए हैं।"
