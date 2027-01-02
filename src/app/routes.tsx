@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useFinPilot } from "./providers/FinPilotContext";
 import { AppShell } from "../components/layout/AppShell";
 import { ForgotPasswordScreen, LoginScreen, OAuthCallbackScreen, ResetPasswordScreen, SignupScreen } from "../features/auth/AuthScreens";
@@ -29,7 +29,7 @@ function Protected({ children }: { children: ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }
 
-function LandingEntry() {\n  const { user } = useFinPilot();\n  const [welcomeComplete, setWelcomeComplete] = useState(() => {\n    try { return window.sessionStorage.getItem("finpilot_cinematic_welcome_seen") === "1"; }\n    catch { return false; }\n  });\n  if (!welcomeComplete) {\n    return <CinematicWelcome onStart={() => {\n      try { window.sessionStorage.setItem("finpilot_cinematic_welcome_seen", "1"); } catch { /* Storage may be unavailable. */ }\n      setWelcomeComplete(true);\n    }} />;\n  }\n  return user ? <LandingPage /> : <LandingPage />;\n}\n\nexport function AppRoutes() {
+function LandingEntry() {\n  const { user } = useFinPilot();\n  const [welcomeComplete, setWelcomeComplete] = useState(() => {\n    try { return window.sessionStorage.getItem("finpilot_cinematic_welcome_seen") === "1"; }\n    catch { return false; }\n  });\n  if (!welcomeComplete) {\n    return <CinematicWelcome onStart={() => {\n      try { window.sessionStorage.setItem("finpilot_cinematic_welcome_seen", "1"); } catch { /* Storage may be unavailable. */ }\n      setWelcomeComplete(true);\n    }} />;\n  }\n  return <LandingPage />;\n}\n\nexport function AppRoutes() {
   const location = useLocation();
   const { user, preferences } = useFinPilot();
   const showPipCompanion = shouldShowPipCompanion(location.pathname, Boolean(user), preferences.showPipOnAppPages);
