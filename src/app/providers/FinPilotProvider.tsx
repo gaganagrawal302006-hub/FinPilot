@@ -5,7 +5,7 @@ import { getCurrentMonthKey, shiftMonthKey } from "../../lib/dates";
 import { supabase, supabaseConfigured, supabasePublishableKey, supabaseUrl } from "../../lib/supabase";
 import type {
   AppNotification, AppPreferences, Budget, Commitment, CommitmentStatus,
-  DocumentAttachment, ReconciliationItem, ReconciliationStatus, SavingsGoal,
+  DocumentAttachment, FinancialPlanningProfile, ReconciliationItem, ReconciliationStatus, SavingsGoal,
   Transaction, TransactionType,
 } from "../../types/finance";
 import { FinPilotContext, type QuickAddState } from "./FinPilotContext";
@@ -60,6 +60,8 @@ type GoalDatabaseRow = {
   status: SavingsGoal["status"];
   note: string | null;
 };
+
+const DEFAULT_FINANCIAL_PLANNING_PROFILE: FinancialPlanningProfile = { availableBalanceMinor: null, balanceAsOfDate: null, minimumReserveMinor: 0, salaryPaydayDay: null, expectedSalaryMinor: null };
 
 const UI_PREFS_STORAGE_KEY = "finpilot_ui_prefs_v2";
 const DEFAULT_PREFERENCES: AppPreferences = {
@@ -174,6 +176,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
   const [commitments, setCommitments] = useState<Commitment[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
+  const [financialProfile, setFinancialProfile] = useState<FinancialPlanningProfile>(DEFAULT_FINANCIAL_PLANNING_PROFILE);
   const [documents, setDocuments] = useState<DocumentAttachment[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [reconciliationItems, setReconciliationItems] = useState<ReconciliationItem[]>([]);
@@ -192,8 +195,9 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
       supabase.from("commitments").select("*").eq("user_id", userId).order("next_due_date"),
       supabase.from("budgets").select("*").eq("user_id", userId).order("month_key", { ascending: false }),
       supabase.from("savings_goals").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+      supabase.from("profiles").select("available_balance_minor,balance_as_of_date,minimum_reserve_minor,salary_payday_day,expected_salary_minor").eq("id", userId).maybeSingle(),
     ]);
-    const firstError = tx.error || bills.error || budgetRows.error || goalRows.error;
+    const firstError = tx.error || bills.error || budgetRows.error || goalRows.error || profileRow.error;
     if (firstError) {
       setDataError(firstError.message);
       setDataReady(true);
@@ -203,6 +207,13 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     setCommitments((bills.data ?? []).map(mapCommitment));
     setBudgets((budgetRows.data ?? []).map(mapBudget));
     setGoals((goalRows.data ?? []).map(mapGoal));
+    setFinancialProfile({
+      availableBalanceMinor: profileRow.data?.available_balance_minor == null ? null : Number(profileRow.data.available_balance_minor),
+      balanceAsOfDate: profileRow.data?.balance_as_of_date ?? null,
+      minimumReserveMinor: Number(profileRow.data?.minimum_reserve_minor ?? 0),
+      salaryPaydayDay: profileRow.data?.salary_payday_day == null ? null : Number(profileRow.data.salary_payday_day),
+      expectedSalaryMinor: profileRow.data?.expected_salary_minor == null ? null : Number(profileRow.data.expected_salary_minor),
+    });
     setDocuments([]);
     setNotifications([]);
     setReconciliationItems([]);
@@ -232,7 +243,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
           if (active) void loadUserData(nextUser.id);
         });
       } else {
-        setTransactions([]); setCommitments([]); setBudgets([]); setGoals([]);
+        setTransactions([]); setCommitments([]); setBudgets([]); setGoals([]); setFinancialProfile(DEFAULT_FINANCIAL_PLANNING_PROFILE);
         setDocuments([]); setNotifications([]); setReconciliationItems([]);
         setDataReady(true);
       }
@@ -283,6 +294,36 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   }, []);
+
+  const updateFinancialProfile = useCallback(async (profile: FinancialPlanningProfile) => {
+    if (!user) throw new Error("Sign in to update your money-planning details.");
+    if (profile.availableBalanceMinor !== null && (!Number.isSafeInteger(profile.availableBalanceMinor) || profile.availableBalanceMinor < 0)) {
+      throw new Error("Enter a valid available balance.");
+    }
+    if (profile.availableBalanceMinor !== null && !profile.balanceAsOfDate) {
+      throw new Error("Choose the date for your available-balance figure.");
+    }
+    if (profile.salaryPaydayDay !== null && (!Number.isInteger(profile.salaryPaydayDay) || profile.salaryPaydayDay < 1 || profile.salaryPaydayDay > 31)) {
+      throw new Error("Salary payday must be between 1 and 31.");
+    }
+    if (profile.expectedSalaryMinor !== null && (!Number.isSafeInteger(profile.expectedSalaryMinor) || profile.expectedSalaryMinor <= 0)) {
+      throw new Error("Enter a valid expected monthly salary.");
+    }
+    if (!Number.isSafeInteger(profile.minimumReserveMinor) || profile.minimumReserveMinor < 0) {
+      throw new Error("Your minimum reserve cannot be negative.");
+    }
+    const { error } = await supabase.from("profiles").upsert({
+      id: user.id,
+      available_balance_minor: profile.availableBalanceMinor,
+      balance_as_of_date: profile.availableBalanceMinor === null ? null : profile.balanceAsOfDate,
+      minimum_reserve_minor: profile.minimumReserveMinor,
+      salary_payday_day: profile.salaryPaydayDay,
+      expected_salary_minor: profile.expectedSalaryMinor,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "id" });
+    if (error) throw error;
+    setFinancialProfile(profile);
+  }, [user]);
 
 
 
@@ -632,7 +673,7 @@ export function FinPilotProvider({ children }: { children: ReactNode }) {
 
   return (
     <FinPilotContext.Provider value={{
-      user, authReady, dataReady, dataError, signIn, signUp, signOut, updateProfile, uploadAvatar, deleteAccount,
+      user, authReady, dataReady, dataError, signIn, signUp, signOut, updateProfile, uploadAvatar, deleteAccount, financialProfile, updateFinancialProfile,
       transactions, commitments, reconciliationItems, budgets, goals, documents, notifications, isEmptyFreshMode,
       activeMonth, setActiveMonth, availableMonths, globalSearch, setGlobalSearch,
       quickAdd, openQuickAdd, closeQuickAdd, onboardingOpen, setOnboardingOpen,
