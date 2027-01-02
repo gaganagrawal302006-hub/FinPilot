@@ -1,14 +1,73 @@
-import { useEffect, useRef } from "react";
-import { ArrowRight, Bot, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Bot, Mic, MicOff, Paperclip, Send, ShieldCheck, Sparkles, Volume2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePipAssistant } from "./PipAssistantContext";
 import { PipMascot } from "./PipMascot";
+import { useFinPilot } from "../../app/providers/FinPilotContext";
+import { extractImageText } from "../../lib/imageOcr";
+import { parseFinancialDocumentText } from "../../lib/financialDocumentParser";
+import { formatMoney } from "../../lib/formatters";
+import { getTodayIsoDate } from "../../lib/dates";
 
 interface PipChatPanelProps { variant?: "home" | "drawer"; onClose?: () => void; }
 
 export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
   const { messages, question, setQuestion, questionInputMode, setQuestionInputMode, ask, suggestions, loading, snapshotReady, isPersonal, modeLabel, personalLink, modelStatus, modelProgress, modelStatusText, modelError, startLocalModel, mascotAction, motionKey, financialState,voiceLanguage,setVoiceLanguage,learnedAliases,clearLearnedAliases,isListening,isSpeaking,voiceError,voiceDisclosure,startVoiceInput,stopVoiceInput,stopSpeaking } = usePipAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { addTransaction, uploadReceipt, setActiveMonth } = useFinPilot();
+  const [documentScan, setDocumentScan] = useState<{ file: File; text: string; confidence: number; details: ReturnType<typeof parseFinancialDocumentText> } | null>(null);
+  const [documentBusy, setDocumentBusy] = useState(false);
+  const [documentError, setDocumentError] = useState("");
+  const [documentSaving, setDocumentSaving] = useState(false);
+
+  const scanDocument = async (file?: File) => {
+    if (!file) return;
+    if (!isPersonal) { setDocumentError("Sign in to attach private financial documents to Pip."); return; }
+    setDocumentBusy(true);
+    setDocumentError("");
+    setDocumentScan(null);
+    try {
+      const extracted = await extractImageText(file);
+      setDocumentScan({ file, text: extracted.text, confidence: extracted.confidence, details: parseFinancialDocumentText(extracted.text) });
+    } catch (cause) {
+      setDocumentError(cause instanceof Error ? cause.message : "Could not read this image on your device.");
+    } finally {
+      setDocumentBusy(false);
+    }
+  };
+
+  const saveScannedReceipt = async () => {
+    if (!documentScan || documentScan.details.documentKind !== "purchase_receipt"
+      || documentScan.details.direction !== "debit" || documentScan.details.amountMinor === null || !isPersonal) return;
+    setDocumentSaving(true);
+    try {
+      const receiptPath = await uploadReceipt(documentScan.file);
+      const saved = await addTransaction({
+        type: "expense", amountMinor: documentScan.details.amountMinor, currency: "INR",
+        description: documentScan.details.merchant || documentScan.file.name.replace(/\.[^.]+$/, ""),
+        merchant: documentScan.details.merchant ?? undefined, category: documentScan.details.category,
+        date: documentScan.details.date ?? getTodayIsoDate(), paymentMethod: documentScan.details.paymentMethod,
+        source: "receipt", verificationStatus: "receipt_supported", hasReceipt: true,
+        receiptFileName: documentScan.file.name, receiptPath,
+        note: "Extracted locally and confirmed by the user in Pip.",
+      });
+      setActiveMonth(saved.date.slice(0, 7));
+      setDocumentScan(null);
+    } catch (cause) {
+      setDocumentError(cause instanceof Error ? cause.message : "The receipt could not be saved.");
+    } finally {
+      setDocumentSaving(false);
+    }
+  };
+
+  const discussScannedPayment = () => {
+    if (!documentScan) return;
+    const details = documentScan.details;
+    const amount = details.amountMinor === null ? "an unclear amount" : formatMoney(details.amountMinor);
+    const person = details.counterparty ? " to " + details.counterparty : "";
+    setQuestion("I uploaded a payment proof showing " + amount + person + ". Help me classify it as a purchase, money lent, repayment or my own transfer. Do not save it until I confirm.");
+    setQuestionInputMode("text");
+  };
   const compact = variant === "drawer";
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -39,6 +98,27 @@ export function PipChatPanel({ variant = "home", onClose }: PipChatPanelProps) {
         {loading ? <div className="flex items-center gap-2 px-2 py-1 text-xs text-[var(--text-muted)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"/> Pip is checking the numbers…</div> : null}
         {!snapshotReady ? <p className="text-xs text-[var(--text-muted)]">Your records are being prepared. You can ask as soon as they are ready.</p> : null}
       </div>
+      {isPersonal ? <div className="mt-3 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-soft)] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><p className="text-xs font-semibold text-[var(--text-primary)]">Attach a receipt or payment screenshot</p><p className="text-[10px] text-[var(--text-muted)]">Read locally in your browser · nothing is saved until you confirm</p></div>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--primary)]">
+            <Paperclip size={14}/>{documentBusy ? "Reading image…" : "Choose image"}
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={documentBusy || documentSaving} onChange={(event) => { void scanDocument(event.target.files?.[0]); event.currentTarget.value = ""; }}/>
+          </label>
+        </div>
+        {documentError ? <p role="alert" className="mt-2 text-xs text-[var(--danger)]">{documentError}</p> : null}
+        {documentScan ? <div className="mt-3 space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
+          <div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{documentScan.file.name}</p><span className="text-[10px] text-[var(--text-muted)]">{documentScan.confidence}% OCR confidence</span></div>
+          <p className="text-xs text-[var(--text-secondary)]">Amount: {documentScan.details.amountMinor === null ? "Not identified" : formatMoney(documentScan.details.amountMinor)} · {documentScan.details.direction} · {documentScan.details.documentKind}</p>
+          {documentScan.details.merchant ? <p className="text-xs text-[var(--text-secondary)]">Merchant: {documentScan.details.merchant}</p> : null}
+          {documentScan.details.counterparty ? <p className="text-xs text-[var(--text-secondary)]">Person: {documentScan.details.counterparty}</p> : null}
+          <details className="text-xs"><summary className="cursor-pointer text-[var(--primary)]">View extracted text</summary><pre className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap text-[10px]">{documentScan.text}</pre></details>
+          {documentScan.details.documentKind === "purchase_receipt" && documentScan.details.direction === "debit" && documentScan.details.amountMinor !== null
+            ? <button type="button" disabled={documentSaving} onClick={() => void saveScannedReceipt()} className="rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-contrast)] disabled:opacity-50">{documentSaving ? "Saving…" : "Confirm and save purchase"}</button>
+            : <button type="button" onClick={discussScannedPayment} className="rounded-lg border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">Discuss this payment with Pip</button>}
+          <p className="text-[10px] text-[var(--text-muted)]">UPI transfers are not automatically counted as expenses or income. Original files are uploaded privately only after you confirm a purchase.</p>
+        </div> : null}
+      </div> : null}
       <div className="mt-3">
         <div className="mb-2 flex items-center justify-between gap-2"><p className="text-xs font-semibold text-[var(--text-secondary)]">Suggested next questions</p><span className="text-[10px] text-[var(--text-muted)]">Adapts to recent topics</span></div>
         <div className="flex flex-wrap gap-2">
